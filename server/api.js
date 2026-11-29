@@ -1,3 +1,6 @@
+import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, requireMethod, digest, seal, unseal } from "./api-shared.js";
+import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
+
 // The hosted Sites gateway establishes the identity header. Never forward client-supplied
 // identity headers to this worker from a public proxy or an unauthenticated local preview.
 const providerConfig = {
@@ -34,25 +37,6 @@ const instructions = {
     '依据传入的本账号学习汇总与真实错题分布给出今日可执行练习。只返回 JSON 对象 {"sections":[{"title":"观察","text":"引用汇总中的实际数量"},{"title":"今日行动","text":"给出训练步骤与适宜时长"},{"title":"如何复核","text":"具体自检标准"}]}。样本不足时直接说明，从最短的基线练习开始。勿杜撰历史、分数或用户信息。',
 };
 
-class RequestError extends Error {
-  constructor(status, code, details = {}) {
-    super(code);
-    this.status = status;
-    this.details = details;
-  }
-}
-function fail(status, code, details) {
-  throw new RequestError(status, code, details);
-}
-function json(value, status = 200) {
-  return Response.json(value, {
-    status,
-    headers: {
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-}
 function validateKey(value, max = 350) {
   if (
     typeof value !== "string" ||
@@ -62,56 +46,6 @@ function validateKey(value, max = 350) {
   )
     fail(400, "invalid_key");
   return value;
-}
-async function bytesLimited(request, max) {
-  if (Number(request.headers.get("content-length")) > max)
-    fail(413, "payload_too_large");
-  const reader = request.body?.getReader();
-  if (!reader) return new Uint8Array();
-  let length = 0;
-  const chunks = [];
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    length += value.byteLength;
-    if (length > max) {
-      await reader.cancel().catch(() => {});
-      fail(413, "payload_too_large");
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
-}
-async function body(request) {
-  if (
-    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
-    "application/json"
-  )
-    fail(415, "json_required");
-  let data;
-  const bytes = await bytesLimited(request, 128 * 1024);
-  try {
-    data = JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    fail(400, "invalid_json");
-  }
-  if (!data || typeof data !== "object" || Array.isArray(data))
-    fail(400, "invalid_json");
-  return data;
-}
-const stmt = (db, sql, ...args) => db.prepare(sql).bind(...args);
-const rows = async (db, sql, ...args) =>
-  (await stmt(db, sql, ...args).all()).results;
-const one = (db, sql, ...args) => stmt(db, sql, ...args).first();
-const now = () => new Date().toISOString();
-function requireMethod(actual, allowed) {
-  if (!allowed.includes(actual)) fail(405, "method_not_allowed");
 }
 function verifyOrigin(request, url) {
   const origin = request.headers.get("origin");
@@ -408,15 +342,6 @@ async function progress(request, db, user, key) {
   ).run();
   return json({ key, value: data.value });
 }
-async function digest(text) {
-  const raw = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text),
-  );
-  return Array.from(new Uint8Array(raw), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
 async function saveDraft(request, db, user, key) {
   const { text, revision, resolveConflictId } = await body(request);
   if (
@@ -494,53 +419,6 @@ async function saveDraft(request, db, user, key) {
     id,
   );
   fail(409, "draft_conflict", { current, conflict });
-}
-const encode = (bytes) =>
-  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-const decode = (text) =>
-  Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
-async function vault(env) {
-  try {
-    const bytes = decode(env.AI_VAULT_KEY || "");
-    if (bytes.byteLength === 32)
-      return await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, [
-        "encrypt",
-        "decrypt",
-      ]);
-  } catch {
-    /* Controlled error below. */
-  }
-  fail(503, "vault_unavailable");
-}
-const associated = (user, provider) =>
-  new TextEncoder().encode(JSON.stringify([user, provider]));
-async function seal(env, user, provider, value) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await vault(env);
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: associated(user, provider) },
-    key,
-    new TextEncoder().encode(value),
-  );
-  return encode(iv) + "." + encode(new Uint8Array(ciphertext));
-}
-async function unseal(env, user, provider, value) {
-  const key = await vault(env);
-  try {
-    const [vector, ciphertext] = value.split(".");
-    const clear = await crypto.subtle.decrypt(
-      {
-        name: "AES-GCM",
-        iv: decode(vector),
-        additionalData: associated(user, provider),
-      },
-      key,
-      decode(ciphertext),
-    );
-    return new TextDecoder().decode(clear);
-  } catch {
-    fail(503, "credential_unavailable");
-  }
 }
 async function updateSettings(request, env, user) {
   const data = await body(request);
@@ -942,11 +820,15 @@ export async function handleApi(request, env) {
         user ? { authenticated: true, userId: user } : { authenticated: false },
       );
     }
+    if (path === "/api/notifications/dispatch")
+      return await handleNotificationDispatch(request, env);
     if (!user) fail(401, "sign_in_required");
     const expectedOwner = request.headers.get("X-Yasi-Account");
     if (expectedOwner && expectedOwner !== user) fail(409, "account_changed");
     if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
     if (!env.DB) fail(503, "database_unavailable");
+    if (path === "/api/notifications" || path.startsWith("/api/notifications/"))
+      return await handleNotificationApi(request, env, user, url);
     if (path === "/api/state") {
       requireMethod(method, ["GET"]);
       return json(await getState(env.DB, user));

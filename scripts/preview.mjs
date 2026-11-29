@@ -7,6 +7,8 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkOpenAINetwork, handleApi } from "../server/api.js";
+import { runScheduledNotifications } from "../server/notifications.js";
+import { previewWebhookTransport } from "./notification-webhook.mjs";
 import { startProxyChild } from "./preview-network.mjs";
 const childExit = await startProxyChild();
 if (childExit !== null) process.exit(childExit);
@@ -73,6 +75,8 @@ try {
 }
 const env = {
   AI_VAULT_KEY: await readFile(keyFile, "utf8"),
+  NOTIFICATION_TRANSPORT: previewWebhookTransport,
+  NOTIFICATION_SITE_URL: process.env.NOTIFICATION_SITE_URL,
   DB: {
     prepare(query) {
       const s = sql.prepare(query);
@@ -130,7 +134,7 @@ const mime = {
   ".ogg": "audio/ogg",
 };
 const port = Number(process.env.PORT || 4317);
-http
+const server = http
   .createServer(async (req, res) => {
     try {
       if (
@@ -164,6 +168,9 @@ http
         const headers = new Headers();
         for (const name of [
           "content-type",
+          "authorization",
+          "access-control-request-method",
+          "access-control-request-headers",
           "origin",
           "sec-fetch-site",
           "x-yasi-account",
@@ -217,7 +224,27 @@ http
       if (!res.headersSent) res.writeHead(404);
       res.end();
     }
-  })
-  .listen(port, "127.0.0.1", () =>
-    console.log("Local preview http://127.0.0.1:" + port),
-  );
+  });
+
+server.listen(port, "127.0.0.1", () => {
+  console.log("Local preview http://127.0.0.1:" + port);
+  if (process.env.NODE_ENV === "test" || process.env.NODE_TEST_CONTEXT ||
+      process.env.YASI_NOTIFICATION_SCHEDULER === "0") return;
+
+  let running = false;
+  async function checkReminders() {
+    if (running) return;
+    running = true;
+    try {
+      await runScheduledNotifications(env);
+    } catch {
+      console.warn("本次定时推送检查失败，将在下一分钟重试。");
+    } finally {
+      running = false;
+    }
+  }
+  void checkReminders();
+  const timer = setInterval(checkReminders, 60_000);
+  timer.unref();
+  server.once("close", () => clearInterval(timer));
+});

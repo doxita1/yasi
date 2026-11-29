@@ -33,7 +33,7 @@ export async function withIsolatedPreview(run) {
   const server = spawn(process.execPath, ["scripts/preview.mjs"], {
     cwd: root,
     windowsHide: true,
-    env: { ...process.env, PORT: String(port), YASI_PREVIEW_DATA: directory },
+    env: { ...process.env, NODE_ENV: "test", PORT: String(port), YASI_PREVIEW_DATA: directory },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let detail = "";

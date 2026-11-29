@@ -12,6 +12,18 @@
 
 每日建议默认 30 分钟，可从工作台直接调整或在设置中输入 5–180 分钟。每日复习提取少量到期词和错题，首次使用从情境词开始。时长用于安排当日练习与复习，完整专项或模考仍可随时进入。
 
+## 定时学习日报
+
+打开 `#/settings/notifications`，勾选想收到的内容，再点「预览今日日报邮件」。预览直接使用当前账号的学习清单、到期词、错题和近七天进度，无需填写投递密钥。保存通道后可点「立即发送测试邮件」，在最近推送记录中查看服务商是否接受了请求。
+
+- **邮箱**。填写个人 Resend API Key 和收件地址。默认发件人 `onboarding@resend.dev` 可用于给 Resend 账号本人的邮箱试发。给其他地址发送时请填写已验证域名上的发件地址。[Resend 发件域名说明](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
+- **Webhook**。填写 HTTPS 公网机器人地址。学习室按机器人通道发送纯文本，通用 Webhook 收到主题和所选板块的正文。发往群机器人的日报会对该群成员可见。
+- **本机定时**。启动 `npm run dev` 后，预览进程每分钟检查一次。电脑和服务须在设定日运行。设置环境变量 `YASI_NOTIFICATION_SCHEDULER=0` 可关闭本机检查，测试环境自动关闭。
+- **云端定时**。自管 Workers 可在该 Worker 上添加 Cron Trigger `* * * * *`。所有账号共享这一触发器，服务端按各自时区和星期决定是否投递。定时邮件中的学习室地址来自保存配置时访问的站点，可用 Worker 环境变量 `NOTIFICATION_SITE_URL` 显式指定。[Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+- **外部定时**。设置页可生成专属 Token 并复制 GitHub Actions 或 Windows 计划任务模板。定时器向 `POST /api/notifications/dispatch` 发送 Bearer Token，本机地址可由同一电脑的计划任务访问。私有 Sites 若启用了网关访问控制，外部任务还需用 `OAI-Sites-Authorization` 请求头提供站点服务访问凭据。轮换专属 Token 后请同步替换任务里的旧值。
+
+同一账号在所选本地日期到点后可补发当天日报。常规触发会检查当日投递记录。若通道已经收到请求，但连接中断或只接受了部分消息，记录会显示「待核实」，当日暂停自动重发。请先核对收件记录，有需要时再通过外部任务传入 `{"force":true}` 补发。设置页的测试邮件独立记账。通道密钥复用 `AI_VAULT_KEY` 加密，专属 Token 只保存 SHA-256 哈希。
+
 ## 专项与资料精练
 
 - 工作台、全部课程和学习报告共享「站内训练资源总览」。各项从在用题库计算，点数字可打开对应训练。

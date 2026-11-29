@@ -2,6 +2,7 @@ import { getState, updateProfile } from "./sync.js";
 import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance, THEME_LABELS } from "./theme.js";
+import { mountNotifications } from "./settings-notifications.js";
 import {
   aiResponse,
   aiErrorText,
@@ -59,11 +60,12 @@ function appearanceCard() {
     </button>`
   ).join("");
   return `<section class="appearanceCard panel panelBody" aria-labelledby="appearance-title">
-    <h2 id="appearance-title" class="cardTitle">外观与阅读</h2>
+    <h2 id="appearance-title" class="cardTitle">外观与护眼</h2>
     <div class="themeChoices" role="group" aria-label="护眼主题">${choices}</div>
     <div class="appearanceControls">
       <label>阅读字号<select name="font"><option value="normal">标准字号</option><option value="large">舒适大字</option></select></label>
       <label>阅读行距<select name="density"><option value="normal">标准行距</option><option value="relaxed">护眼宽行距</option></select></label>
+      <label>番茄钟默认时长<select name="focusMinutes"><option value="15">15 分钟</option><option value="25">25 分钟</option><option value="45">45 分钟</option></select></label>
     </div>
     <div class="appearancePreview"><small>正文预览</small><p lang="en">Each time we return to a familiar passage, we notice something new.</p></div>
   </section>`;
@@ -76,21 +78,39 @@ function bindAppearance(card) {
       button.setAttribute("aria-pressed", String(button.dataset.value === theme));
     card.querySelector("[name=font]").value = font;
     card.querySelector("[name=density]").value = density;
+    card.querySelector("[name=focusMinutes]").value = String(getState().profile.focusMinutes || 25);
   }
   card.addEventListener("click", (event) => {
     const button = event.target.closest("[data-value]");
     if (button) setAppearance({ theme: button.dataset.value });
   });
   card.addEventListener("change", ({ target }) => {
-    if (target.matches("select")) setAppearance({ [target.name]: target.value });
+    if (target.name === "focusMinutes") {
+      updateProfile({ focusMinutes: Number(target.value) });
+      window.dispatchEvent(new Event("focuspreferencechange"));
+    } else if (target.matches("select")) setAppearance({ [target.name]: target.value });
   });
   refresh();
   window.addEventListener("appearancechange", refresh);
   return () => window.removeEventListener("appearancechange", refresh);
 }
 
-export function mountSettings(container, { provider: preferred } = {}) {
-  const requested = Object.hasOwn(providers, preferred) ? preferred : null;
+export function mountSettings(container, { section } = {}) {
+  const requested = Object.hasOwn(providers, section) ? section : null;
+  const tabs = [
+    ["appearance", "外观与护眼", "leaf"], ["learning", "学习与计划", "calendar"],
+    ["ai", "AI 教练", "spark"], ["notifications", "定时邮件推送", "mail"],
+  ];
+  const activeTab = requested ? "ai" : section;
+  const quickLinks = tabs.map(([id, label, glyph]) =>
+    `<a href="#/settings/${id}"${activeTab === id ? ' aria-current="page"' : ""}>${icon(glyph, 17)}${label}</a>`
+  ).join("");
+  const heading = `<header class="pageHead"><div><span class="eyebrow">PREFERENCES</span><h1>学习设置</h1></div></header>
+    <nav class="settingsNav" aria-label="设置分类">${quickLinks}</nav>`;
+  if (section === "notifications") {
+    container.innerHTML = heading + '<div id="notificationsPanel"></div>';
+    return mountNotifications(container.querySelector("#notificationsPanel"));
+  }
   let active = true,
     cfg = null,
     provider = requested || getState().profile.provider || "ark";
@@ -99,9 +119,9 @@ export function mountSettings(container, { provider: preferred } = {}) {
     presets = [15, 20, 30, 45, 60],
     custom = !presets.includes(p.dailyMinutes);
   container.innerHTML =
-    '<header class="pageHead"><div><span class="eyebrow">PREFERENCES</span><h1>学习设置</h1><p>调整书房外观、学习目标和当前账号的 AI 教练。</p></div></header>' +
+    heading +
     appearanceCard() +
-    '<div class="settingGrid"><section class="panel panelBody"><h2 class="cardTitle">我的学习目标</h2><form class="goalForm" id="profileForm" style="margin-top:18px"><label>考试方向<select name="track">' +
+    '<div class="settingGrid"><section class="panel panelBody" data-settings="learning"><div class="sectionRow"><h2 class="cardTitle">学习与计划</h2><a class="btn" href="#/plan">查看智能计划</a></div><form class="goalForm" id="profileForm" style="margin-top:18px"><label>考试方向<select name="track">' +
     [
       ["undecided", "尚未确定 · 先体验两类"],
       ["academic", "A 类 · 学术雅思"],
@@ -126,6 +146,14 @@ export function mountSettings(container, { provider: preferred } = {}) {
     icon("spark", 17) +
     ' AI 教练</h2><p class="pageNote">基础课程随时可练。需要个性化反馈时，选择服务商并添加个人密钥。</p><div id="aiForm"></div></section></div>';
   const unbindAppearance = bindAppearance(container.querySelector(".appearanceCard"));
+  if (["appearance", "learning", "ai"].includes(section)) {
+    container.querySelector(".appearanceCard").hidden = section !== "appearance";
+    const grid = container.querySelector(".settingGrid");
+    grid.hidden = section === "appearance";
+    grid.classList.add("settingsSingle");
+    grid.firstElementChild.hidden = section !== "learning";
+    grid.lastElementChild.hidden = section !== "ai";
+  }
   const form = container.querySelector("#profileForm");
   const minuteSelect = form.elements.dailyMinutes,
     customMinutes = form.elements.customMinutes;
@@ -365,7 +393,7 @@ export function mountSettings(container, { provider: preferred } = {}) {
       };
   }
   node.textContent = "正在读取当前账号的配置…";
-  request("ai/settings")
+  if (!node.closest("[hidden]")) request("ai/settings")
     .then((r) => {
       cfg = r;
       provider = requested || r.provider || provider;

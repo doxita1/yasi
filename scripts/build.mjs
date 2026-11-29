@@ -1,4 +1,5 @@
-import { mkdir, cp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, cp, rm } from "node:fs/promises";
+import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 const root = fileURLToPath(new URL("../", import.meta.url)),
@@ -12,15 +13,12 @@ await rm(client, { recursive: true, force: true });
 await cp(at("public"), client, { recursive: true });
 await cp(at(".openai", "hosting.json"), at("dist", ".openai", "hosting.json"));
 await cp(at("drizzle"), at("dist", ".openai", "drizzle"), { recursive: true });
-const api = await readFile(at("server", "api.js"), "utf8");
-const main = await readFile(at("server", "worker.js"), "utf8");
-await writeFile(
-  at("dist", "server", "index.js"),
-  api +
-    "\n" +
-    main.replace(
-      /^import\s*\{\s*handleApi\s*\}\s*from\s*['"]\.\/api\.js['"];?\s*/m,
-      "",
-    ),
-);
+await build({
+  entryPoints: [at("server", "worker.js")],
+  outfile: at("dist", "server", "index.js"),
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+});
 console.log("Built Sites Worker, client assets and hosted migrations.");

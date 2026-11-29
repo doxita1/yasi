@@ -625,7 +625,7 @@ async function render() {
       return;
     }
     if (page === "settings") {
-      dispose = mountSettings(main, { provider: a });
+      dispose = mountSettings(main, { section: a });
       return;
     }
     if (page === "mocks") {

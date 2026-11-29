@@ -26,7 +26,7 @@ const temp = await mkdtemp(path.join(os.tmpdir(), "yasi-browser-")),
   port = Number(process.env.YASI_TEST_PORT || 4321),
   base = "http://127.0.0.1:" + port;
 const server = spawn(process.execPath, ["scripts/preview.mjs"], {
-  env: { ...process.env, PORT: String(port), YASI_PREVIEW_DATA: temp },
+  env: { ...process.env, NODE_ENV: "test", PORT: String(port), YASI_PREVIEW_DATA: temp },
   stdio: ["ignore", "pipe", "pipe"],
   windowsHide: true,
 });
@@ -301,6 +301,7 @@ try {
   await (await import("./input-browser-flows.mjs")).smokeInputRoutes(p, base);
   await (await import("./materials-browser.mjs")).verifyMaterialsFlow(p, base);
   await (await import("./ai-settings-browser.mjs")).verifyAiSettings(p, base);
+  await (await import("./notifications-browser.mjs")).verifyNotificationSettings(p, m, base);
   await (await import("./word-routes-browser.mjs")).verifyWordRoutes(p, base);
   await (await import("./study-room-browser.mjs")).verifyStudyRoom(browser, base);
   await (await import("./wave6-browser.mjs")).verifyStudioFlows(browser, base);

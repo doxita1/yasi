@@ -1,5 +1,9 @@
 import { handleApi } from "./api.js";
+import { runScheduledNotifications } from "./notifications.js";
 export default {
+  async scheduled(controller, env, ctx) {
+    await runScheduledNotifications(env, new Date(controller.scheduledTime));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return handleApi(request, env);

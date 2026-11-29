@@ -11,7 +11,7 @@ import { sentences, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations } from "./translation-data.js";
 import { studioSections } from "./training-catalog.js";
-import { getAccountScope, saveFocusSession } from "./sync.js";
+import { getAccountScope, getState, saveFocusSession } from "./sync.js";
 import { cycleTheme, getAppearance, THEME_LABELS } from "./theme.js";
 
 const sections = {
@@ -229,7 +229,11 @@ export function mountStudyToolbar(root) {
   const themeButton = q("[data-study-theme]");
   const dialog = q("dialog");
   const unbindSearch = bindSearch(root, dialog);
-  let state = restoreFocus(), timer, clearNotice;
+  function defaultDuration() {
+    const minutes = getState().profile.focusMinutes;
+    return durations.includes(minutes) ? minutes : undefined;
+  }
+  let state = restoreFocus({ duration: defaultDuration() }), timer, clearNotice;
   let storageAvailable = true;
   function read() {
     if (!storageAvailable) return state;
@@ -280,6 +284,8 @@ export function mountStudyToolbar(root) {
     if (state.totalMinutes > previous.totalMinutes) {
       saveFocusSession(previous.endsAt, previous.duration);
       window.dispatchEvent(new Event("studyfocuscomplete"));
+      if (!state.endsAt && defaultDuration())
+        state = updateFocus(state, "reset", now, defaultDuration());
     }
     if (state !== previous && storageAvailable) {
       try { localStorage.setItem(key, JSON.stringify(state)); } catch { storageAvailable = false; }
@@ -302,6 +308,11 @@ export function mountStudyToolbar(root) {
   }
   function onStorage(e) { if (e.key === key) update(); }
   function refreshClock() { update(); }
+  function applyDuration() {
+    const current = read();
+    if (!current.endsAt && current.remainingMs === current.duration * minute)
+      update("reset", defaultDuration());
+  }
   function onRoute() {
     setPanel(false);
     if (dialog.open) dialog.close();
@@ -316,6 +327,7 @@ export function mountStudyToolbar(root) {
   document.addEventListener("keydown", escape);
   document.addEventListener("visibilitychange", refreshClock);
   window.addEventListener("appearancechange", renderTheme);
+  window.addEventListener("focuspreferencechange", applyDuration);
   window.addEventListener("hashchange", onRoute);
   window.addEventListener("storage", onStorage);
   renderTheme();
@@ -328,6 +340,7 @@ export function mountStudyToolbar(root) {
     document.removeEventListener("keydown", escape);
     document.removeEventListener("visibilitychange", refreshClock);
     window.removeEventListener("appearancechange", renderTheme);
+    window.removeEventListener("focuspreferencechange", applyDuration);
     window.removeEventListener("hashchange", onRoute);
     window.removeEventListener("storage", onStorage);
     if (dialog.open) dialog.close();

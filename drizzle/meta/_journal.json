@@ -15,6 +15,13 @@
       "when": 1794987845377,
       "tag": "0001_deep_model",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795910400000,
+      "tag": "0002_notifications",
+      "breakpoints": true
     }
   ]
 }

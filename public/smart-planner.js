@@ -42,11 +42,12 @@ function ordinal(date) {
   const ms = Date.parse(date + "T00:00:00Z");
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms / DAY : null;
 }
-function dateLabel(time) {
+function dateLabel(time, formatter) {
   if (time == null || time === "") return "";
   if (typeof time === "string" && datePattern.test(time)) return ordinal(time) === null ? "" : time;
   const date = new Date(time);
   if (!Number.isFinite(date.getTime())) return "";
+  if (formatter) return formatter.format(date);
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0")].join("-");
 }
@@ -194,8 +195,8 @@ function identityFor(skill, item) {
   return ["writing", "speaking"].includes(skill) ? skill + ":" + item.href.split("/").at(-1) : item.href;
 }
 
-function collectActivity(state, now) {
-  const today = dateLabel(now), byDate = new Map(), done = new Set(), completedToday = new Set(), specialties = new Set();
+function collectActivity(state, now, today, formatter) {
+  const byDate = new Map(), done = new Set(), completedToday = new Set(), specialties = new Set();
   const stats = Object.fromEntries(Object.keys(skillNames).map((id) => [id, { correct: 0, graded: 0, last: "" }]));
   function dayRow(date) {
     if (ordinal(date) === null || date > today) return null;
@@ -206,14 +207,14 @@ function collectActivity(state, now) {
     if (!a || typeof a !== "object") continue;
     const { skill, href, identity } = attemptInfo(a, key);
     const dates = new Set();
-    const lastSave = dateLabel(a.studyDate || a.updatedAt);
+    const lastSave = dateLabel(a.studyDate || a.updatedAt, formatter);
     function mark(value) {
-      const day = dateLabel(value);
+      const day = dateLabel(value, formatter);
       if (day && day <= today && (datePattern.test(value) || +new Date(value) <= +new Date(now))) dates.add(day);
     }
     const dailySeconds = Object.entries(a.activity || {});
     if (!dailySeconds.length && Number.isFinite(a.elapsedSeconds) && a.elapsedSeconds > 0) {
-      const date = dateLabel(a.completedAt || lastSave || a.startedAt);
+      const date = dateLabel(a.completedAt || lastSave || a.startedAt, formatter);
       const row = dayRow(date);
       if (row) { row.seconds += a.elapsedSeconds; mark(date); }
     }
@@ -232,7 +233,7 @@ function collectActivity(state, now) {
       }
       if (round.completedAt) mark(round.completedAt);
     }
-    const finishDate = dateLabel(a.completedAt || lastSave);
+    const finishDate = dateLabel(a.completedAt || lastSave, formatter);
     const futureResult = a.completedAt && (finishDate > today ||
       (!datePattern.test(a.completedAt) && +new Date(a.completedAt) > +new Date(now)));
     const score = futureResult ? { graded: 0, correct: 0 } : objectiveScore(a, href.slice(2));
@@ -257,12 +258,12 @@ function collectActivity(state, now) {
   for (const [key, card] of Object.entries(state.review || {})) {
     if (!card?.lastReviewedAt || +new Date(card.lastReviewedAt) > +new Date(now)) continue;
     const runKey = typeof card.lastQuickEvent === "string" && card.lastQuickEvent.replace(/:\d+$/, "");
-    dayRow(dateLabel(card.lastReviewedAt))?.tasks.add(runKey || "review:" + key);
+    dayRow(dateLabel(card.lastReviewedAt, formatter))?.tasks.add(runKey || "review:" + key);
   }
   for (const session of Object.values(state.focusSessions || {})) {
     if (!session || !Number.isFinite(session.endsAt) || session.endsAt > +new Date(now) ||
         !Number.isFinite(session.minutes) || session.minutes <= 0) continue;
-    const row = dayRow(dateLabel(session.endsAt));
+    const row = dayRow(dateLabel(session.endsAt, formatter));
     if (row) row.focus += session.minutes;
   }
   return { byDate, done, completedToday, specialties, stats };
@@ -311,11 +312,15 @@ function distributeTime(tasks, goal) {
   });
 }
 
-export function buildSmartPlan(state = {}, { now = new Date(), batch = 0 } = {}) {
-  const profile = state.profile || {}, today = dateLabel(now), day = ordinal(today);
-  const timeline = planTimeline(profile, now), goalMinutes = minutesFor(profile.dailyMinutes);
+export function buildSmartPlan(state = {}, { now = new Date(), batch = 0, timeZone } = {}) {
+  // The browser uses the device calendar. A scheduled report uses its recipient's calendar.
+  const formatter = timeZone ? new Intl.DateTimeFormat("sv-SE", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }) : null;
+  const profile = state.profile || {}, today = dateLabel(now, formatter), day = ordinal(today);
+  const timeline = planTimeline(profile, today), goalMinutes = minutesFor(profile.dailyMinutes);
   const library = catalogues[profile.track === "general" ? "general" : "academic"];
-  const { byDate, done, completedToday, specialties, stats } = collectActivity(state, now);
+  const { byDate, done, completedToday, specialties, stats } = collectActivity(state, now, today, formatter);
   const review = state.review || {}, words = wordEvidence(review);
   const due = Object.values(review).filter((r) => (r?.word || r?.problem?.prompt) && (!r.due || Date.parse(r.due) <= +new Date(now))).length;
   const mistakes = Object.entries(review).filter(([key, r]) =>
@@ -373,5 +378,5 @@ export function buildSmartPlan(state = {}, { now = new Date(), batch = 0 } = {})
   while (byDate.has(fromOrdinal(cursor--))) streak++;
   return { ...timeline, today, streak, todayMinutes, goalMinutes, goalPercent: Math.min(100, Math.round(100 * todayMinutes / goalMinutes)),
     masteredWords: words.mastered, completedSpecialties: specialties.size, tasks: distributeTime(tasks, goalMinutes),
-    quote: dailyQuote(now), abilities, activity, weakest, completedTodayHrefs: [...completedToday] };
+    quote: dailyQuote(today), abilities, activity, weakest, completedTodayHrefs: [...completedToday] };
 }

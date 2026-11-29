@@ -1171,6 +1171,98 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
   color: var(--green);
   margin: 3px 0;
 }
+.settingsNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  width: fit-content;
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.settingsNav a {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: .86rem;
+}
+.settingsNav a:hover { background: var(--green-soft); }
+.settingsNav a[aria-current] { color: var(--on-green); background: var(--green); }
+.settingsSingle { grid-template-columns: minmax(0, 1fr); }
+.appearanceCard[hidden], .settingGrid[hidden], .settingGrid > .panel[hidden],
+.notificationLayout [hidden] { display: none; }
+.notificationLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(255px, .85fr);
+  gap: 18px;
+  align-items: start;
+}
+.notificationLayout > section { min-width: 0; }
+.notificationLayout .cardTitle { display: flex; gap: 9px; align-items: center; }
+.notificationForm { margin-top: 18px; }
+.notificationForm fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+.notificationForm legend { padding: 0 0 7px; font-weight: 600; font-size: .82rem; }
+.notificationForm .two > small { grid-column: 1 / -1; }
+.notificationLayout .pageNote { margin: 0; overflow-wrap: anywhere; }
+.notificationForm label.notifySwitch, .notificationForm label.notifyInline,
+.notificationForm label.sectionChoice, .notificationForm label.dayChoice {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+}
+.notificationForm input[type="checkbox"] {
+  width: 1.05rem; height: 1.05rem; flex: none; margin: 0; accent-color: var(--green);
+}
+.notifySwitch { background: var(--green-soft); border-radius: 8px; padding: 12px; }
+.dayChoices, .sectionChoices { display: flex; flex-wrap: wrap; gap: 7px; }
+.notificationForm label.dayChoice {
+  gap: 4px; padding: 6px 9px; border-radius: 15px; font-size: .77rem;
+}
+.sectionChoice, .dayChoice {
+  border: 1px solid var(--line); background: var(--surface);
+}
+.sectionChoice:has(:checked), .dayChoice:has(:checked) {
+  background: var(--green-soft); border-color: var(--green);
+}
+.sectionChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sectionChoice { padding: 9px; border-radius: 9px; }
+.sectionChoice small { display: block; color: var(--muted); font-size: .74rem; font-weight: 400; }
+.automationPanel { display: grid; gap: 12px; }
+.automationPanel details { border-top: 1px solid var(--line); padding-top: 12px; }
+.automationPanel summary { cursor: pointer; font-weight: 650; font-size: .88rem; }
+.automationPanel details p { margin: 10px 0; }
+.automationPanel code { overflow-wrap: anywhere; }
+.automationPanel textarea {
+  display: block; width: 100%; min-height: 142px; margin: 10px 0; padding: 10px;
+  resize: vertical; border: 1px solid var(--line); border-radius: 7px;
+  color: var(--ink); background: var(--paper); font: .75rem/1.5 Consolas, monospace;
+}
+.automationPanel [data-token-field] button { margin-top: 8px; }
+.notificationPreview, .recentNotifications { grid-column: 1 / -1; }
+.notificationPreview { scroll-margin-top: 80px; }
+.notificationPreview p { padding: 7px 0 14px; }
+.notificationPreview iframe {
+  display: block; width: 100%; height: min(74vh, 760px); border: 1px solid var(--line); border-radius: 8px;
+}
+.notificationLogs { list-style: none; margin: 12px 0 0; padding: 0; }
+.notificationLogs li { padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.notificationLogs strong { display: block; margin-top: 4px; font-size: .88rem; }
+.notificationLogs li p { margin: 3px 0 0; color: var(--muted); font-size: .81rem; }
+.logMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: .76rem; }
+.deliveryStatus { background: var(--green-soft); color: var(--green); padding: 2px 8px; border-radius: 12px; font-weight: 650; }
+.deliveryStatus[data-status="failed"] { color: var(--clay-ink); background: var(--clay-soft); }
+@media (max-width: 1000px) {
+  .notificationLayout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .settingsNav { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .settingsNav a { padding: 8px 4px; }
+  .notificationForm .two, .sectionChoices { grid-template-columns: minmax(0, 1fr); }
+}
 .barGrid {
   height: 100px;
   display: flex;
