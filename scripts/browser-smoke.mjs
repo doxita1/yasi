@@ -16,7 +16,10 @@ async function verifyTrainingOverview(page) {
   for (const [key, path] of Object.entries(paths)) {
     const item = metrics.locator('[data-training="' + key + '"]');
     const figures = (await item.locator("b").innerText()).replaceAll(",", "").match(/\d+/g).map(Number);
-    assert.deepEqual(figures, key === "headwords" ? [trainingCounts.headwords, trainingCounts.words] : [trainingCounts[key]]);
+    const expected = [trainingCounts[key]];
+    if (key === "headwords") expected.push(trainingCounts.words);
+    if (key === "grammar") expected.push(trainingCounts.grammarDrills);
+    assert.deepEqual(figures, expected);
     assert.equal(await item.getAttribute("href"), "#/" + path);
   }
 }

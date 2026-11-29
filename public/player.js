@@ -1229,7 +1229,8 @@ export function mountPlayer(
 }
 
 export function mountReview(container, { onNavigate, onUpdate } = {}) {
-  const fromStudio = w => /^(?:sentences|realenglish|translation)\/[a-z0-9/-]+$/.test(w.labRoute || "");
+  const fromStudio = w => /^(?:sentences|realenglish|translation)\/[a-z0-9/-]+$/.test(w.labRoute || "") ||
+    (/^q[1-6]$/.test(w.drillId) && /^accuracy\/\d+$/.test(w.labRoute));
   const inNotebook = w => !w.labRoute || fromStudio(w);
   let filter = "due",
     target = null,
@@ -1280,8 +1281,9 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
         const answer = w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
         container.innerHTML = `<main class="ep-wrap">
           <button data-act="return" class="ep-link">← 返回复习本</button>
-          <div class="ep-heading"><h1>通识与深度精进复习</h1></div><section class="ep-card">
+          <div class="ep-heading"><h1>${w.drillId ? "语法阶梯错题复习" : "通识与深度精进复习"}</h1></div><section class="ep-card">
           <p class="ep-muted">${safe(w.topic || w.category || "表达复习")}</p><h2>${lines(prompt)}</h2>
+          ${w.drillId && w.problem?.options ? '<ol type="A">' + w.problem.options.map(o => "<li>" + safe(o) + "</li>").join("") + "</ol>" : ""}
           <label class="ep-field">我的回答<textarea data-review-input>${safe(typed)}</textarea></label>
           <p data-message class="ep-message" role="status"></p>
           ${revealed ? `<div class="ep-feedback"><p>${lines(answer)}</p>
@@ -1289,7 +1291,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
             ${w.problem?.explanation ? '<p>' + safe(w.problem.explanation) + '</p>' : ""}</div>
             <div class="ep-actions">${button("remember", "独立答出", "ep-primary") + button("again", "需要再练")}</div>`
             : button("reveal", "对照答案", "ep-primary")}
-          <p><a class="miniAction" href="#/${safe(w.labRoute)}">回到原练习 →</a></p></section></main>`;
+          <p><a class="miniAction" href="#/${safe(w.labRoute)}${/^q[1-6]$/.test(w.drillId) ? "/" + w.drillId : ""}">回到原练习 →</a></p></section></main>`;
         return;
       }
       if (w.problem) {

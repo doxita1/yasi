@@ -78,6 +78,50 @@ test("activity uses dated study, untimed answers and completed focus, ignoring i
   assert.equal(plan({ ...state, profile: { dailyMinutes: 5 } }).goalPercent, 100);
 });
 
+test("the 120-day CET-4 pathway has contiguous stages and practice drawn from the correct libraries", () => {
+  function day(n, extra = {}, batch = 0) {
+    const date = noon("2028-02-29");
+    date.setDate(date.getDate() + n - 1);
+    return buildSmartPlan({ profile: { planMode: "cet4_to_ielts", planStartDate: "2028-02-29", dailyMinutes: 5 }, ...extra }, { now: date, batch });
+  }
+  assert.deepEqual(day(1).milestones.map(s => [s.name, s.startDay, s.endDay]), [
+    ["四级夯基", 1, 30], ["6.0 稳固", 31, 60], ["6.5–7.0 突破", 61, 95], ["冲刺模考", 96, 120],
+  ]);
+  for (let n = 1; n <= 120; n++) {
+    const p = day(n), urls = p.tasks.map(t => t.href);
+    assert.equal(p.durationDays, 120);
+    assert.equal(p.elapsedDays, n - 1);
+    assert.equal(new Set(urls).size, urls.length);
+    assert.ok(p.tasks.every(t => t.minutes >= 1) && p.tasks.reduce((a,t) => a + t.minutes, 0) <= 5);
+    if (n <= 30) {
+      assert.equal(p.stageIndex, 0);
+      assert.match(urls[0], /^#\/accuracy\/\d+\/q1$/);
+      assert.match(urls[1], /^#\/translation\/tr-(49|5\d|6[0-4])$/);
+      assert.equal(urls[2], "#/words/start");
+    } else if (n <= 60) {
+      assert.equal(p.stageIndex, 1);
+      assert.match(urls[0], /^#\/sentences\/read\/s(4[1-9]|50)$/);
+      assert.match(urls[1], /^#\/reading\//);
+      assert.match(urls[2], /^#\/dictation\/\d+$/);
+    } else if (n <= 95) {
+      assert.equal(p.stageIndex, 2);
+      assert.match(urls[0], /^#\/materials\/(reading-synonym|paraphrase-listen)$/);
+      assert.match(urls[1], /^#\/(reading|listening)\//);
+      assert.match(urls[2], /^#\/(speaking\/0\/|writing\/0\/e-)/);
+    } else {
+      assert.equal(p.stageIndex, 3);
+      assert.equal(urls[0], "#/mocks/" + (n < 104 ? 1 : n < 112 ? 2 : 3));
+      assert.ok(urls.includes("#/mistakes"));
+    }
+  }
+  assert.equal(day(1).tasks[0].href, "#/accuracy/7/q1");
+  const drills = Object.fromEntries(Array.from({ length: 6 }, (_, i) => ["q" + (i + 1), { checked: true, correct: true, updatedAt: now.toISOString() }]));
+  const finished = day(1, { attempts: { "accuracy:6": { drills } } });
+  assert.notEqual(finished.tasks[0].href, "#/accuracy/7/q1");
+  assert.ok(finished.completedTodayHrefs.includes("#/accuracy/7/q1"));
+  assert.notDeepEqual(day(1).tasks, day(1, {}, 1).tasks);
+});
+
 test("an unbroken streak survives until the next local day ends and can exceed the heatmap window", () => {
   const activity = Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["2028-02-" + String(i + 9).padStart(2, "0"), 30]));
   const state = { attempts: { one: { activity } } };
@@ -260,6 +304,45 @@ test("input labs retain submitted scores and answers across device merges and ca
   }
 });
 
+test("two devices can independently edit, check and retry drills without losing a legacy grammar verdict", async t => {
+  const db = progressFixture(t), key = "attempt.accuracy:6";
+  const at = day => "2028-02-" + day + "T10:00:00Z";
+  const q1 = { value: "is", checked: true, correct: true, updatedAt: at(10) };
+  const q2 = { value: "was", checked: true, correct: false, updatedAt: at(11) };
+  const reset = { value: "", checked: false, correct: false, updatedAt: at(12) };
+  const put = async (drills, timestamp) => assert.equal((await db.put(key, {
+    labArea: "grammar", labRoute: "accuracy/7", drills, updatedAt: timestamp,
+  })).status, 200);
+  await db.put(key, { labArea: "grammar", labRoute: "accuracy/7", gap: "is", completed: true, checked: true, correct: true });
+  await put({ q1 }, at(10));
+  await put({ q2 }, at(11));
+  const ability = () => plan({ attempts: { "accuracy:6": db.saved(key) } }).abilities.find(a => a.id === "grammar");
+  assert.deepEqual(db.saved(key).drills, { q1, q2 });
+  assert.equal(ability().accuracy, 67);
+  await put({ q2: reset }, at(12));
+  await put({ q1, q2 }, at(13));
+  assert.deepEqual(db.saved(key).drills, { q1, q2: reset });
+  assert.equal(db.saved(key).gap, "is");
+  assert.equal(ability().accuracy, 100);
+  await db.put(key, { labArea: "grammar", gap: "are", checked: true, correct: false, gapUpdatedAt: at(14), updatedAt: at(14) });
+  await db.put(key, { labArea: "grammar", gap: "is", checked: true, correct: true, drills: { q1 }, updatedAt: at(15) });
+  assert.equal(db.saved(key).gap, "are");
+  assert.equal(db.saved(key).correct, false);
+  assert.equal(db.saved(key).gapUpdatedAt, at(14));
+});
+
+test("partial sentence quizzes from two devices merge into a complete three-question score", async t => {
+  const db = progressFixture(t), key = "attempt.sentence-studio:s41";
+  for (const indices of [[0, 1], [2]]) {
+    const answers = Object.fromEntries(indices.map(i => [i, { submitted: true, submittedAt: now.toISOString(), correct: i !== 1 }]));
+    await db.put(key, { labArea: "sentences", labRoute: "sentences/read/s41", total: 3, answers, graded: indices.length });
+  }
+  const saved = db.saved(key);
+  assert.equal(saved.graded, 3);
+  assert.equal(saved.correct, 2);
+  assert.equal(saved.completed, true);
+});
+
 test("profile API saves optional planning fields, preserves older-client changes, and rejects invalid writes atomically", async (t) => {
   const db = progressFixture(t);
   const put = (value, fields) => db.put("profile", value, fields);
@@ -267,7 +350,7 @@ test("profile API saves optional planning fields, preserves older-client changes
   const legacy = { track: "general", targetBand: 7.5, dailyMinutes: 27 };
   assert.equal((await put(legacy)).status, 200);
   const focusSkills = ["listening", "writing", "realenglish"];
-  for (const planMode of ["sprint30", "boost60", "steady90", "lifelong", "full26w"]) {
+  for (const planMode of ["sprint30", "boost60", "steady90", "lifelong", "cet4_to_ielts", "full26w"]) {
     assert.equal((await put({ planMode, examDate: "2028-02-29", focusSkills })).status, 200);
     assert.deepEqual(saved(), { ...legacy, planMode, examDate: "2028-02-29", focusSkills });
   }

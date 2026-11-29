@@ -220,6 +220,115 @@
 .rowSet textarea {
   line-height: var(--reading-leading);
 }
+.grammarCardCount {
+  display: block;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--green);
+  font-size: .81rem;
+  font-weight: 600;
+}
+.grammarLesson, .grammarDrills {
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.grammarLesson summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--green);
+}
+.grammarRule {
+  margin: 16px 0;
+  font: 600 1.1rem/1.65 var(--serif);
+}
+.grammarContrasts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.grammarContrast {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 12px;
+}
+.grammarContrast p {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 9px;
+  line-height: 1.5;
+}
+.grammarContrast p [lang="en"] { font-family: var(--serif); }
+.grammarMistake, .grammarCorrection { font-size: .72rem; font-weight: 650; }
+.grammarMistake { color: var(--accent-ink); }
+.grammarCorrection { color: var(--green); }
+.grammarContrast small { color: var(--muted); line-height: 1.6; }
+.grammarJump, .grammarMeter { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.grammarJump { margin-top: 10px; color: var(--muted); font-size: .81rem; }
+.grammarJump .miniAction { min-height: 32px; }
+.grammarDrills > h2, [data-grammar-original] > h2 { margin: 0; font-size: 1.25rem; }
+.grammarMeter { margin: 12px 0 20px; color: var(--green); font-size: .86rem; }
+.grammarMeter progress {
+  appearance: none;
+  height: 6px;
+  max-width: 190px;
+  min-width: 45px;
+  flex: 1;
+  accent-color: var(--green);
+  background: var(--surface-2);
+  border: none;
+  border-radius: 10px;
+}
+.grammarMeter progress::-webkit-progress-bar { border-radius: 10px; background: var(--surface-2); }
+.grammarMeter progress::-webkit-progress-value { border-radius: 10px; background: var(--green); }
+.grammarMeter progress::-moz-progress-bar { border-radius: 10px; background: var(--green); }
+.grammarTier { margin: 0 0 26px; }
+.grammarTier h3 {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: .88rem;
+  color: var(--green);
+  background: var(--green-soft);
+}
+.grammarQuestion {
+  min-width: 0;
+  padding: 0;
+  margin: 12px 0 18px;
+  border: 0;
+  scroll-margin-top: 72px;
+}
+.grammarQuestion + .grammarQuestion { border-top: 1px solid var(--line); }
+.grammarQuestion legend {
+  float: left;
+  width: 100%;
+  padding: 5px 0 9px;
+  font: 600 1rem/1.65 var(--serif);
+  color: var(--ink);
+}
+.grammarQuestion legend > span { color: var(--green); font: 650 .82rem var(--letter); }
+.grammarQuestion legend + * { clear: both; }
+.grammarOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.grammarOptions .answerRadio { align-items: baseline; color: var(--ink); background: var(--surface); }
+.grammarOptions .answerRadio:has(input:checked) { background: var(--green-soft); }
+.grammarOptions input { flex: none; }
+.grammarOptions b { color: var(--muted); }
+.grammarQuestion > .btn { margin-top: 10px; }
+.grammarQuestion .readFeedback { margin: 10px 0 0; }
+.grammarQuestion .readFeedback strong { color: var(--accent-ink); }
+.grammarQuestion .readFeedback.correct strong { color: var(--green); }
+.grammarDrills [hidden] { display: none; }
+.grammarDrills button:disabled { opacity: .48; cursor: default; }
+@media (max-width: 680px) {
+  .grammarContrast p { grid-template-columns: 3.25rem 1fr; align-items: baseline; }
+  .grammarOptions { grid-template-columns: 1fr; }
+  .grammarQuestion { scroll-margin-top: 80px; }
+}
 .paragraph mark {
   background: var(--highlight);
   color: inherit;

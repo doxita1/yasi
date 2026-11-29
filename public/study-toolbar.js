@@ -5,11 +5,12 @@ import { listeningSets } from "./input-listening.js";
 import { lexisModules } from "./input-lexis.js";
 import { canonicalInputUnit } from "./input-routes.js";
 import { grammarUnits } from "./advanced-grammar.js";
+import { grammarDrills, drillLevels } from "./grammar-drills.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
 import { sentences, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
-import { translations } from "./translation-data.js";
+import { translations, translationLevels } from "./translation-data.js";
 import { studioSections } from "./training-catalog.js";
 import { getAccountScope, getState, saveFocusSession } from "./sync.js";
 import { cycleTheme, getAppearance, THEME_LABELS } from "./theme.js";
@@ -42,7 +43,15 @@ export function buildStudyIndex() {
   listeningSets.forEach((s, i) => add("listening", canonicalInputUnit("listening", i), s.title, s.subtitle, "Part " + s.part + " " + s.id));
   lexisModules.forEach((s, i) => add("lexis", canonicalInputUnit("lexis", i), s.title, s.focus,
     s.terms.map((t) => t.term + " " + t.gloss).join(" ")));
-  grammarUnits.forEach(([cn, en], i) => add("accuracy", i + 1, cn, en));
+  grammarUnits.forEach(([cn, en], i) => {
+    const lesson = grammarDrills[i];
+    add("accuracy", i + 1, cn, en, "共9项 微课精讲 " + lesson.rule);
+    lesson.questions.forEach((q, j) => {
+      const number = "Q" + (j + 1);
+      add("accuracy", (i + 1) + "/" + number.toLowerCase(), cn + " · " + number, q.prompt,
+        ["阶梯强化", drillLevels[Math.floor(j / 2)], en, ...q.answers, q.explanation].join(" "));
+    });
+  });
   for (const w of writingBank("all")) add("writing", "0/" + w.id, w.title, w.prompt, kindLabels[w.kind]);
   for (const s of speakingBank()) add("speaking", "0/" + s.id, s.title, s.cue, s.topic + " " + s.category);
   for (const u of units) add("materials", u.id, u.name, u.words, u.category + " " + u.transfer);
@@ -52,7 +61,7 @@ export function buildStudyIndex() {
     "Taking Sides Simon Ideas for IELTS Topics Golden Idioms English Conversation");
   add("translation", "", "顾家北式汉译英与词伙造句馆", "三级提示、词伙核对与译文润色", "100句翻译 顾家北词伙");
   for (const s of sentences) add("sentences", "read/" + s.id, s.title, s.text,
-    [s.topic, s.translation, "长难句精读", ...s.words.map(w => w.term)].join(" "));
+    [s.topic, s.translation, s.source?.label, "长难句精读 三题微测", ...s.words.map(w => w.term)].join(" "));
   for (const r of rootFamilies) add("sentences", "roots/" + r.id, r.name, r.origin,
     "词根词族 " + r.name.replaceAll(" ", "") + " " + r.words.map(w => w.term + " " + w.meaning).join(" "));
   for (const d of debates) add("realenglish", "debates/" + d.id, d.title, d.question,
@@ -62,7 +71,8 @@ export function buildStudyIndex() {
   for (const d of dialogues) add("realenglish", "dialogues/" + d.id, d.title, d.setting,
     "情景对话 跟读 " + d.turns.map(t => t.en + " " + t.intent).join(" "));
   for (const t of translations) add("translation", t.id, t.zh, t.level + " · " + t.topic,
-    "阶梯汉译英 " + t.reference + " " + t.collocations.map(c => [c.zh, c.en, ...c.alternatives].join(" ")).join(" "));
+    [translationLevels[t.level], "阶梯汉译英 四步精析", t.reference, t.review.upgrade,
+      ...t.collocations.map(c => [c.zh, c.en, ...c.alternatives].join(" "))].join(" "));
   return index;
 }
 

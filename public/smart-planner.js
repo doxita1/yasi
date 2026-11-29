@@ -6,6 +6,7 @@ import { lexisModules } from "./input-lexis.js";
 import { gradeInput, lexicalQuestions } from "./input-lab.js";
 import { canonicalInputUnit, setIndex } from "./input-routes.js";
 import { grammarUnits, isGrammarAnswerCorrect } from "./advanced-grammar.js";
+import { drillScore } from "./grammar-drills.js";
 import { speakingBank, writingBank } from "./output-content.js";
 import { sentences, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
@@ -13,8 +14,9 @@ import { translations } from "./translation-data.js";
 import { minutesFor } from "./pacing.js";
 
 const DAY = 86400000;
-const modeDays = { sprint30: 30, boost60: 60, steady90: 90, full26w: 182, lifelong: 28 };
+const modeDays = { sprint30: 30, boost60: 60, steady90: 90, full26w: 182, lifelong: 28, cet4_to_ielts: 120 };
 const stageNames = ["诊断", "筑基", "专项突破", "冲刺模考"];
+const cetStages = ["四级夯基", "6.0 稳固", "6.5–7.0 突破", "冲刺模考"];
 // Relative minutes for the priority skill, a second skill, and an extension.
 const practiceWeights = {
   sprint30: [7, 3, 2], boost60: [5, 4, 2], steady90: [4, 3, 3],
@@ -61,8 +63,9 @@ export function planTimeline(profile = {}, now = new Date()) {
   const elapsed = Math.max(0, today - start);
   const elapsedDays = daysToExam !== null ? Math.max(0, durationDays - 1 - daysToExam)
     : mode === "lifelong" ? elapsed % durationDays : Math.min(elapsed, durationDays - 1);
-  const ends = [0.1, 0.4, 0.8, 1].map((fraction) => Math.round(durationDays * fraction));
-  const milestones = stageNames.map((name, i) => ({
+  const cet = mode === "cet4_to_ielts";
+  const ends = cet ? [30, 60, 95, 120] : [0.1, 0.4, 0.8, 1].map((fraction) => Math.round(durationDays * fraction));
+  const milestones = (cet ? cetStages : stageNames).map((name, i) => ({
     name: mode === "lifelong" && i === 3 ? "场景实练" : name,
     startDay: i ? ends[i - 1] + 1 : 1, endDay: ends[i],
   }));
@@ -96,6 +99,46 @@ function catalogue(track) {
   };
 }
 const catalogues = { academic: catalogue("academic"), general: catalogue("general") };
+const foundationTranslations = translations.filter(t => t.level === "L0").map(t => unit("translation/" + t.id, t.zh));
+const bridgeSentences = sentences.filter(s => s.topic === "四级衔接阶梯").map(s => unit("sentences/read/" + s.id, s.title));
+const essays = writingBank("all").filter(w => w.kind === "essay").map(w => unit("writing/0/" + w.id, w.title));
+// Agreement and countability precede modifiers, complex clauses and argument structure.
+const foundationOrder = [7, 8, 17, 11, 18, 12, 3, 19, 26, 5, 9, 10, 2, 6, 4, 13, 15, 20, 1, 16, 21, 22, 23, 24, 25, 27, 14, 28];
+
+function addCetPractice(add, timeline, library, attempts, done, variant, hasReview) {
+  const offset = timeline.elapsedDays - timeline.milestones[timeline.stageIndex].startDay + 1 + variant;
+  // Rotate the original sequence before skipping completed items so a finished
+  // first lesson does not push the second day's starting point past lesson two.
+  function sequence(items, finished) {
+    const start = offset % items.length;
+    const ordered = [...items.slice(start), ...items.slice(0, start)];
+    return ordered.find(item => !finished(item)) ?? ordered[0];
+  }
+  if (timeline.stageIndex === 0) {
+    const n = sequence(foundationOrder, number => drillScore(attempts["accuracy:" + (number - 1)]?.drills) === 6);
+    add("grammar", unit("accuracy/" + n + "/q1", library.grammar[n - 1].title), "完成本单元 6 道阶梯强化题", 5);
+    add("realenglish", sequence(foundationTranslations, item => done.has(item.href)), "L0 汉译英 · 先写准主干，再核对词伙", 4);
+    add("vocabulary", unit("words/start", "核心词汇练习"), "练习词义、拼写和搭配", 3);
+  } else if (timeline.stageIndex === 1) {
+    add("realenglish", sequence(bridgeSentences, item => done.has(item.href)), "四级衔接 · 圈出主干并完成三题微测", 5);
+    add("reading", choose(library.reading, "reading", done, offset), "逐段概括大意，标出支持答案的句子", 4);
+    add("vocabulary", unit("dictation/" + (offset % 26 + 1), "日常听写"), "听写后核对拼写和词尾", 3);
+  } else if (timeline.stageIndex === 2) {
+    const listen = offset % 2 === 1;
+    const input = listen ? "listening" : "reading";
+    const output = listen ? "speaking" : "writing";
+    add(input, unit(listen ? "materials/paraphrase-listen" : "materials/reading-synonym", listen ? "听力同替定位" : "阅读同义定位"),
+      "对照题干和原文，找出同义表达", 3);
+    add(input, choose(library[input], input, done, Math.floor(offset / 2)), listen ? "限时听力" : "限时阅读", 5);
+    add(output, choose(listen ? library.speaking : essays, output, done, Math.floor(offset / 2)),
+      listen ? "录下第一遍，听回放后重答" : "写出大作文二稿，检查观点与例证", 5);
+  } else {
+    const round = Math.min(3, Math.floor((timeline.elapsedDays - 95) / 8) + 1);
+    add("mock", unit("mocks/" + round, "第 " + round + " 轮全真模考"), "分科限时完成听、读、写、说，回看本轮答案", 7);
+    if (!hasReview) add("review", unit("mistakes", "检查错题本"), "逐项核对错因与原题依据", 2);
+    add("grammar", choose(library.grammar, "grammar", done, offset), "回到阶梯题检验订正效果", 3);
+  }
+}
 
 export function dailyQuote(now = new Date()) {
   const day = ordinal(dateLabel(now)), index = Math.floor(day / 2);
@@ -138,6 +181,11 @@ function recoverInputScore(attempt) {
 
 export function objectiveScore(a, fallbackRoute) {
   const verdict = grammarVerdict(a, fallbackRoute);
+  if (a.drills && (a.labArea === "grammar" || /^accuracy\//.test(a.labRoute || fallbackRoute))) {
+    const checked = Object.values(a.drills).filter(q => q?.checked && typeof q.correct === "boolean");
+    return { correct: Number(verdict === true) + checked.filter(q => q.correct).length,
+      graded: Number(verdict !== null) + checked.length };
+  }
   if (verdict !== null) return { correct: Number(verdict), graded: 1 };
   const recovered = recoverInputScore(a);
   if (recovered) return recovered;
@@ -163,6 +211,10 @@ export function isOpenMistake(key, card, attempts = {}) {
   }
   if (card.lastQuickGrade === "again") return true;
   if (card.lastQuickGrade === "hit" || card.lastQuickGrade === "self") return false;
+  if (card.drillId && /^accuracy\/\d+$/.test(card.labRoute)) {
+    const record = attempts["accuracy:" + (Number(card.labRoute.split("/")[1]) - 1)]?.drills?.[card.drillId];
+    return !(record?.checked && record.correct);
+  }
   if (card.lastDictation) return !["一次听准", "重听后正确"].includes(card.lastDictation);
   if (card.problem) return card.tiers?.掌握 !== "practised";
   if (card.blockId === "vocab") return card.streak === 0 && Object.values(card.tiers || {}).includes("learning");
@@ -213,6 +265,12 @@ function collectActivity(state, now, today, formatter) {
       if (day && day <= today && (datePattern.test(value) || +new Date(value) <= +new Date(now))) dates.add(day);
     }
     const dailySeconds = Object.entries(a.activity || {});
+    if (a.drills) {
+      const drillDates = Object.values(a.drills).filter(q => q?.checked).map(q => q.updatedAt);
+      drillDates.forEach(mark);
+      if (drillScore(a.drills) === 6 && dateLabel(drillDates.sort().at(-1), formatter) === today)
+        completedToday.add(href + "/q1");
+    }
     if (!dailySeconds.length && Number.isFinite(a.elapsedSeconds) && a.elapsedSeconds > 0) {
       const date = dateLabel(a.completedAt || lastSave || a.startedAt, formatter);
       const row = dayRow(date);
@@ -339,7 +397,6 @@ export function buildSmartPlan(state = {}, { now = new Date(), batch = 0, timeZo
   }
   const first = ranked[0];
   const focus = Array.isArray(profile.focusSkills) ? profile.focusSkills : [];
-  const [practiceWeight, secondaryWeight, extensionWeight] = practiceWeights[timeline.mode];
   const reviewWeight = timeline.stageIndex === 1 ? 4 : 2;
   const target = choose(library[first.id], first.id, done, variant);
   const weakest = { id: first.id, label: first.label, reason: first.reason, href: target.href };
@@ -350,19 +407,24 @@ export function buildSmartPlan(state = {}, { now = new Date(), batch = 0, timeZo
     const destination = withRoute ? unit("mistakes", "雅思错题本") : unit("review", "课程错题复盘");
     add("review", destination, (withRoute || mistakes.length) + " 项待订正", reviewWeight);
   }
-  add(first.id, target, first.reason, practiceWeight + (timeline.stageIndex >= 2 ? 2 : 0));
-  if (tasks.length === 1 || goalMinutes >= 40) {
-    const second = ranked[1 + mod(variant, ranked.length - 1)];
-    if (focus.includes("vocabulary") && !words.open)
-      add("vocabulary", unit("words", "核心词汇练习"), "你选的重点", secondaryWeight);
-    else add(second.id, choose(library[second.id], second.id, done, variant), second.reason, secondaryWeight);
+  if (timeline.mode === "cet4_to_ielts") {
+    addCetPractice(add, timeline, library, state.attempts || {}, done, variant, tasks.length > 0);
+  } else {
+    const [practiceWeight, secondaryWeight, extensionWeight] = practiceWeights[timeline.mode];
+    add(first.id, target, first.reason, practiceWeight + (timeline.stageIndex >= 2 ? 2 : 0));
+    if (tasks.length === 1 || goalMinutes >= 40) {
+      const second = ranked[1 + mod(variant, ranked.length - 1)];
+      if (focus.includes("vocabulary") && !words.open)
+        add("vocabulary", unit("words", "核心词汇练习"), "你选的重点", secondaryWeight);
+      else add(second.id, choose(library[second.id], second.id, done, variant), second.reason, secondaryWeight);
+    }
+    // Rotate the three extension studios independently of the daily quote.
+    const group = expansion[mod(day + variant, expansion.length)];
+    add("realenglish", choose(group, "realenglish", done, Math.floor(day / expansion.length) + variant),
+      focus.includes("realenglish") ? "你选的重点" : "每日真实英语", extensionWeight);
+    if (timeline.stageIndex === 3 && timeline.mode !== "lifelong" && goalMinutes >= 45)
+      add("mock", unit("mocks", "阶段模拟与复盘"), "冲刺模考阶段", 4);
   }
-  // Rotate the three extension studios independently of the daily quote.
-  const group = expansion[mod(day + variant, expansion.length)];
-  add("realenglish", choose(group, "realenglish", done, Math.floor(day / expansion.length) + variant),
-    focus.includes("realenglish") ? "你选的重点" : "每日真实英语", extensionWeight);
-  if (timeline.stageIndex === 3 && timeline.mode !== "lifelong" && goalMinutes >= 45)
-    add("mock", unit("mocks", "阶段模拟与复盘"), "冲刺模考阶段", 4);
 
   const activity = Array.from({ length: 14 }, (_, i) => {
     const date = fromOrdinal(day - 13 + i), row = byDate.get(date);

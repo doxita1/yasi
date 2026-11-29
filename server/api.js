@@ -225,6 +225,26 @@ function mergeAttempt(previous, incoming) {
     }
   }
   combined.answers = answers;
+  if (previous.drills || incoming.drills) {
+    combined.drills = {};
+    for (let i = 1; i <= 6; i++) {
+      const key = "q" + i, saved = previous.drills?.[key], next = incoming.drills?.[key];
+      if (!next && !saved) continue;
+      // An explicit blank from a retry is a newer edit on this question.
+      combined.drills[key] = !next || (saved && saved.updatedAt > next.updatedAt) ? saved : next;
+    }
+  }
+  if (combined.labArea === "grammar" && (previous.gapUpdatedAt || incoming.gapUpdatedAt)) {
+    // A newer drill-only snapshot can still carry yesterday's legacy gap.
+    // Old clients timestamped the whole attempt when they edited that gap.
+    const gapTime = record => record.gapUpdatedAt || (!record.drills && record.gap !== undefined ? record.updatedAt : "") || "";
+    const priorTime = gapTime(previous), nextTime = gapTime(incoming);
+    if (priorTime !== nextTime) {
+      const newer = nextTime > priorTime ? incoming : previous;
+      for (const field of ["gap", "checked", "correct"]) combined[field] = newer[field];
+      combined.gapUpdatedAt = gapTime(newer);
+    }
+  }
   if (previous.retries || incoming.retries)
     combined.retries = distinctVersions(previous.retries, incoming.retries);
   if (
@@ -265,6 +285,16 @@ function mergeAttempt(previous, incoming) {
       combined.labAnswers = finished.labAnswers;
     combined.graded = finished.graded;
     combined.total = finished.total;
+  }
+  if (/^sentences\/read\/s\d+$/.test(combined.labRoute) && (previous.total === 3 || incoming.total === 3)) {
+    const marked = [answers[0], answers[1], answers[2]].filter(a => a?.submitted);
+    combined.total = 3;
+    combined.graded = marked.length;
+    combined.correct = marked.filter(a => a.correct).length;
+    if (!combined.completed && marked.length === 3) {
+      combined.completed = true;
+      combined.completedAt = marked.map(a => a.submittedAt).sort().at(-1);
+    }
   }
   return combined;
 }
@@ -318,7 +348,7 @@ function validateProfile(value) {
       fail(400, "invalid_daily_minutes");
   }
   if (Object.hasOwn(value, "planMode") &&
-      !["sprint30", "boost60", "steady90", "full26w", "lifelong"].includes(value.planMode))
+      !["sprint30", "boost60", "steady90", "full26w", "lifelong", "cet4_to_ielts"].includes(value.planMode))
     fail(400, "invalid_plan_mode");
   for (const key of ["examDate", "planStartDate"]) {
     if (!Object.hasOwn(value, key) || value[key] === "") continue;

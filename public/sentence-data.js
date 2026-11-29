@@ -3,17 +3,267 @@ export const syntaxRoles = {
   core: "主干 · Core",
   modifier: "修饰 / 定语 · Modifier",
   logic: "状语 / 逻辑 · Logic",
-  clause: "非谓语 / 插入 · Clause",
+  clause: "从句 / 非谓语 / 插入 · Clause",
 };
 const core = (text) => ({ role: "core", text });
 const modifier = (text) => ({ role: "modifier", text });
 const logic = (text) => ({ role: "logic", text });
 const clause = (text) => ({ role: "clause", text });
 const word = (term, meaning, root) => ({ term, meaning, root });
-const topics = ["科技与 AI", "生态与气候", "教育与认知", "城市与经济", "历史与考古", "医疗与健康", "文化与媒介", "职场与政策"];
+const topics = ["科技与 AI", "生态与气候", "教育与认知", "城市与经济", "历史与考古", "医疗与健康", "文化与媒介", "职场与政策", "四级衔接阶梯", "TED 演讲高光句式"];
 function reading(title, segments, translation, words, answer, hint, imitation) {
   return { title, segments, text: segments.map((s) => s.text).join(" "), translation, words, cloze: { answer, hint }, imitation };
 }
+
+// Choice order is stable so a saved option index has the same meaning on every device.
+function structure(prompt, correct, distractor, other, explanation) {
+  return { prompt, choices: [correct, distractor, other], explanation };
+}
+function synonym(term, correct, distractor, other, explanation) {
+  return structure("原句中的 “" + term + "” 最接近哪种表达？", correct, distractor, other, explanation);
+}
+const readingChecks = {
+  s01: [
+    structure("去掉让步和修饰成分，哪项是主句的判断？", "估算仍不可靠", "护士仍在上夜班", "软件预测了工作日的缺勤", "remained 的主语是 estimates。Although 引出软件做得到的事，不能替代主句。"),
+    synonym("a gap in the records", "missing information in the records", "a sudden rise in absences", "a conflict between nurses", "gap 在训练记录中指资料缺口，不能理解成缺勤人数增加。"),
+  ],
+  s02: [
+    structure("开头 Tested only on short questions 描述谁接受了测试？", "语音助手", "设计者", "对话中的说话者", "过去分词 tested 表被动，它的逻辑主语与主句的 the assistant 相同。"),
+    synonym("lost track of the speaker", "could no longer tell who was speaking", "could no longer hear any sound", "stopped the conversation on purpose", "这里的问题是辨别说话者身份，不涉及静音或有意中断。"),
+  ],
+  s03: [
+    structure("may cost 的主语是什么？", "一项决定", "申请人", "那台电脑", "先行词 decision 后接 that 定语从句，读过 produce 就回到主句。"),
+    synonym("challenge", "formally dispute", "rapidly implement", "quietly accept", "联系后面的 appeal，这里指按程序质疑决定。"),
+  ],
+  s04: [
+    structure("whose smooth line 中的 whose 指向什么？", "被移除的图", "工程师", "一个数值范围", "whose 把曲线作为 graph 的特征，与后面要展示的 range 无关。"),
+    synonym("concealed", "hid", "measured", "removed", "单一估值使差异看不出来，实际差异仍存在。"),
+  ],
+  s05: [
+    structure("哪一项是迫使馆员连软件也保存的原因？", "文件完整但可能无法打开", "馆藏被图书馆借出", "软件可在所有设备运行", "forcing 概括前面 can still lose access 的后果。"),
+    synonym("falls out of use", "is no longer commonly used", "becomes available to everyone", "is accidentally deleted", "一种格式退出使用，不等于某个文件被删除。"),
+  ],
+  s06: [
+    structure("that closely matched… 中，和昆虫出现时间吻合的是什么？", "启程日期的变化", "团队的跟踪设备", "当地气温的变化", "that 回接 changes in departure dates，even where 另引地点条件。"),
+    synonym("had barely shifted", "had changed very little", "had fallen sharply", "had fluctuated widely", "barely 表示几乎没有，不能改成显著波动。"),
+  ],
+  s07: [
+    structure("主句中，谁接住了第一波洪水？", "沼泽", "村民", "水泵", "The marsh 与主句谓语被 that 从句隔开。村民是 hoped 的主语。"),
+    synonym("buying precious time", "allowing extra time", "paying for repairs", "tracking the exact time", "buy time 是争取时间，和金钱交易无关。"),
+  ],
+  s08: [
+    structure("without disappearing… 与哪件事构成对照？", "排放量从账上消失", "商品停止进口", "城市边界扩大", "主句说的是账面变化，without 说明实际排放并未改变。"),
+    synonym("the ledger", "the accounting record", "the outer boundary", "the layer of air", "counts 和 ledger 提示统计核算语境，这里指账册。"),
+  ],
+  s09: [
+    structure("句末 carrying 这个动作由谁完成？", "流到根部的水", "种树的人", "红树林的树根", "紧邻的分句以 water 为主语。流动的水携带泥沙。"),
+    synonym("at the right intervals", "with suitable gaps between arrivals", "at a single fixed depth", "without any interruption", "interval 说的是两次到来之间的时间，非深度或持续不断。"),
+  ],
+  s10: [
+    structure("主句认为能使候车人直接受益的是什么？", "树投下的阴凉", "屋顶反射的阳光", "晚点的车辆", "主语 shade 后面跟着限定它的 that 从句，谓语是 can make。"),
+    synonym("a delayed service", "a bus running late", "a cancelled route", "a shorter wait", "乘客在车站等待，service 指班车，delayed 说明晚点。"),
+  ],
+  s11: [
+    structure("rereading it 里的 it 代替什么？", "原先要回忆的解释", "第一次尝试", "学生注意到的缺口", "reread 的对象沿用前面的 an explanation。"),
+    synonym("concealed", "hidden from view", "made worse", "fully addressed", "熟悉的页面让学生察觉不到缺口，未必让缺口扩大。"),
+  ],
+  s12: [
+    structure("whose arrows 中的 whose 指向什么？", "示意图", "黑板", "学习者", "whose arrows 修饰前面的 diagram，说明图上的箭头从哪儿来。"),
+    synonym("copied straight from the board", "reproduced directly from the board", "redesigned after class", "drawn in straight lines", "straight 在这里是直接，而非形容箭头笔直。"),
+  ],
+  s13: [
+    structure("谁无需与人抢答就有了发言机会？", "需要整理思路的学生", "提出难题的老师", "抢先开口的学生", "get 的主语是 pupils，who 从句限定是哪些学生。"),
+    synonym("pause", "wait briefly", "give up teaching", "repeat the question", "问题问完后短暂等待，没有重问或放弃的意思。"),
+  ],
+  s14: [
+    structure("leaving the numbers untouched 的逻辑主语是谁？", "研究者", "算术题的说明文字", "有阅读困难的孩子", "研究者同时做了两件事，简化文字并保留数字。"),
+    synonym("mask", "obscure", "evaluate", "strengthen", "文字理解困难可能让真正的数学推理能力难以看出来。"),
+  ],
+  s15: [
+    structure("proved surprisingly difficult 评价的对象是什么？", "换了情境的一道题", "已经讲解的例题", "已经掌握例题的班级", "主语 a problem 被 with 短语修饰。Even after 从句只是铺垫。"),
+    synonym("was tied to", "was closely connected with", "was deliberately hidden from", "was easily transferred beyond", "新场景下解题困难，说明规则的使用与原情境紧密关联。"),
+  ],
+  s16: [
+    structure("carry 和 save 共用哪个主语？", "夜班公交", "医院", "夜班职工", "yet 连接两个谓语，二者都受 may 支配。"),
+    synonym("sum", "amount of money", "number of passengers", "change of route", "sum 在节省出租车费的语境中是钱数。"),
+  ],
+  s17: [
+    structure("their homes 中 their 指谁的？", "仍按旧合同租住的房客", "发布新房源的工作人员", "计算均价的研究者", "their 沿用前面 tenants on older contracts，解释这部分房源较少进入挂牌样本。"),
+    synonym("the listings", "advertisements for homes to rent", "signed agreements with tenants", "tables of rents actually paid", "advertised rents 提示 listings 是挂牌租房广告。"),
+  ],
+  s18: [
+    structure("谁觉得便宜的摊位并不划算？", "依靠过路客的商贩", "租用摊位的顾客", "决定搬迁的市场管理者", "先看到 traders，再跳过 whose 从句找 found。"),
+    synonym("passing trade", "business from people walking past", "goods sent to another town", "a short-term rent discount", "与 foot traffic 呼应，指路过的人顺便带来的生意。"),
+  ],
+  s19: [
+    structure("may miss it 中 it 指什么？", "时刻表安排的换乘", "一条繁忙的马路", "寒冷的站台", "miss a connection 指未赶上衔接的班次。"),
+    synonym("a short connection", "a brief interval between services", "a short road between platforms", "an express journey without stops", "乘客要赶下一班车，connection 指车次衔接，short 描写预留换乘的时间。"),
+  ],
+  s20: [
+    structure("reducing… 表示什么结果？", "步行能办更多事，短途开车需求下降", "人口密度下降，店铺越来越少", "每户居民必须减少出行", "分词短语承接主句中地面商店给步行办事带来的便利。"),
+    synonym("daily errands", "small everyday tasks outside the home", "daily journeys to distant workplaces", "regular sporting activities", "errands 指购物、办事之类的短途日常事务。"),
+  ],
+  s21: [
+    structure("that surrounds it 中 it 指什么？", "出土的陶罐", "沟渠中的泥土", "收藏陶罐的家庭", "soil 是 surrounds 的主语，被土包围的是 pot。"),
+    synonym("the vessel", "the pot", "the ship", "the ditch", "这里讨论陶器的使用史，vessel 表容器。"),
+  ],
+  s22: [
+    structure("risks presenting 的主语是什么？", "根据废墟绘制的图", "较贫穷的住户", "现存石质建筑", "drawn from… 修饰 a plan，原因从句里的 buildings 不支配 risks。"),
+    synonym("more readily", "more easily", "more recently", "more deliberately", "石材建筑比木屋更容易留存，比较的是留存难易。"),
+  ],
+  s23: [
+    structure("ever went there 中 there 是哪里？", "远方的商贸城市", "发现硬币的港口旁", "铸币工人家中", "there 承接 a distant trading city，讨论的是人是否亲身到过该地。"),
+    synonym("passes from hand to hand", "changes owners", "is inspected by experts", "loses its value", "货币易手解释了为何硬币上的铭文不能证明持币人去过远方。"),
+  ],
+  s24: [
+    structure("that differed in pitch 描述谁的音高不同？", "三件复制品", "三个音孔", "制作者们的声音", "关系从句就近修饰 replicas，原笛只提供复原的线索。"),
+    synonym("a slight change", "a small alteration", "a complete replacement", "an unexpected similarity", "even 强调很小的变动也能造成音高差异。"),
+  ],
+  s25: [
+    structure("主句中，可能从记录里消失的是哪一群人？", "免缴税款的人", "负责登记的官员", "有纳税义务的住户", "who 限定 the people。这些人不在有纳税义务的住户之列。"),
+    synonym("a poor guide to", "an unreliable basis for estimating", "a cheap manual about", "a precise record of", "免税者被遗漏，使税册不适合估算总人口。"),
+  ],
+  s26: [
+    structure("particularly those 回指什么？", "各个街区", "最新的电话号码", "提醒短信", "those 替代 neighbourhoods，后面的 where 进一步限定这些地方。"),
+    synonym("up-to-date numbers", "current phone numbers", "a growing number of appointments", "high patient counts", "提醒靠号码联系患者，因此说的是仍在使用的联系方式。"),
+  ],
+  s27: [
+    structure("whose shifts 中 whose 指向谁？", "前来看诊的职工", "流动诊所", "车站旁的医生", "whose shifts 给出 workers 的工作时间特征。"),
+    synonym("taking half a day off", "being away from work for half a day", "reducing every appointment by half", "extending a shift by half a day", "take time off 是请假离开工作岗位，和每次看诊时长不同。"),
+  ],
+  s28: [
+    structure("that had caused… 修饰什么？", "原先的用药说明", "患者", "改写说明的药剂师", "限定从句跟在 instruction 后，定位的是引发误读的文字。"),
+    synonym("specifying", "stating precisely", "estimating roughly", "listing alternatives to", "改后明确写出每次的数量和时间，强调具体清楚。"),
+  ],
+  s29: [
+    structure("may partly reflect 的主语中心词是哪一个？", "rise", "diagnoses", "campaign", "The rise 是整个主语短语的中心，in diagnoses 指出上升的指标。"),
+    synonym("partly reflect", "be explained in part by", "give a complete account of", "certainly result in", "这只是对增幅的一种部分解释，既未说是唯一原因，也未颠倒因果方向。"),
+  ],
+  s30: [
+    structure("whose first language 的先行词是谁？", "患者", "医生", "示范者", "patient 是 may need 的主语，whose 从句限定需要示范的人。"),
+    synonym("a demonstration", "a practical showing of the steps", "a word-for-word translation", "a second written prescription", "与 written routine 对照，患者可能需要看到步骤是怎样操作的。"),
+  ],
+  s31: [
+    structure("以 that made… 开头的从句修饰什么？", "停顿", "笑话", "翻译者", "定语从句说明的是 the pause 造成的预期。"),
+    synonym("sounded nothing alike", "had completely different sounds", "meant exactly the same thing", "could barely be heard", "双关依赖近似发音，nothing alike 说明换语言后发音不相像。"),
+  ],
+  s32: [
+    structure("making… sound like… 解释了哪件事的后果？", "观众失去了辨认原说话者的线索", "播出者解释了讽刺用意", "片段被加上结尾字幕", "主句先讲 lost the reference，后面的 making 再给出理解上的后果。"),
+    synonym("circulated", "was passed around", "was recorded again", "was taken off the air", "此处的片段在人们之间传播，原始署名信息却缺失了。"),
+  ],
+  s33: [
+    structure("clues to its size 中 its 回指什么？", "演出场地", "录音设备", "被去掉的杂音", "前文 less sense of the room 提供先行词，大小指房间的大小。"),
+    synonym("rustle", "soft shuffling noise", "sung note", "spoken introduction", "rustle 常指纸张、衣物轻轻摩擦的窸窣声。"),
+  ],
+  s34: [
+    structure("draws attention 的主语是哪一项？", "工人撰写的标签", "策展人的介绍", "参观者", "Placed… 是开头分词，written by… 是后置修饰，去掉二者还能留下 a label draws attention。"),
+    synonym("merit a second glance", "deserve another look", "require a repair", "return a visitor's gaze", "merit 作动词意为值得，强调这个把手原本不引人注意。"),
+  ],
+  s35: [
+    structure("that limited the claim… 的先行词是什么？", "被删掉的限定说明", "作出发现的城镇", "观看节目的观众", "qualification 在此是限制结论适用范围的说明，后面的 that 解释其作用。"),
+    synonym("retained", "kept unchanged", "translated loosely", "quoted from memory", "exact words 表明编辑保留了科学家的原话。"),
+  ],
+  s36: [
+    structure("before their ideas… 中 their 回指谁？", "初级员工", "所有经理", "反对意见的收件人", "exposing junior staff to criticism 先点明了承担风险的人。"),
+    synonym("have taken shape", "have become clearly formed", "have been formally accepted", "have been publicly rejected", "想法尚在成形，形成和获得批准是两个阶段。"),
+  ],
+  s37: [
+    structure("may offer 的主语是什么？", "允许家长申请弹性工时的政策", "提前公布的排班", "已经分配的托育名额", "主语是 a policy，that grants… 限定其内容。Unless 从句给出实际约束。"),
+    synonym("are allocated", "are assigned", "are advertised", "are requested", "分配名额意味着作出归属安排，和公布或提出申请不同。"),
+  ],
+  s38: [
+    structure("Comparing monthly pay… 的比较动作由谁完成？", "委员会", "兼职员工", "每月工资较高的人", "句首现在分词的逻辑主语与主句的 the committee 相同。"),
+    synonym("contracted hours", "hours agreed in an employment contract", "hours already worked as overtime", "hours removed from a timetable", "contracted 在此与雇用协议相关，不能按缩短的字面义翻译。"),
+  ],
+  s39: [
+    structure("their success alone 中 their 指哪些企业？", "自愿参与试点的企业", "所有领取补贴的企业", "未参与试点的小作坊", "先行词 firms 受 that volunteered for the pilot 限定，不能扩大到全部企业。"),
+    synonym("cannot establish whether", "cannot demonstrate whether", "cannot decide when", "cannot predict exactly where", "这里判断证据能否证明有效性，whether 引出有无效果。"),
+  ],
+  s40: [
+    structure("that remains unresolved 限定什么？", "一项风险", "下个班组", "交班过程", "that 紧接 the one risk，未解决的是风险。"),
+    synonym("routine handover", "standard transfer of responsibility", "unexpected warning", "formal assessment of pay", "交接班的场景中，handover 是责任和情况的交接。"),
+  ],
+  s41: [
+    structure("who missed the first lesson 限定谁？", "某些学生", "第一堂课的老师", "借出的录音", "who 回指 students。限定从句缩小主语范围，主句谓语是 can borrow。"),
+    synonym("missed the first lesson", "were absent from the first class", "forgot what the teacher had said", "wished the first class had been longer", "miss 与 lesson 搭配指缺席，借录音是为了补学。"),
+  ],
+  s42: [
+    structure("stays open 的主语是什么？", "图书馆", "我们学校", "学生", "beside our school 是位置修饰语，主句从 The library 接到 stays open。"),
+    synonym("finish their homework", "complete their assignments", "check their classmates' work", "take work home", "finish 和 complete 都表示完成，assignments 在此指作业。"),
+  ],
+  s43: [
+    structure("helps 用单数，因为整个主语指什么？", "记短语笔记这项活动", "短语本里的多条表达", "所有初学者", "动名词短语整体作主语时通常看作一件事。beginners 是 helps 的宾语。"),
+    synonym("revisit each phrase", "look at each expression again", "travel back to the classroom", "replace each expression", "re- 表示再次，这里是复习语言材料。"),
+  ],
+  s44: [
+    structure("主句中，哪一类乘客可以换乘？", "持有一日票的乘客", "所有在午夜前抵达的乘客", "乘坐最后一班车的乘客", "with a day ticket 修饰 passenger。句末条件进一步要求最后一程在午夜前开始。"),
+    synonym("without paying again", "at no extra charge", "after buying another ticket", "after receiving a refund", "不需再次付款等于没有额外费用，和先付后退不同。"),
+  ],
+  s45: [
+    structure("that Mei remembered best 中，Mei 记住了什么？", "一条评语", "一整个班级", "一个开头段", "that 在定语从句中作 remembered 的宾语，先行词是 comment。"),
+    synonym("the opening paragraph", "the first paragraph", "the clearest paragraph", "the paragraph with no conclusion", "opening 在文章结构中表示开头的位置。"),
+  ],
+  s46: [
+    structure("宾语从句里，gave 的主语是什么？", "最靠近厨房的传感器", "参与试验的志愿者", "提出试验的研究者", "that 引出的宾语从句有自己的主语 sensor，nearest the kitchen 进一步限定它。"),
+    synonym("whenever", "each time that", "only if nobody", "immediately before", "whenever 表示这种对应关系反复出现。"),
+  ],
+  s47: [
+    structure("those who rarely use the park 指哪一群人？", "不常去公园的居民", "不付钱的外地游客", "专门打扫公园的人", "including 表示属于前面 residents 的一个子集。"),
+    synonym("falls on", "is borne by", "is donated by", "is collected from visitors by", "与 cost 搭配时指费用落在谁身上，即由谁承担。"),
+  ],
+  s48: [
+    structure("reported in the survey 修饰哪一部分？", "较高的支持程度", "主动回复的人", "第二轮访谈", "reported 是过去分词，修饰主语中的支持程度，主句谓语是 may say。"),
+    synonym("the town as a whole", "the entire local community", "only the people who responded", "the local authority alone", "as a whole 将范围扩到整个社区，正好与答卷者这个子群体对比。"),
+  ],
+  s49: [
+    structure("第二个 whether… 与哪个成分并列？", "第一个 whether 引导的宾语从句", "while 引导的让步从句", "who 引导的定语从句", "两个 whether 分别提出一种解释，共同补足 tell us 的内容。"),
+    synonym("the figures alone", "the numbers by themselves", "the figures for one cyclist", "the figures from one lane only", "alone 限定的是证据来源，指单凭这些数字。"),
+  ],
+  s50: [
+    structure("and to consider 与什么并列？", "to develop policies", "children's right to play", "leisure facilities", "两个不定式都受 have begun 支配。right to play 插在第一个宾语内部。"),
+    synonym("concerned with", "dealing with", "worried by", "separate from", "主语是 policies，过去分词短语说明政策涉及的议题。"),
+  ],
+  s51: [
+    structure("最后一个分句中 they 指什么？", "刻板印象", "多个故事", "被谈论的人们", "第二个分句连续用两个表语从句评判 stereotypes。"),
+    synonym("creates stereotypes", "gives rise to oversimplified beliefs", "tests whether a story is factual", "reveals both sides of a disagreement", "stereotypes 把复杂的人和事归为固定印象。creates 表明单一叙事会助长这种看法。"),
+  ],
+  s52: [
+    structure("they 和 them 在两个分句里共同指什么？", "那些书", "同营的孩子", "在家的亲人", "把书写成会呼唤主人的对象，由此表达自己舍不得离开阅读。"),
+    synonym("calling out to me", "crying out to attract my attention", "telephoning my family", "ordering me to leave", "这是拟人，用呼唤写出书对讲者的吸引力。"),
+  ],
+  s53: [
+    structure("where 引出的情形发生在哪里？", "前述教育体系中", "讲者此刻所在的会场", "孩子长大后的家庭中", "where 跟在 systems 后，相当于 in which。"),
+    synonym("the worst thing you can make", "the most unwelcome outcome", "the hardest project to complete", "the simplest problem to solve", "这是在强调教育体系如何看待错误，worst 说的是它被评价为多么糟糕。"),
+  ],
+  s54: [
+    structure("because they're… 中 they 指谁？", "前文那些有独创精神的人", "被尝试过的各种想法", "被记录下来的失败", "重复的 the ones who… 把失败者和尝试者指向同一群人。"),
+    synonym("try the most", "make the greatest number of attempts", "have the highest success rate", "face the most difficult task", "这里说尝试次数多，没有比较成功比例或任务难度。"),
+  ],
+  s55: [
+    structure("which were actually fit for purpose 的先行词是什么？", "交流的环境", "专心倾听的人", "假想中的世界", "which 回接复数 environments，who 才引出描述人的从句。"),
+    synonym("fit for purpose", "suitable for the intended use", "easy to build", "open to everyone", "演讲者希望环境能支持表达与聆听，重点在用途是否合适。"),
+  ],
+  s56: [
+    structure("in them 中 them 指什么？", "两类人的大脑", "两位决策者", "两种即时回报", "首句先提出二者共有的理性角色，再用 but 增加拖延者的特征。"),
+    synonym("Rational Decision-Maker", "a figure that weighs choices logically", "a figure that acts on every impulse", "a figure that avoids all decisions", "Rational 表示基于理性判断，这个形象和追求眼前快乐的猴子形成对照。"),
+  ],
+  s57: [
+    structure("as they would be expected 中 they 指什么？", "奖金", "任务", "技能", "与复数主语 bonuses 呼应，描述奖励机制在该条件下的表现。"),
+    synonym("mechanical skill", "ability to perform routine actions", "talent for novel ideas", "ability to set overall goals", "这里强调按程序执行任务的技能，不限于修理机器。"),
+  ],
+  s58: [
+    structure("they were more likely… 中 they 指什么？", "小而可持续的改变", "许多不同的人", "三十天中的每一天", "逗号中的 things… 是 changes 的同位说明。they 引出宾语从句内的主要判断，指的就是这些改变。"),
+    synonym("stick", "last over time", "slow progress down", "catch someone's attention", "主语指行为上的改变，stick 表示保持下来。"),
+  ],
+  s59: [
+    structure("这句对哪两者的关系作了判断？", "毅力与天赋指标", "两项天赋指标", "采集数据的时点与毅力", "主语是 grit，to measures of talent 补足两种关系描述。句首短语给出观察范围。"),
+    synonym("measures of talent", "indicators used to assess ability", "steps taken to reward ability", "people with remarkable ability", "与 data 和 related 搭配，measures 是测量指标。"),
+  ],
+  s60: [
+    structure("almost instantaneously 修饰什么事件？", "名誉在全球受损", "获得医学诊断", "开始准备演讲", "时间副词描写 losing 这一变化的速度，Patient Zero 在这里是比喻。"),
+    synonym("on a global scale", "worldwide", "in a single community", "at an increasing speed", "global 指的是影响范围，速度由句末副词另行说明。"),
+  ],
+};
 
 export const sentences = [
   reading("模型为何看漏了夜班护士", [
@@ -259,10 +509,132 @@ export const sentences = [
   ], "交班前，即将下班的主管让下一班人复述尚未解决的那项风险，于是例行交接也成了检验大家究竟理解了什么的一道关口。", [
     word("supervisor", "主管", "super- 在上 + vis 看 + -or 人"), word("restate", "重述", "re- 再 + state 陈述"), word("unresolved", "尚未解决的", "un- 否定 + resolved 已解决的"),
   ], "restate", "用自己的话再说一次，含 re-。", "用 turning… into a check on… 为一个日常流程设计一次理解核对。"),
+  reading("从一句话里找出需要练习的人", [
+    logic("After class,"), core("students"), modifier("who missed the first lesson"), core("can borrow a recording"), clause("to practise the new sounds at home."),
+  ], "下课后，错过第一堂课的学生可以借一份录音，在家练习新学的发音。", [
+    word("missed", "错过了", "miss a lesson 指没上到这堂课"), word("borrow", "借入", "borrow something from somebody，物品借进来"), word("recording", "录音", "record 录制 + -ing，指录下来的内容"),
+  ], "borrow", "说话的人把东西借进来，can 后填动词原形。", "用 Students who… can… 说明哪一群学生能得到什么帮助。"),
+  reading("图书馆为什么多开一小时", [
+    core("The library"), modifier("beside our school"), core("stays open an hour longer"), logic("on Fridays,"), clause("giving pupils a quiet place to finish their homework."),
+  ], "我们学校旁边的图书馆每逢周五多开一个小时，让学生有个安静的地方写完作业。", [
+    word("beside", "在……旁边", "beside 表位置，besides 表此外"), word("longer", "更久", "long + -er，比较持续的时间"), word("quiet", "安静的", "quiet 描述环境，quite 是表示程度的副词"),
+  ], "longer", "比平日多开一小时，long 用比较级。", "用 A place stays open…，再用 giving… 补出延长开放时间的好处。"),
+  reading("把动作放在主语位置", [
+    core("Keeping a notebook"), modifier("of useful phrases"), core("helps beginners remember expressions"), logic("because they can revisit each phrase in its original context."),
+  ], "记一本常用短语笔记能帮助初学者记住表达，因为他们可以回到每个短语原来的语境里复习。", [
+    word("keeping", "持续记、使用", "keep a notebook，动词加 -ing 可让整个动作作主语"), word("revisit", "重新查看", "re- 再 + visit 访问"), word("context", "上下文", "in context 连同前后语句一起理解"),
+  ], "context", "短语原来出现的上下文，是 in its original 后的名词。", "用 Keeping… helps… because… 写一个确实有用的学习习惯。"),
+  reading("写在车票上的换乘条件", [
+    core("A passenger"), modifier("with a day ticket"), core("can change buses"), clause("without paying again,"), logic("provided that the last journey starts before midnight."),
+  ], "持一日票的乘客换乘公交时不用再付费，条件是最后一趟行程要在午夜前开始。", [
+    word("passenger", "乘客", "a bus passenger 乘公交的人"), word("provided", "条件是", "provided that 整体引出条件从句"), word("midnight", "午夜", "mid- 中间 + night 夜晚"),
+  ], "provided", "填 p 开头的连词，与 that 合在一起表条件。", "用 can… without… provided that… 说明一条借用或预约规则。"),
+  reading("哪一句话让建议更具体", [
+    logic("Although the tutor praised the whole class,"), core("the comment"), modifier("that Mei remembered best"), core("was a suggestion"), clause("to move her strongest example into the opening paragraph."),
+  ], "老师虽然表扬了全班，但小梅记得最清楚的是一条具体建议，把最有说服力的例子移到开头段。", [
+    word("tutor", "导师", "tutorial 指小班辅导课"), word("comment", "评语", "comment on a draft 评论一份草稿"), word("suggestion", "建议", "suggest 提议 → suggestion 一条建议"),
+  ], "suggestion", "suggest 对应的可数名词，后面的不定式写出建议内容。", "用 The comment that I remember best was… 写一条你用过的反馈。"),
+  reading("烤箱门一开，什么变了", [
+    clause("Comparing their notes after the trial,"), core("the volunteers discovered"), clause("that the sensor"), modifier("nearest the kitchen"), clause("gave higher readings"), logic("whenever someone opened the oven door."),
+  ], "志愿者们在试验后比对记录，发现每当有人打开烤箱门，离厨房最近的传感器就会给出较高的读数。", [
+    word("trial", "试验", "a trial run 表示试运行"), word("sensor", "传感器", "sense 感知 → sensor 感应装置"), word("readings", "仪表读数", "read 读数 → a reading 一次读得的数值"),
+  ], "readings", "仪器多次显示的数值，填复数名词。", "用 Comparing…，the team discovered that… 描述一次观察，再用 whenever 补充出现规律。"),
+  reading("谁承担了免费的成本", [
+    logic("Even though nobody pays to enter the park,"), core("the cost"), modifier("of collecting the rubbish left by weekend visitors"), core("still falls on residents,"), clause("including those who rarely use the park themselves."),
+  ], "尽管公园免收门票，清理周末游客所留垃圾的成本仍由居民承担，其中也包括很少去公园的人。", [
+    word("collecting", "清理、收集", "collect rubbish 清收垃圾"), word("residents", "居民", "reside 居住 → resident 居民"), word("rarely", "很少", "rare 少见的 + -ly 副词后缀"),
+  ], "residents", "住在当地的人，后面的 those 指其中一部分，填复数。", "用 Even though…，the cost of… still falls on… 解释免费服务由谁出钱。"),
+  reading("一次调查能代表多少人", [
+    core("The high level of support"), modifier("reported in the survey"), core("may say more about the people"), modifier("who chose to reply"), logic("than about the town as a whole,"), clause("making a second round of interviews worthwhile."),
+  ], "调查显示支持率很高，这可能更多地反映了主动答卷者的想法，而非全镇居民的想法，因此值得再做一轮访谈。", [
+    word("survey", "调查", "survey 可作名词，conduct a survey 指开展调查"), word("support", "支持", "support 此处为不可数名词"), word("worthwhile", "值得花时间的", "worth 值得 + while 一段时间"),
+  ], "worthwhile", "表示值得投入精力，在 make + 宾语 + 形容词中描述第二轮访谈的价值。", "用 may say more about A than about B 解释某个样本可能代表哪些人。"),
+  reading("先后发生就一定有因果吗", [
+    logic("While the number of cyclists rose after the new lane opened,"), core("the figures alone cannot tell us"), clause("whether people"), modifier("who had previously driven to work"), clause("changed their habits"), logic("or"), clause("whether existing cyclists simply changed their route."),
+  ], "新车道开放后骑车人数有所上升，但单凭这些数字无法分辨是原先开车上班的人改换了通勤方式，还是本来就骑车的人换了一条路。", [
+    word("figures", "数据", "the latest figures 最新统计数字"), word("previously", "此前", "previous 先前的 + -ly"), word("existing", "原有的", "exist 存在 → existing 已有的"),
+  ], "previously", "修饰过去完成时 had driven，表示此前。", "用 cannot tell us whether… or whether… 给一项变化提出两种解释。"),
+  { ...reading("真题拆读：两件同步推进的事", [
+    core("International bodies"), modifier("like the United Nations and the European Union"), core("have begun"), clause("to develop policies concerned with children's right to play,"), logic("and"), clause("to consider implications for leisure facilities and educational programmes."),
+  ], "联合国、欧盟等国际机构已开始制定涉及儿童玩耍权利的政策，并考虑这些政策对休闲设施和教育项目的影响。", [
+    word("bodies", "机构", "body 在此指有组织的团体，复数 bodies"), word("implications", "可能带来的影响", "implication for… 对……的影响"), word("facilities", "设施", "facility 表设施时可数，常用复数"),
+  ], "implications", "consider 后面表示潜在影响的复数名词，常与 for 搭配。", "模仿 have begun to… and to… 写两个并列行动，让它们共享一个主语和时态。"),
+    source: { label: "Cambridge IELTS 14 Academic · Test 1 · Reading Passage 1 · The importance of children's play（本地语法讲义第十讲）" } },
+  { ...reading("单一故事忽略了什么", [
+    core("The single story creates stereotypes,"), logic("and"), core("the problem"), modifier("with stereotypes"), core("is not"), clause("that they are untrue,"), logic("but"), clause("that they are incomplete."),
+  ], "单一叙事制造刻板印象。刻板印象的问题在于，它们呈现的只是部分事实。", [
+    word("single", "单一的", "a single account 仅有一种叙述"), word("stereotypes", "刻板印象", "stereotype 可作名词，也可作动词"), word("incomplete", "不完整的", "in- 否定 + complete 完整的"),
+  ], "incomplete", "与 untrue 区分，表示没能涵盖全貌的形容词。", "用 The problem with… is not that… but that… 澄清批评的准确落点。"),
+    source: talk("Chimamanda Ngozi Adichie", "The danger of a single story", "chimamanda_ngozi_adichie_the_danger_of_a_single_story") },
+  { ...reading("在营地里，书也会想念主人", [
+    core("I felt"), logic("as if"), clause("the books needed me somehow,"), logic("and"), clause("they were calling out to me"), logic("and"), clause("I was forsaking them."),
+  ], "我仿佛觉得那些书也需要我，仿佛它们在呼唤我，而我却抛弃了它们。", [
+    word("somehow", "不知怎的", "some + how，表示方式不确定"), word("calling", "呼唤", "call out to someone 向某人呼喊"), word("forsaking", "抛弃", "forsake 比 leave 更强调放弃原本珍视的对象"),
+  ], "forsaking", "f 开头，表示抛弃所珍惜的东西，was 后接 -ing。", "用 I felt as if… 给一个物品赋予情感，再用进行时描写它的动作。"),
+    source: talk("Susan Cain", "The power of introverts", "susan_cain_the_power_of_introverts") },
+  { ...reading("我们是如何看待错误的", [
+    core("And we're"), logic("now"), core("running national education systems"), modifier("where mistakes are the worst thing"), clause("you can make."),
+  ], "如今我们管理着这样的国家教育体系，在其中，犯错被看作最糟糕的事。", [
+    word("running", "管理、运作", "run a system 主持一套体系的运作"), word("national", "全国性的", "nation 国家 + -al 形容词后缀"), word("mistakes", "错误", "make a mistake 犯错"),
+  ], "running", "此处指管理一套体系，we're 后填分词。", "用 a system where… 说明一种制度给身处其中的人怎样的信号。"),
+    source: talk("Sir Ken Robinson", "Do schools kill creativity?", "sir_ken_robinson_do_schools_kill_creativity") },
+  { ...reading("失败次数与尝试次数", [
+    core("The greatest originals are the ones"), modifier("who fail the most,"), logic("because"), clause("they're the ones who try the most."),
+  ], "最有原创力的人也是失败次数最多的人，因为他们尝试得最多。", [
+    word("originals", "有独创精神的人", "original 作名词在这里指人"), word("fail", "失败", "fail at something 做某事失利"), word("try", "尝试", "try 作动词，此处指反复付诸行动"),
+  ], "originals", "original 作名词指富有独创性的人，are 要求复数主语。", "模仿 the ones who…，because they're the ones who…，让两次重复表达因果。"),
+    source: talk("Adam Grant", "The surprising habits of original thinkers", "adam_grant_the_surprising_habits_of_original_thinkers") },
+  { ...reading("一个关于倾听的假想世界", [
+    core("What would the world be like"), logic("if we were speaking powerfully to people"), modifier("who were listening consciously"), logic("in environments"), modifier("which were actually fit for purpose?"),
+  ], "如果我们能有力地表达，听众能用心倾听，交流的环境也恰如其分，世界会是什么样子？", [
+    word("powerfully", "有感染力地", "powerful 有力量的 + -ly"), word("consciously", "有意识地", "conscious 有意识的 + -ly"), word("environments", "环境", "environment 可数，此处指不同交流场所"),
+  ], "consciously", "修饰 listening，强调听者主动投入注意力。", "用 What would… be like if…? 请听众想象一种可能，再用 who… 限定参与者。"),
+    source: talk("Julian Treasure", "How to speak so that people want to listen", "julian_treasure_how_to_speak_so_that_people_want_to_listen") },
+  { ...reading("拖延者大脑里的另一位乘客", [
+    core("Both brains have a Rational Decision-Maker"), modifier("in them,"), logic("but"), core("the procrastinator's brain also has an Instant Gratification Monkey."),
+  ], "两种大脑里都有一位理性决策者，但拖延者的大脑还住着一只追求即时满足的猴子。", [
+    word("rational", "理性的", "rational decision 按理由做出的决定"), word("procrastinator", "拖延者", "procrastinate 拖延 + -or 指人"), word("gratification", "满足感", "gratify 使满足 → gratification"),
+  ], "gratification", "在讲者为猴子起的名字中，这个词指愿望得到满足时的愉悦。", "模仿 Both… have…，but… also has…，给两种做法各自的特点起一个形象的名字。"),
+    source: talk("Tim Urban", "Inside the mind of a master procrastinator", "tim_urban_inside_the_mind_of_a_master_procrastinator") },
+  { ...reading("奖金在哪类任务中奏效", [
+    logic("As long as the task involved only mechanical skill,"), core("bonuses worked"), clause("as they would be expected:"), core("the higher the pay, the better the performance."),
+  ], "只要任务只涉及机械性技能，奖金就会按预期起效，报酬越高，表现越好。", [
+    word("mechanical", "机械性的", "machine 机器 → mechanical 机械的"), word("bonuses", "奖金", "bonus 的复数为 bonuses"), word("performance", "表现", "perform 执行、表现 + -ance"),
+  ], "bonuses", "与基本工资之外的奖励有关，用复数呼应后面的 they。", "先用 As long as… 写出结论适用的条件，再用 the more…，the better… 描述关系。"),
+    source: talk("Daniel H. Pink", "The puzzle of motivation", "dan_pink_the_puzzle_of_motivation") },
+  { ...reading("为什么有些改变留了下来", [
+    core("I learned"), clause("that"), logic("when I made small, sustainable changes,"), modifier("things I could keep doing,"), clause("they were more likely to stick."),
+  ], "我发现，当我做出幅度小、能持续的改变，也就是那些我可以一直做下去的事，这些改变就更容易成为习惯。", [
+    word("sustainable", "可持续的", "sustain 维持 + -able 能够……的"), word("likely", "可能的", "be likely to do 有可能做"), word("stick", "坚持下来、持续有效", "a habit sticks 表示习惯保持下来"),
+  ], "sustainable", "指能长期维持，和后面的 keep doing 呼应。", "用 I learned that when…，… were more likely to…，写出一次亲身实践得到的规律。"),
+    source: talk("Matt Cutts", "Try something new for 30 days", "matt_cutts_try_something_new_for_30_days") },
+  { ...reading("给研究结论划出边界", [
+    logic("In our data,"), core("grit is usually unrelated,"), clause("or even inversely related,"), core("to measures"), modifier("of talent."),
+  ], "在我们的数据中，毅力通常与衡量天赋的指标没有关联，甚至呈负相关。", [
+    word("grit", "毅力", "show grit 表示展现坚持下去的决心"), word("inversely", "反向地", "inverse 相反的 + -ly"), word("measures", "衡量指标", "measure 可指衡量某种特征的指标"),
+  ], "inversely", "表示关联方向相反，用副词修饰 related。", "用 In our data…，or even… 描述观察结果，同时限定结论的适用范围。"),
+    source: talk("Angela Lee Duckworth", "Grit: The power of passion and perseverance", "angela_lee_duckworth_grit_the_power_of_passion_and_perseverance") },
+  { ...reading("把网络羞辱比作一次传播", [
+    core("I was Patient Zero"), clause("of losing a personal reputation"), logic("on a global scale almost instantaneously."),
+  ], "我像是网络羞辱的首例，个人名誉几乎在一瞬间就在全球范围内毁掉了。", [
+    word("reputation", "名誉", "reputation for… 指以某事著称"), word("global", "全球的", "globe 地球 + -al"), word("instantaneously", "瞬间", "instantaneous 瞬时的 + -ly"),
+  ], "reputation", "人们对一个人的评价，可以用 lose one's… 表达名誉受损。", "选一个熟悉领域的形象作比喻，用时间和范围说明它为什么贴切。"),
+    source: talk("Monica Lewinsky", "The price of shame", "monica_lewinsky_the_price_of_shame") },
 ].map((entry, i) => {
   const number = String(i + 1).padStart(2, "0");
-  return { ...entry, topic: topics[Math.floor(i / 5)], id: "s" + number, audio: "/studio-audio/w6-sentence-" + number + ".mp3" };
+  const topicIndex = i < 40 ? Math.floor(i / 5) : 8 + Math.floor((i - 40) / 10);
+  const id = "s" + number;
+  const quiz = readingChecks[id].map(({ prompt, choices, explanation }, q) => {
+    const start = (i + q) % choices.length;
+    const options = [...choices.slice(start), ...choices.slice(0, start)];
+    return { prompt, options, answer: options.indexOf(choices[0]), explanation };
+  });
+  return { ...entry, topic: topics[topicIndex], id, quiz, audio: "/studio-audio/w6-sentence-" + number + ".mp3" };
 });
+
+function talk(speaker, title, slug) {
+  return { label: speaker + " · " + title, url: "https://www.ted.com/talks/" + slug + "?view=transcript" };
+}
 
 const derivative = (term, formation, meaning, example) => ({ term, formation, meaning, example });
 const question = (prompt, target, explanation) => ({ prompt, target, explanation });

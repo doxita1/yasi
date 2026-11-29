@@ -8,6 +8,7 @@ const modes = [
   ["steady90", "90", "天", "稳步进阶"],
   ["full26w", "26", "周", "完整打底"],
   ["lifelong", "长期", "", "实用英语精进"],
+  ["cet4_to_ielts", "120", "天", "四级→雅思通关"],
 ];
 const subjects = [
   ["listening", "听力"], ["speaking", "口语"], ["reading", "阅读"],
@@ -26,12 +27,19 @@ const lifelongNotes = [
   "围绕选定话题练习复述、翻译与表达观点。",
   "重做月初的情景对话，对照两次表达，定下新的练习重点。",
 ];
+const cetNotes = [
+  "从主谓一致和不可数名词入手，做语法阶梯题、L0 汉译英和核心词汇练习。",
+  "每天拆一句四级衔接长句，逐段精读，再做日常听写。",
+  "练习同义定位与限时听读，回听口语录音，完成大作文和口语二稿。",
+  "分三轮完成听说读写模考，回到错题本逐项订正。",
+];
 const modeWeights = {
   sprint30: [21, 17, 23, 23, 9, 7],
   boost60: [21, 16, 20, 20, 14, 9],
   steady90: [19, 16, 19, 18, 17, 11],
   full26w: [18, 15, 18, 17, 20, 12],
   lifelong: [18, 20, 15, 12, 12, 23],
+  cet4_to_ielts: [16, 12, 20, 18, 22, 12],
 };
 const stageWeights = [
   [1, 1, 1, 1, 0, 0], [0, 0, 1, 0, 5, 2],
@@ -57,9 +65,9 @@ function allocation(profile, timeline) {
 function roadmap(profile) {
   const timeline = planTimeline(profile);
   const shares = allocation(profile, timeline);
-  const notes = timeline.mode === "lifelong" ? lifelongNotes : stageNotes;
+  const notes = ({ lifelong: lifelongNotes, cet4_to_ielts: cetNotes })[timeline.mode] || stageNotes;
   const until = timeline.daysToExam;
-  const rhythm = until === null ? "持续精进模式" :
+  const rhythm = until === null ? (timeline.mode === "cet4_to_ielts" ? "四级→雅思 · 第 " + (timeline.elapsedDays + 1) + " 天" : "持续精进模式") :
     timeline.examPassed ? "考试日期已过" : until === 0 ? "今天考试" : "距考试 " + until + " 天";
   return `<section class="planRoadmap panel" aria-labelledby="road-title">
     <div class="planSectionHead"><h2 class="cardTitle" id="road-title">四阶段路线图</h2><span class="planRhythm">${icon("calendar", 14)}${rhythm}</span></div>

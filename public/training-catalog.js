@@ -3,6 +3,7 @@ import { weekTitles } from "./curriculum.js";
 import { listeningSets } from "./input-listening.js";
 import { readingSets } from "./reading-lab.js";
 import { grammarUnits } from "./advanced-grammar.js";
+import { grammarDrills } from "./grammar-drills.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
 import { mockRounds } from "./mock-production.js";
@@ -32,6 +33,7 @@ export const trainingCounts = {
   listening: listeningSets.length,
   reading: readingSets.length,
   grammar: grammarUnits.length,
+  grammarDrills: grammarDrills.reduce((n, lesson) => n + lesson.questions.length, 0),
   writing: writingTitles.size,
   independentWriting: independentWriting.length,
   speaking: speakingTitles.size,

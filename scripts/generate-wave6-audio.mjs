@@ -12,7 +12,7 @@ import { translations } from "../public/translation-data.js";
 
 const destination = fileURLToPath(new URL("../public/studio-audio/", import.meta.url));
 const sampleRate = 22050;
-const budget = 15_000_000;
+const budget = 18_500_000;
 const narration = (url, text) => ({ url, turns: [["Reader", text]], rate: 0 });
 export const studioAudioJobs = [
   ...sentences.map(s => narration(s.audio, s.text)),
@@ -21,7 +21,7 @@ export const studioAudioJobs = [
   ...dialogues.map(d => ({ id: d.id, url: d.audio, turns: d.turns.map(t => [t.role, t.en]), rate: 0 })),
   ...translations.map(t => narration(t.audio, t.reference)),
 ];
-assert.equal(studioAudioJobs.length, 220);
+assert.equal(studioAudioJobs.length, 272);
 assert.equal(new Set(studioAudioJobs.map(j => j.url)).size, studioAudioJobs.length);
 for (const { url, turns } of studioAudioJobs) {
   assert.match(url, /^\/studio-audio\/w6-[a-z0-9-]+\.mp3$/);
@@ -76,7 +76,36 @@ export async function verifyStudioAudio(directory = destination) {
 async function generate() {
   const scratch = await mkdtemp(path.join(tmpdir(), "yasi-wave6-"));
   try {
-    await writeFile(path.join(scratch, "jobs.json"), JSON.stringify(studioAudioJobs));
+    const staging = path.join(scratch, "encoded");
+    await mkdir(staging);
+    const manifest = {};
+    let existing = {};
+    try {
+      existing = JSON.parse(await readFile(path.join(destination, "manifest.json"), "utf8"));
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    const pendingJobs = [];
+    let keptBytes = 0;
+    for (const job of studioAudioJobs) {
+      const file = path.basename(job.url);
+      if (!process.argv.includes("--force") && existing[file]?.[0] === digest(JSON.stringify(job.turns))) {
+        try {
+          const bytes = await readFile(path.join(destination, file));
+          if (existing[file][1] === digest(bytes)) {
+            await writeFile(path.join(staging, file), bytes);
+            keptBytes += bytes.length;
+            manifest[file] = existing[file];
+            continue;
+          }
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+        }
+      }
+      pendingJobs.push(job);
+    }
+    if (!pendingJobs.length) return;
+    await writeFile(path.join(scratch, "jobs.json"), JSON.stringify(pendingJobs));
     execFileSync("powershell.exe", [
       "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
       fileURLToPath(new URL("./wave1-speech.ps1", import.meta.url)), "-Scratch", scratch,
@@ -84,11 +113,10 @@ async function generate() {
     const lengths = JSON.parse(await readFile(path.join(scratch, "frames.json"), "utf8"));
     const duration = Object.values(lengths).flat().reduce((a, b) => a + b, 0) / sampleRate;
     // Leave room for the encoder delay and whole final frame of every recording.
-    const tempo = Math.max(1, duration * 6000 / (budget - studioAudioJobs.length * 700));
-    const staging = path.join(scratch, "encoded");
-    await mkdir(staging);
-    const manifest = {};
-    for (const [i, job] of studioAudioJobs.entries()) {
+    const remainingBudget = budget - keptBytes - pendingJobs.length * 700;
+    assert.ok(remainingBudget > 0, "No space left for new recordings");
+    const tempo = Math.max(1, duration * 6000 / remainingBudget);
+    for (const [i, job] of pendingJobs.entries()) {
       const file = path.join(staging, path.basename(job.url));
       execFileSync(process.env.FFMPEG_PATH || "ffmpeg", [
         "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "s16le", "-ar", String(sampleRate), "-ac", "1",
@@ -98,10 +126,14 @@ async function generate() {
       const clip = await audioFingerprint(staging, job);
       manifest[clip.file] = clip.signature;
     }
-    await writeFile(path.join(staging, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+    const ordered = Object.fromEntries(studioAudioJobs.map(job => {
+      const file = path.basename(job.url);
+      return [file, manifest[file]];
+    }));
+    await writeFile(path.join(staging, "manifest.json"), JSON.stringify(ordered, null, 2) + "\n");
     await verifyStudioAudio(staging);
     await mkdir(destination, { recursive: true });
-    for (const name of [...Object.keys(manifest), "manifest.json"]) {
+    for (const name of [...pendingJobs.map(job => path.basename(job.url)), "manifest.json"]) {
       const target = path.join(destination, name);
       const pending = target + "." + process.pid + ".tmp";
       try {

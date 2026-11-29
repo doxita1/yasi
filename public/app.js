@@ -597,7 +597,7 @@ async function render() {
     if (page === "accuracy") {
       const { mountGrammarRoom } = await import("./advanced-grammar.js");
       if (run === version)
-        dispose = mountGrammarRoom(main, { unit: a, onNavigate: nav });
+        dispose = mountGrammarRoom(main, { unit: a, question: b, onNavigate: nav });
       return;
     }
     if (page === "day") {
@@ -631,7 +631,7 @@ async function render() {
     if (page === "mocks") {
       let { mountMocks } = await import("./mocks.js");
       if (run === version)
-        dispose = mountMocks(main, { onNavigate: nav, track: curTrack() });
+        dispose = mountMocks(main, { onNavigate: nav, track: curTrack(), roundNumber: a });
       return;
     }
     main.innerHTML =

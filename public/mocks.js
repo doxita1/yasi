@@ -84,9 +84,9 @@ const words = (text) =>
       .match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []
   ).length;
 
-export function mountMocks(container, { onNavigate, track } = {}) {
+export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
   let chosenTrack = readingTrack(track),
-    round = 0,
+    round = rounds.includes(Number(roundNumber) - 1) ? Number(roundNumber) - 1 : 0,
     skill,
     part = 0,
     runKey,

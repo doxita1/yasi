@@ -5,8 +5,10 @@ import {
   saveDraft,
   getDraft,
   saveReview,
+  subscribe,
 } from "./sync.js";
 import { cleanAnswer } from "./mock-format.js";
+import { grammarDrills, drillLevels, drillScore, isDrillAnswerCorrect } from "./grammar-drills.js";
 // Title, English label, context, gap, accepted forms, error, revision, explanation, transfer task.
 export const grammarUnits = [
   [
@@ -364,7 +366,8 @@ function mountGrammarCatalogue(container) {
       return `<a class="panel paperCard" href="#/accuracy/${ix + 1}">
         <div class="sectionRow"><span class="roundNum" lang="en">${esc(label)}</span>
           <span class="practiceStatus" data-state="${state}">${status[state]}</span></div>
-        <h2>${esc(title)}</h2><p lang="en">${esc(context)}</p></a>`;
+        <h2>${esc(title)}</h2><p lang="en">${esc(context)}</p>
+        <span class="grammarCardCount">共 9 项 · 强化 ${drillScore(attempt?.drills)}/6</span></a>`;
     }).join("");
   }
 
@@ -377,7 +380,53 @@ function mountGrammarCatalogue(container) {
   return () => container.removeEventListener("click", filter);
 }
 
-export function mountGrammarRoom(container, { unit } = {}) {
+function microLessonHtml(lesson) {
+  const pairs = lesson.contrasts.map(([wrong, right, note]) => `
+    <div class="grammarContrast">
+      <p><span class="grammarMistake">四级 ❌</span><span lang="en">${esc(wrong)}</span></p>
+      <p><span class="grammarCorrection">雅思 ✅</span><span lang="en">${esc(right)}</span></p>
+      <small>${esc(note)}</small>
+    </div>`).join("");
+  return `<details class="panel panelBody grammarLesson" open>
+    <summary>规则速览与易错对照</summary>
+    <p class="grammarRule">${esc(lesson.rule)}</p><div class="grammarContrasts">${pairs}</div>
+  </details>`;
+}
+
+function drillQuestionHtml(question, i, record) {
+  const id = "q" + (i + 1);
+  const controls = question.type === "choice"
+    ? `<div class="grammarOptions">${question.options.map((option, j) => `<label class="answerRadio">
+        <input type="radio" name="grammar-${id}" data-drill-input="${id}" value="${esc(option)}"${record?.value === option ? " checked" : ""}>
+        <span><b>${String.fromCharCode(65 + j)}.</b> <span lang="en">${esc(option)}</span></span></label>`).join("")}</div>`
+    : `<label class="field">填写缺失的英语表达<input data-drill-input="${id}" lang="en" maxlength="200" autocomplete="off" value="${esc(record?.value || "")}"></label>`;
+  return `<fieldset class="grammarQuestion" data-drill-question="${id}">
+    <legend><span>Q${i + 1}</span> ${esc(question.prompt)}</legend>${controls}
+    <button class="btn" type="button" data-drill-check="${id}">核对本题</button>
+    <div data-drill-feedback="${id}" aria-live="polite"></div>
+  </fieldset>`;
+}
+
+function drillPanelHtml(lesson, drills) {
+  return `<section class="panel panelBody grammarDrills" aria-labelledby="grammar-drill-heading">
+    <h2 id="grammar-drill-heading" tabindex="-1">阶梯强化题组</h2>
+    <div class="grammarMeter"><strong data-drill-score>阶梯强化 ${drillScore(drills)} / 6</strong>
+      <progress max="6" value="${drillScore(drills)}" aria-label="阶梯强化答对题数"></progress></div>
+    ${drillLevels.map((level, tier) => `<section class="grammarTier" data-drill-tier="${tier}">
+      <h3>${esc(level)}</h3>
+      ${lesson.questions.slice(tier * 2, tier * 2 + 2).map((q, j) => {
+        const i = tier * 2 + j;
+        return drillQuestionHtml(q, i, drills?.["q" + (i + 1)]);
+      }).join("")}
+    </section>`).join("")}
+    <div class="inlineBtns"><button class="btn green" type="button" data-drill-all>全部批改</button>
+      <button class="btn" type="button" data-drill-retry>重做错题</button>
+      <button class="btn" type="button" data-drill-show-all hidden>查看全部 6 题</button></div>
+    <output class="formStatus" data-drill-status aria-live="polite"></output>
+  </section>`;
+}
+
+export function mountGrammarRoom(container, { unit, question } = {}) {
   const ix = Number(unit) - 1;
   if (!Number.isInteger(ix) || ix < 0 || ix >= grammarUnits.length)
     return mountGrammarCatalogue(container);
@@ -385,14 +434,16 @@ export function mountGrammarRoom(container, { unit } = {}) {
     key = "accuracy:" + ix,
     draft = key + ":edit",
     transfer = key + ":transfer";
+  const lesson = grammarDrills[ix];
+  const ids = lesson.questions.map((_, i) => "q" + (i + 1));
+  let retryIds;
   let a = getState().attempts[key] || {};
   const save = (patch) => {
     a = saveAttempt(key, {
-      ...a,
       labArea: "grammar",
       labTitle: u[0],
       labRoute: "accuracy/" + (ix + 1),
-      startedAt: a.startedAt || new Date().toISOString(),
+      startedAt: getState().attempts[key]?.startedAt || new Date().toISOString(),
       ...patch,
     });
   };
@@ -402,7 +453,9 @@ export function mountGrammarRoom(container, { unit } = {}) {
       esc(u[1]) +
       "</span><h1>" +
       esc(u[0]) +
-      '</h1></div></header><div class="panel panelBody rowSet"><p class="scenarioText" lang="en">' +
+      '</h1><div class="grammarJump"><span>共 9 项</span><button class="miniAction" type="button" data-grammar-ladder>阶梯强化 6 题 ↓</button><button class="miniAction" type="button" data-grammar-core>原题三练 ↓</button></div></div></header>' +
+      microLessonHtml(lesson) + drillPanelHtml(lesson, a.drills) +
+      '<section class="panel panelBody rowSet" data-grammar-original tabindex="-1"><h2>原题三练</h2><p class="scenarioText" lang="en">' +
       esc(u[2]) +
       '</p><div><span class="roundNum">01　语境填空</span><h3 lang="en">' +
       esc(u[3]) +
@@ -432,20 +485,140 @@ export function mountGrammarRoom(container, { unit } = {}) {
       esc(getDraft(transfer) || "") +
       '</textarea></label></div><div class="inlineBtns"><button class="btn green" data-finish>保存本次练习</button><a href="#/accuracy" class="miniAction">全部练习 →</a></div><output data-status class="formStatus">' +
       (a.completed ? "已完成 · 改稿和新句子可继续修改。" : "") +
-      "</output></div>";
+      "</output></section>";
+  }
+
+  const drillRecord = (id) => getState().attempts[key]?.drills?.[id];
+  const drillItem = (id) => lesson.questions[ids.indexOf(id)];
+  const targetFor = (id) => container.querySelector(`[data-drill-question="${id}"]`);
+
+  function saveDrills(records) {
+    save({ drills: { ...getState().attempts[key]?.drills, ...records } });
+  }
+  function updateScore() {
+    const score = drillScore(getState().attempts[key]?.drills);
+    container.querySelector("[data-drill-score]").textContent = `阶梯强化 ${score} / 6`;
+    container.querySelector(".grammarMeter progress").value = score;
+    container.querySelector("[data-drill-retry]").disabled =
+      !ids.some(id => drillRecord(id)?.checked && !drillRecord(id).correct);
+  }
+  function updateFeedback(id, missing = false) {
+    const feedback = container.querySelector(`[data-drill-feedback="${id}"]`);
+    const record = drillRecord(id);
+    if (!record?.checked) {
+      feedback.className = missing ? "formStatus" : "";
+      feedback.textContent = missing ? "请先作答，再核对本题。" : "";
+      return;
+    }
+    const item = drillItem(id);
+    feedback.className = "readFeedback" + (record.correct ? " correct" : "");
+    feedback.innerHTML = `<strong>${record.correct ? "✓ 答对" : "✕ 待订正"}</strong>
+      <p>参考答案　<span lang="en">${item.answers.map(esc).join(" / ")}</span></p>
+      <p>${esc(item.explanation)}</p>`;
+  }
+  function restoreDrill(id) {
+    const value = drillRecord(id)?.value || "";
+    for (const control of targetFor(id).querySelectorAll("input")) {
+      if (control.type === "radio") control.checked = control.value === value;
+      else if (control.value !== value) control.value = value;
+    }
+    updateFeedback(id);
+  }
+  function grade(selected) {
+    const records = {};
+    const updatedAt = new Date().toISOString();
+    for (const id of selected) {
+      const record = drillRecord(id);
+      if (!record?.value?.trim() || record.checked) continue;
+      const item = drillItem(id);
+      const correct = isDrillAnswerCorrect(item, record.value);
+      records[id] = { value: record.value, checked: true, correct, updatedAt };
+      const reviewKey = `accuracy-${ix}-${id}`;
+      if (!correct && !getState().review[reviewKey])
+        saveReview(reviewKey, {
+          word: u[0] + " · " + id.toUpperCase(),
+          meaning: item.explanation,
+          example: item.prompt + " → " + item.answers.join(" / "),
+          category: "语法阶梯强化",
+          blockId: "grammar",
+          problem: {
+            prompt: item.prompt,
+            correctAnswer: item.answers.join(" / "),
+            explanation: item.explanation,
+            userAnswer: record.value,
+            ...(item.type === "choice" ? { options: item.options, answer: item.options.indexOf(item.answers[0]) } : {}),
+          },
+          labRoute: "accuracy/" + (ix + 1),
+          drillId: id,
+          due: new Date(Date.now() + 86400000).toISOString(),
+        });
+    }
+    if (Object.keys(records).length) saveDrills(records);
+    for (const id of selected) updateFeedback(id, !drillRecord(id)?.value?.trim());
+    updateScore();
+    const graded = selected.filter(id => drillRecord(id)?.checked);
+    const correct = graded.filter(id => drillRecord(id).correct);
+    container.querySelector("[data-drill-status]").textContent =
+      `已批改 ${graded.length} 题，答对 ${correct.length} 题` +
+      (graded.length === selected.length ? "。" : `，还有 ${selected.length - graded.length} 题未作答。`);
+  }
+  function showQuestions(selected) {
+    for (const id of ids) targetFor(id).hidden = !selected.includes(id);
+    for (const section of container.querySelectorAll("[data-drill-tier]"))
+      section.hidden = !section.querySelector("fieldset:not([hidden])");
+    container.querySelector("[data-drill-show-all]").hidden = !retryIds;
+    container.querySelector("[data-drill-all]").textContent = retryIds ? "批改本轮错题" : "全部批改";
+  }
+  function redoWrong() {
+    const wrong = ids.filter(id => drillRecord(id)?.checked && !drillRecord(id).correct);
+    if (!wrong.length) return;
+    retryIds = wrong;
+    const updatedAt = new Date().toISOString();
+    saveDrills(Object.fromEntries(wrong.map(id => [id, { value: "", checked: false, correct: false, updatedAt }])));
+    wrong.forEach(restoreDrill);
+    showQuestions(wrong);
+    updateScore();
+    container.querySelector("[data-drill-status]").textContent = `本轮重做 ${wrong.length} 道错题。`;
+    targetFor(wrong[0]).querySelector("input").focus();
   }
   function input(e) {
-    if (e.target.matches("[data-edit]")) saveDraft(draft, e.target.value);
+    if (e.target.matches("[data-drill-input]")) {
+      const id = e.target.dataset.drillInput;
+      saveDrills({ [id]: { value: e.target.value, checked: false, correct: false, updatedAt: new Date().toISOString() } });
+      updateFeedback(id);
+      updateScore();
+      container.querySelector("[data-drill-status]").textContent = "";
+    } else if (e.target.matches("[data-edit]")) saveDraft(draft, e.target.value);
     else if (e.target.matches("[data-transfer]"))
       saveDraft(transfer, e.target.value);
-    else if (e.target.matches("[data-gap]"))
-      save({ gap: e.target.value, checked: false });
+    else if (e.target.matches("[data-gap]")) {
+      save({ gap: e.target.value, checked: false, correct: false, gapUpdatedAt: new Date().toISOString() });
+      container.querySelector("[data-result]").textContent = "";
+    }
   }
   function click(e) {
+    const check = e.target.closest("[data-drill-check]");
+    if (check) return grade([check.dataset.drillCheck]);
+    if (e.target.closest("[data-drill-all]")) return grade(retryIds || ids);
+    if (e.target.closest("[data-drill-retry]")) return redoWrong();
+    if (e.target.closest("[data-drill-show-all]")) {
+      retryIds = undefined;
+      showQuestions(ids);
+      container.querySelector("[data-drill-status]").textContent = "";
+      return;
+    }
+    if (e.target.closest("[data-grammar-core]")) {
+      container.querySelector("[data-grammar-original]").focus();
+      return;
+    }
+    if (e.target.closest("[data-grammar-ladder]")) {
+      container.querySelector("#grammar-drill-heading").focus();
+      return;
+    }
     if (e.target.closest("[data-check]")) {
       const val = container.querySelector("[data-gap]").value;
       const ok = isGrammarAnswerCorrect(u, val);
-      save({ gap: val, checked: true, correct: ok });
+      save({ gap: val, checked: true, correct: ok, gapUpdatedAt: new Date().toISOString() });
       if (!ok)
         saveReview("accuracy-" + ix, {
           word: u[0],
@@ -454,7 +627,8 @@ export function mountGrammarRoom(container, { unit } = {}) {
           labRoute: "accuracy/" + (ix + 1),
           due: new Date(Date.now() + 86400000).toISOString(),
         });
-      render();
+      container.querySelector("[data-result]").textContent =
+        (ok ? "答对。" : "请重新检查。") + " 可接受表达：" + u[4].join(" / ");
     }
     if (e.target.closest("[data-finish]")) {
       if (
@@ -470,14 +644,34 @@ export function mountGrammarRoom(container, { unit } = {}) {
         completed: true,
         completedAt: a.completedAt || new Date().toISOString(),
       });
-      render();
+      container.querySelector("[data-status]").textContent = "已完成 · 改稿和新句子可继续修改。";
     }
   }
   container.addEventListener("input", input);
   container.addEventListener("click", click);
   if (!a.startedAt) save({});
   render();
+  ids.forEach(id => updateFeedback(id));
+  updateScore();
+  if (ids.includes(question)) targetFor(question).scrollIntoView({ block: "start" });
+  const unsubscribe = subscribe(state => {
+    const remote = state.attempts[key];
+    if (state.syncStatus !== "synced" || !remote || remote === a) return;
+    const previous = a;
+    a = remote;
+    for (const id of ids) {
+      if (a.drills?.[id]?.updatedAt !== previous.drills?.[id]?.updatedAt) restoreDrill(id);
+    }
+    if (a.gap !== previous.gap || a.checked !== previous.checked || a.correct !== previous.correct) {
+      container.querySelector("[data-gap]").value = a.gap || "";
+      container.querySelector("[data-result]").textContent = a.checked
+        ? (a.correct ? "答对。" : "请重新检查。") + " 可接受表达：" + u[4].join(" / ")
+        : "";
+    }
+    updateScore();
+  });
   return () => {
+    unsubscribe();
     container.removeEventListener("input", input);
     container.removeEventListener("click", click);
   };

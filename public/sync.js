@@ -63,7 +63,7 @@ function restoreProfile(defaults, saved) {
   const minutes = Number(profile.dailyMinutes);
   profile.dailyMinutes =
     Number.isInteger(minutes) && minutes >= 5 && minutes <= 180 ? minutes : 30;
-  if (!["sprint30", "boost60", "steady90", "full26w", "lifelong"].includes(profile.planMode))
+  if (!["sprint30", "boost60", "steady90", "full26w", "lifelong", "cet4_to_ielts"].includes(profile.planMode))
     profile.planMode = "full26w";
   for (const key of ["examDate", "planStartDate"]) {
     const day = profile[key];

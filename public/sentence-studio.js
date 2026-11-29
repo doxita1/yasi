@@ -45,16 +45,27 @@ function reviewButton(key, action, label = "加入复习本") {
     ${icon(saved ? "check" : "book", 14)} ${saved ? "已加入复习本" : label}</button>`;
 }
 
+function choiceField(q, index, label) {
+  return `<fieldset class="ss-quiz"><legend>${label} · ${esc(q.prompt)}</legend>
+    <div class="ss-options">${q.options.map((option, n) => `<button type="button" lang="${/[\u3400-\u9fff]/u.test(option) ? "zh-CN" : "en"}" data-ss-question="${index}" data-ss-answer="${n}" aria-pressed="false">${esc(option)}</button>`).join("")}</div>
+    <div class="ss-result" data-ss-feedback="${index}" role="status"></div></fieldset>`;
+}
+
 function sentenceSheet(s) {
   const key = keyFor(s.id);
+  const source = s.source && (s.source.url
+    ? `<a href="${esc(s.source.url)}" target="_blank" rel="noopener noreferrer">${esc(s.source.label)} ↗</a>`
+    : esc(s.source.label));
   return `<article class="studio-sheet ss-sheet">
     <section class="studio-section">
-      <div class="ss-position"><span class="studio-chip">${esc(s.topic)}</span><span class="studio-meta">精读 ${s.id.slice(1)} / 40</span></div>
+      <div class="ss-position"><span class="studio-chip">${esc(s.topic)}</span><span class="studio-meta">精读 ${s.id.slice(1)} / ${sentences.length}</span></div>
       <h2>${esc(s.title)}</h2>
+      ${source ? `<p class="studio-note">${s.source.url ? "演讲原句" : "真题来源"} · ${source}</p>` : ""}
       <div class="studio-actions ss-reading-actions">
         <button type="button" data-ss-mode="original" aria-pressed="true">原句阅读</button>
         <button type="button" data-ss-mode="syntax" aria-pressed="false">彩色解剖</button>
-        <button type="button" data-ss-mode="cloze" aria-pressed="false">挖空自测</button>
+        <button type="button" data-ss-mode="cloze" aria-pressed="false">三题微测</button>
+        <span class="studio-meta" data-ss-mastery role="status"></span>
       </div>
       <div class="ss-passage"><p class="studio-english" lang="en" data-ss-text>${esc(s.text)}</p>
         <ul class="ss-legend" data-ss-legend hidden>${Object.entries(syntaxRoles).map(([role, label]) =>
@@ -62,12 +73,17 @@ function sentenceSheet(s) {
       <div data-ss-reading><audio controls preload="metadata" src="${s.audio}" aria-label="${esc(s.title)}朗读"></audio>
         <details class="ss-translation"><summary>查看译文</summary><p>${esc(s.translation)}</p></details>
       </div>
-      <form data-ss-cloze hidden>
-        <label for="ss-answer" class="ss-label">补全原句</label><p class="studio-note">${esc(s.cloze.hint)}</p>
-        <div class="studio-actions"><input id="ss-answer" type="text" lang="en" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required>
-          <button class="btn green" type="submit">核对答案</button></div>
-        <div data-ss-result class="ss-result" role="status"></div>
-      </form>
+      <div data-ss-test hidden>
+        <form class="ss-quiz" data-ss-cloze>
+          <label for="ss-answer" class="ss-label">1. 核心词挖空 · 补全原句</label><p class="studio-note">${esc(s.cloze.hint)}</p>
+          <div class="studio-actions"><input id="ss-answer" type="text" lang="en" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            <button class="btn green" type="submit">核对答案</button></div>
+          <div data-ss-result class="ss-result" role="status"></div>
+        </form>
+        ${choiceField(s.quiz[0], 1, "2. 主干与指代")}
+        ${choiceField(s.quiz[1], 2, "3. 语境同替")}
+        <button type="button" data-ss-reset-quiz hidden>遮住三题答案，再测一次</button>
+      </div>
     </section>
     <section class="studio-section" data-ss-vocab><h3>词汇与构词</h3>
       <div class="ss-words">${s.words.map((w, i) => `<div class="ss-word"><div>
@@ -97,9 +113,7 @@ function rootSheet(f) {
     </section>
     <section class="studio-section"><div class="ss-library-head"><h3>构词辨义</h3>
       <span class="studio-meta" data-ss-mastery></span></div>
-      ${f.quiz.map((q, i) => `<fieldset class="ss-quiz"><legend>${i + 1}. ${esc(q.prompt)}</legend>
-        <div class="ss-options">${q.options.map((label, n) => `<button type="button" lang="en" data-ss-question="${i}" data-ss-answer="${n}" aria-pressed="false">${esc(label)}</button>`).join("")}</div>
-        <div class="ss-result" data-ss-feedback="${i}" role="status"></div></fieldset>`).join("")}
+      ${f.quiz.map((q, i) => choiceField(q, i, i + 1)).join("")}
       <button type="button" data-ss-reset-roots hidden>遮住答案，重新自测</button>
     </section>${pager(rootFamilies, f, "roots")}</article>`;
 }
@@ -109,6 +123,8 @@ export function mountSentenceStudio(container, { section, item } = {}) {
   section = isRoot ? "roots" : "read";
   const items = isRoot ? rootFamilies : sentences;
   const selection = items.find((entry) => entry.id === item) || items[0];
+  const choiceOffset = isRoot ? 0 : 1;
+  const total = selection.quiz.length + choiceOffset;
   const key = keyFor(selection.id), route = pathFor(section, selection.id);
   const scope = getAccountScope(), abort = new AbortController();
   const opts = { signal: abort.signal };
@@ -119,9 +135,9 @@ export function mountSentenceStudio(container, { section, item } = {}) {
   let visibleAnswers = Object.fromEntries(Object.entries(answers()).map(([i, a]) => [i, a.value]));
   let showClozeResult = Boolean(answers()[0]?.submitted);
   container.innerHTML = `<div class="studio-room ss-room"><header class="studio-head">
-    <h1>长难句精读与词根词族工坊</h1><p>在八个真实议题里拆解句子，再沿词根把相近的词放回各自的语境。</p></header>
+    <h1>长难句精读与词根词族工坊</h1><p>从四级衔接句读到雅思真题和 TED 演讲，用三道微测检验词义、主干与同义表达。</p></header>
     <nav class="studio-tabs" aria-label="句法与词族练习">
-      <a href="#/sentences/read" ${isRoot ? "" : 'aria-current="page"'}>${icon("book", 17)} 长难句精读 · 40</a>
+      <a href="#/sentences/read" ${isRoot ? "" : 'aria-current="page"'}>${icon("book", 17)} 长难句精读 · ${sentences.length}</a>
       <a href="#/sentences/roots" ${isRoot ? 'aria-current="page"' : ""}>${icon("layers", 17)} 词根族谱 · 24</a></nav>
     <div class="studio-layout">${library(section, selection, items)}${isRoot ? rootSheet(selection) : sentenceSheet(selection)}</div></div>`;
 
@@ -137,7 +153,8 @@ export function mountSentenceStudio(container, { section, item } = {}) {
     const title = titleOf(selection);
     const latest = { ...answers(), [index]: { value, correct, submitted: true, submittedAt: new Date().toISOString() } };
     const marked = Object.values(latest).filter(a => a.submitted);
-    const total = isRoot ? selection.quiz.length : 1, completed = marked.length === total;
+    // A completed one-question session remains part of the learner's study history.
+    const completed = Boolean(record().completed || marked.length === total);
     saveAttempt(key, {
       labArea: "sentences", blockId: isRoot ? "vocab" : "grammar", title, labTitle: title,
       labRoute: route, topicId: selection.id, answers: latest, completed,
@@ -152,14 +169,35 @@ export function mountSentenceStudio(container, { section, item } = {}) {
         topic: titleOf(selection), labTitle: titleOf(selection), labRoute: route,
         blockId: "vocab", due: new Date().toISOString(), ...fields,
       });
-    button.disabled = true;
-    button.innerHTML = icon("check", 14) + " 已加入复习本";
-    button.setAttribute("aria-label", fields.word + " 已加入复习本");
+    if (button) {
+      button.disabled = true;
+      button.innerHTML = icon("check", 14) + " 已加入复习本";
+      button.setAttribute("aria-label", fields.word + " 已加入复习本");
+    }
+  }
+  function saveClozeReview(button) {
+    addReview(key + ":cloze", {
+      word: selection.cloze.answer, meaning: selection.cloze.hint, example: selection.text,
+      category: "长句挖空", blockId: "grammar",
+      problem: { prompt: gapText(selection), correctAnswer: selection.cloze.answer, userAnswer: answers()[0]?.value, explanation: selection.cloze.hint },
+    }, button);
+  }
+  function saveChoiceReview(index, button) {
+    const q = selection.quiz[index - choiceOffset], answer = q.options[q.answer];
+    const category = isRoot ? "构词辨义" : index === 1 ? "长句主干与指代" : "长句语境同替";
+    addReview(key + ":quiz:" + index, {
+      word: answer, meaning: q.explanation, category, blockId: isRoot ? "vocab" : "grammar",
+      example: isRoot ? selection.words.find(w => w.term === answer).example : selection.text,
+      problem: {
+        kind: "choice", prompt: isRoot ? q.prompt : selection.text + " " + q.prompt, options: q.options,
+        answer: q.answer, correctAnswer: answer, userAnswer: q.options[answers()[index]?.value], explanation: q.explanation,
+      },
+    }, button);
   }
   function clozeFeedback() {
     const answer = answers()[0], box = select("[data-ss-result]");
     if (!showClozeResult) { box.replaceChildren(); return; }
-    box.innerHTML = `<p>${answer?.correct ? "答对了" : "再看一下原词"} · <b lang="en">${esc(selection.cloze.answer)}</b></p>
+    box.innerHTML = `<p>${answer?.correct ? "✓ 答对了" : "✗ 再看一下原词"} · <b lang="en">${esc(selection.cloze.answer)}</b>　${esc(selection.cloze.hint)}</p>
       <div class="studio-actions">${answer?.correct ? "" : reviewButton(key + ":cloze", "data-ss-cloze-review", "错题加入复习本")}
       <button type="button" data-ss-reset-cloze>遮住答案，重新自测</button></div>`;
   }
@@ -171,7 +209,7 @@ export function mountSentenceStudio(container, { section, item } = {}) {
       `<span class="ss-span ss-${seg.role}" title="${esc(syntaxRoles[seg.role])}">${esc(seg.text)}</span>`).join(" ") :
       esc(testing ? gapText(s) : s.text);
     select("[data-ss-legend]").hidden = !syntax;
-    select("[data-ss-cloze]").hidden = !testing;
+    select("[data-ss-test]").hidden = !testing;
     select("[data-ss-reading]").hidden = testing;
     select("[data-ss-vocab]").hidden = testing;
     if (testing) {
@@ -180,11 +218,12 @@ export function mountSentenceStudio(container, { section, item } = {}) {
       select("#ss-answer").focus({ preventScroll: true });
     }
   }
-  function rootFeedback() {
+  function choiceFeedback() {
     const right = Object.values(answers()).filter(a => a.correct).length;
-    select("[data-ss-mastery]").textContent = "掌握 " + right + " / " + selection.quiz.length;
-    select("[data-ss-reset-roots]").hidden = !Object.keys(visibleAnswers).length;
-    for (const [i, q] of selection.quiz.entries()) {
+    select("[data-ss-mastery]").textContent = "掌握 " + right + " / " + total;
+    select(isRoot ? "[data-ss-reset-roots]" : "[data-ss-reset-quiz]").hidden = !Object.keys(visibleAnswers).length;
+    for (const [offset, q] of selection.quiz.entries()) {
+      const i = offset + choiceOffset;
       const chosen = visibleAnswers[i], feedback = select('[data-ss-feedback="' + i + '"]');
       const ok = chosen === q.answer;
       container.querySelectorAll('[data-ss-question="' + i + '"]').forEach((b) => {
@@ -194,7 +233,7 @@ export function mountSentenceStudio(container, { section, item } = {}) {
         b.classList.toggle("ss-choice-wrong", selected && !ok);
       });
       if (!Number.isInteger(chosen)) { feedback.replaceChildren(); continue; }
-      feedback.innerHTML = `<p>${ok ? "答对了" : "再辨一辨"} · <b lang="en">${esc(q.options[q.answer])}</b>　${esc(q.explanation)}</p>
+      feedback.innerHTML = `<p>${ok ? "✓ 答对了" : "✗ 再辨一辨"} · <b>${esc(q.options[q.answer])}</b>　${esc(q.explanation)}</p>
         ${ok ? "" : reviewButton(key + ":quiz:" + i, `data-ss-quiz-review="${i}"`, "错题加入复习本")}`;
     }
   }
@@ -237,28 +276,26 @@ export function mountSentenceStudio(container, { section, item } = {}) {
     } else if (b.hasAttribute("data-ss-question")) {
       const i = Number(b.dataset.ssQuestion);
       visibleAnswers[i] = Number(b.dataset.ssAnswer);
-      submitAnswer(i, visibleAnswers[i], visibleAnswers[i] === selection.quiz[i].answer);
-      rootFeedback();
+      const ok = visibleAnswers[i] === selection.quiz[i - choiceOffset].answer;
+      submitAnswer(i, visibleAnswers[i], ok);
+      if (!isRoot && !ok) saveChoiceReview(i);
+      choiceFeedback();
     } else if (b.hasAttribute("data-ss-reset-roots")) {
       visibleAnswers = {};
-      rootFeedback();
+      choiceFeedback();
       select("[data-ss-question]").focus();
-    } else if (b.hasAttribute("data-ss-reset-cloze")) {
+    } else if (b.hasAttribute("data-ss-reset-quiz") || b.hasAttribute("data-ss-reset-cloze")) {
+      if (b.hasAttribute("data-ss-reset-quiz")) visibleAnswers = {};
+      else delete visibleAnswers[0];
       showClozeResult = false;
       select("#ss-answer").value = "";
       clozeFeedback();
+      choiceFeedback();
       select("#ss-answer").focus();
     } else if (b.hasAttribute("data-ss-quiz-review")) {
-      const i = Number(b.dataset.ssQuizReview), q = selection.quiz[i];
-      addReview(key + ":quiz:" + i, {
-        word: q.options[q.answer], meaning: q.explanation, example: selection.words.find((w) => w.term === q.options[q.answer]).example,
-        category: "构词辨义", problem: { kind: "choice", prompt: q.prompt, options: q.options, answer: q.answer, explanation: q.explanation },
-      }, b);
+      saveChoiceReview(Number(b.dataset.ssQuizReview), b);
     } else if (b.hasAttribute("data-ss-cloze-review")) {
-      addReview(key + ":cloze", {
-        word: selection.cloze.answer, meaning: selection.cloze.hint, example: selection.text, category: "长句挖空",
-        problem: { prompt: gapText(selection), correctAnswer: selection.cloze.answer, userAnswer: answers()[0]?.value, explanation: selection.cloze.hint },
-      }, b);
+      saveClozeReview(b);
     }
   }, opts);
   select("[data-ss-cloze]")?.addEventListener("submit", (event) => {
@@ -269,11 +306,14 @@ export function mountSentenceStudio(container, { section, item } = {}) {
     const actual = normalise(response), expected = normalise(selection.cloze.answer);
     const ok = actual === expected || (expected === "organise" && actual === "organize");
     submitAnswer(0, response, ok);
+    visibleAnswers[0] = response;
+    if (!ok) saveClozeReview();
     showClozeResult = true;
     clozeFeedback();
+    choiceFeedback();
   }, opts);
-  if (isRoot) rootFeedback();
-  else select("#ss-answer").value = answers()[0]?.value || "";
+  choiceFeedback();
+  if (!isRoot) select("#ss-answer").value = answers()[0]?.value || "";
   updateProgress();
   return () => {
     flushDraft();

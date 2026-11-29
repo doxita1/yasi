@@ -79,6 +79,23 @@ export async function verifySmartPlanner(browser) {
         })), "The mobile SVG reserves space for labels and values");
         await page.locator("[data-study-theme]").click();
       }
+      await page.goto(base + "/#/plan");
+      await form.locator('input[value="cet4_to_ielts"]').check();
+      await form.locator('[name="examDate"]').fill("");
+      assert.deepEqual(await form.locator(".planStepTime").allTextContents(), [
+        "第 1–30 天", "第 31–60 天", "第 61–95 天", "第 96–120 天",
+      ]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await form.getByRole("button", { name: /保存计划/ }).click();
+      await form.locator('[role="status"]').filter({ hasText: /已同步/ }).waitFor();
+      await page.reload();
+      assert.equal(await form.locator('input[value="cet4_to_ielts"]').isChecked(), true);
+      await page.goto(base + "/#/home");
+      await taskLinks.first().waitFor();
+      assert.ok((await queue()).some(href => href.startsWith("#/accuracy/")));
+      assert.ok((await queue()).some(href => /^#\/translation\/tr-(49|5\d|6[0-4])$/.test(href)));
+      await page.goto(base + "/#/mocks/3");
+      assert.equal(await page.locator('[data-mock="round:2"]').getAttribute("aria-pressed"), "true");
       await page.goto(base + "/__preview/account/b");
       await page.locator("[data-desk-banner]").filter({ hasText: "持续精进" }).waitFor();
       assert.ok(await page.locator("[data-desk-save]").isEnabled());

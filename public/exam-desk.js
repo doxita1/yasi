@@ -189,7 +189,7 @@ export function trainingOverviewHtml() {
     ["headwords", "words", "核心词头 / 总词库", c.headwords + " / " + c.words],
     ["listening", "listening", "听力套数", c.listening],
     ["reading", "reading", "阅读篇数", c.reading],
-    ["grammar", "accuracy", "语法单元", c.grammar],
+    ["grammar", "accuracy", "语法单元 / 阶梯题", c.grammar + " / " + c.grammarDrills],
     ["writing", "writing", "写作题数", c.writing],
     ["speaking", "speaking", "口语话题", c.speaking],
     ["materials", "materials", "资料工作坊", c.materials],
@@ -209,7 +209,7 @@ export function trainingOverviewHtml() {
     (c.writing - c.independentWriting) + ' 道每周配题，A / G 类共用题只计一次。</p></section>';
 }
 const extensionPaths = [
-  ["sentences", "layers", "100 句与词根", "拆解句法，在词根家族里记词。", "vocab"],
+  ["sentences", "layers", "长难句与词根", "拆解句法，在词根家族里记词。", "vocab"],
   ["realenglish", "globe", "真实英语思辨馆", "听对立观点，练习地道回应。", "exam"],
   ["translation", "pen", "汉译英词伙", "从中文出发，写出自然搭配。", "grammar"],
   ["coach", "spark", "AI 私教工坊", "带上自己的句子，一起改一稿。", "work"],

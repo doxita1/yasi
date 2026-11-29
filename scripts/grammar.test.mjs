@@ -6,6 +6,9 @@ import {
   grammarUnits,
   isGrammarAnswerCorrect,
 } from "../public/advanced-grammar.js";
+import {
+  grammarDrills, drillLevels, drillScore, isDrillAnswerCorrect,
+} from "../public/grammar-drills.js";
 
 test("legacy accuracy routes keep their original sixteen units and answer keys", () => {
   const digest = createHash("sha256")
@@ -54,4 +57,64 @@ test("the four grammar filters partition all 28 original route indices", () => {
     Object.values(grammarCategories).flat().sort((a, b) => a - b),
     [...grammarUnits.keys()],
   );
+});
+
+test("all 28 legacy nine-field records retain their complete pre-drill digest", () => {
+  const digest = createHash("sha256").update(JSON.stringify(grammarUnits)).digest("hex");
+  assert.equal(digest, "1311b91fd099e463b4288eaaad38c876ce3e6578bdaa347d5b7668b0b3dda773");
+});
+
+test("28 indexed micro-lessons carry 84 explained contrasts and 168 distinct graded questions", () => {
+  assert.deepEqual(grammarDrills.map(lesson => lesson.title), grammarUnits.map(unit => unit[0]));
+  assert.equal(drillLevels.length, 3);
+  const prompts = new Set();
+  for (const lesson of grammarDrills) {
+    assert.match(lesson.rule, /\p{Script=Han}/u);
+    assert.equal(lesson.contrasts.length, 3);
+    for (const [wrong, right, note] of lesson.contrasts) {
+      assert.ok(wrong.trim() && right.trim());
+      assert.notEqual(wrong, right);
+      assert.match(note, /\p{Script=Han}/u);
+    }
+    assert.deepEqual(lesson.questions.map(q => q.type), ["choice", "choice", "gap", "gap", "choice", "choice"]);
+    for (const q of lesson.questions) {
+      assert.ok(!prompts.has(q.prompt), q.prompt);
+      prompts.add(q.prompt);
+      assert.match(q.explanation, /\p{Script=Han}/u);
+      assert.ok(q.answers.length);
+      assert.equal(isDrillAnswerCorrect(q, ""), false);
+      assert.equal(isDrillAnswerCorrect(q, "no matching answer"), false);
+      if (q.type === "choice") {
+        assert.equal(q.options.length, 4);
+        assert.equal(new Set(q.options).size, 4);
+        assert.equal(q.options.filter(option => isDrillAnswerCorrect(q, option)).length, 1);
+      } else {
+        assert.match(q.prompt, /___/);
+        for (const answer of q.answers) {
+          assert.ok(answer?.trim(), q.prompt);
+          assert.ok(isDrillAnswerCorrect(q, "　" + answer.toUpperCase() + "　"), q.prompt);
+        }
+      }
+    }
+  }
+  assert.equal(prompts.size, 168);
+  const past = grammarDrills[10].questions[3];
+  assert.ok(isDrillAnswerCorrect(past, "analysed") && isDrillAnswerCorrect(past, "analyzed"));
+  const passive = grammarDrills[17].questions[3];
+  assert.ok(isDrillAnswerCorrect(passive, "had been labelled") && isDrillAnswerCorrect(passive, "HAD BEEN LABELED"));
+});
+
+test("drill scores support old attempts, drafts, checked answers and individual retries", () => {
+  assert.equal(drillScore(), 0);
+  assert.equal(drillScore(null), 0);
+  const drills = {
+    q1: { value: "were", checked: true, correct: false },
+    q2: { value: "have", checked: true, correct: true },
+    q3: { value: "draft", checked: false, correct: false },
+    q4: { value: "", checked: false, correct: false },
+    q9: { checked: true, correct: true },
+  };
+  assert.equal(drillScore(drills), 1);
+  drills.q1 = { value: "is", checked: true, correct: true };
+  assert.equal(drillScore(drills), 2);
 });

@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { sentences, rootFamilies, syntaxRoles } from "../public/sentence-data.js";
 import { debates, idioms, dialogues } from "../public/real-english-data.js";
 import { idiomQuizOptions } from "../public/real-english.js";
 import { translations, checkTranslation } from "../public/translation-data.js";
 import { buildStudyIndex, searchStudyIndex } from "../public/study-toolbar.js";
 import { trainingCounts } from "../public/training-catalog.js";
+import { grammarDrills } from "../public/grammar-drills.js";
 import { verifyStudioAudio } from "./generate-wave6-audio.mjs";
 
 const frequencies = (rows, key) => Object.values(Object.groupBy(rows, row => row[key])).map(group => group.length);
@@ -14,21 +16,45 @@ function filled(row, keys) {
   for (const key of keys) assert.ok(typeof row[key] === "string" && row[key].trim(), row.id + "." + key);
 }
 
-test("every reading has a bilingual, reconstructible analysis, contextual vocabulary, cloze and imitation", () => {
-  assert.deepEqual(frequencies(sentences, "topic"), Array(8).fill(5));
+test("the original reading, cloze, translation and audio identifiers retain their order and content", () => {
+  function checksum(rows, keys) {
+    return createHash("sha256").update(JSON.stringify(rows.map(row => keys.map(k => row[k])))).digest("hex");
+  }
+  assert.equal(checksum(sentences.slice(0, 40), ["id", "text", "audio", "cloze"]), "b645579ef3f8ae7a150e28b1993403debd493c57ca3782487c683f700bebeda7");
+  assert.equal(checksum(translations.slice(0, 48), ["id", "reference", "audio"]), "5abaa55c8fbda17452cb6468a61d4db6b3e064bacb7c1e8201ca34836048efa3");
+});
+
+test("60 readings have a reconstructible analysis and 180 contextual micro-test questions", () => {
+  assert.deepEqual(frequencies(sentences, "topic"), [...Array(8).fill(5), 10, 10]);
+  assert.ok(sentences.slice(40, 50).every(s => s.topic === "四级衔接阶梯"));
+  assert.ok(sentences.slice(50, 60).every(s => s.topic === "TED 演讲高光句式"));
   unique(sentences.map(s => s.text));
   for (const s of sentences) {
     filled(s, ["id", "title", "text", "translation", "topic", "imitation", "audio"]);
     assert.equal(s.segments.map(p => p.text).join(" "), s.text);
     assert.ok(s.segments.some(p => p.role === "core"));
     assert.ok(s.segments.every(p => Object.hasOwn(syntaxRoles, p.role)));
-    assert.equal(new Set(s.segments.map(p => p.role)).size, 4, s.id);
+    const roleCount = new Set(s.segments.map(p => p.role)).size;
+    if (Number(s.id.slice(1)) <= 40) assert.equal(roleCount, 4, s.id);
+    else assert.ok(roleCount >= 3, s.id);
     assert.ok(s.words.length >= 3 && s.words.length <= 4);
     s.words.forEach(w => filled(w, ["term", "meaning", "root"]));
     filled(s.cloze, ["answer", "hint"]);
     assert.ok(s.text.toLowerCase().includes(s.cloze.answer.toLowerCase()), s.id);
+    assert.equal(s.quiz.length, 2, s.id);
+    for (const q of s.quiz) {
+      filled(q, ["prompt", "explanation"]);
+      assert.ok(q.options.length >= 3 && Number.isInteger(q.answer) && q.options[q.answer]);
+      unique(q.options);
+    }
   }
   assert.equal(rootFamilies.length, 24);
+  const lengths = sentences.slice(40, 50).map(s => s.text.split(/\s+/).length);
+  assert.ok(lengths[0] >= 18 && lengths[0] <= 26 && lengths.at(-1) > 30);
+  for (const s of sentences.slice(50)) {
+    assert.match(s.source.url, /^https:\/\/www\.ted\.com\/talks\//);
+    assert.ok(s.source.label);
+  }
   unique(rootFamilies.map(r => r.name));
   for (const r of rootFamilies) {
     filled(r, ["id", "name", "origin"]);
@@ -79,9 +105,15 @@ test("debates develop both sides in 60–90 words, idioms span six scenes, and d
 });
 
 test("translations cover the level split and accept full, partial, alternative and empty responses", () => {
-  assert.deepEqual(frequencies(translations, "level"), [16, 20, 12]);
+  assert.equal(translations.length, 80);
+  assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(translations, t => t.level))
+    .map(([key, rows]) => [key, rows.length])), { L0: 16, L1: 22, L2: 26, L3: 16 });
+  unique(translations.map(t => t.id));
   for (const t of translations) {
     filled(t, ["id", "topic", "reference", "zh", "skeleton", "pitfall", "audio"]);
+    filled(t.review, ["mistake", "reason", "upgrade", "technique"]);
+    assert.notEqual(t.review.mistake, t.reference);
+    assert.notEqual(t.review.upgrade, t.reference);
     assert.ok(t.collocations.length >= 2);
     t.collocations.forEach(c => filled(c, ["en", "zh"]));
     assert.equal(checkTranslation(t, t.reference).coverage, 100, t.id);
@@ -101,9 +133,16 @@ test("translations cover the level split and accept full, partial, alternative a
   assert.ok(checkTranslation(item, "I have a clash, we need to meet later.").warnings.some(w => w.includes("逗号")));
 });
 
-test("Ctrl+K resolves all studio entrances and 226 individual items to their canonical addresses", () => {
+test("Ctrl+K resolves every studio item and all 168 grammar drills to canonical addresses", () => {
   const index = buildStudyIndex();
   const urls = new Set(index.map(e => e.href));
+  assert.equal(searchStudyIndex(index, "四级夯实句型").filter(e => e.section === "translation").length, 16);
+  assert.ok(searchStudyIndex(index, "Adichie").some(e => e.href === "#/sentences/read/s51"));
+  assert.equal(trainingCounts.grammarDrills, 168);
+  grammarDrills.forEach((lesson, i) => lesson.questions.forEach((q, j) => {
+    const href = "#/accuracy/" + (i + 1) + "/q" + (j + 1);
+    assert.ok(searchStudyIndex(index, q.prompt).some(r => r.href === href), href);
+  }));
   assert.equal(searchStudyIndex(index, "spec/spic")[0].href, "#/sentences/roots/r01");
   assert.equal(searchStudyIndex(index, "100句翻译")[0].href, "#/translation");
   for (const [route, title] of [["sentences", "长难句精读与词根词族工坊"], ["realenglish", "真实英语思辨与地道表达馆"], ["translation", "顾家北式汉译英与词伙造句馆"]])
@@ -118,8 +157,8 @@ test("Ctrl+K resolves all studio entrances and 226 individual items to their can
   }
 });
 
-test("all 220 referenced recordings are complete, distinct 48 kbps mono MP3 assets under 15 MB", async () => {
+test("all 272 referenced recordings are complete 48 kbps mono MP3 assets under 18.5 MB", async () => {
   const { files, bytes } = await verifyStudioAudio();
-  assert.equal(files, 220);
-  assert.ok(bytes <= 15_000_000);
+  assert.equal(files, 272);
+  assert.ok(bytes <= 18_500_000);
 });

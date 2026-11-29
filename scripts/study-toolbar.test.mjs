@@ -19,12 +19,14 @@ test("search contains every entry exactly once and uses each library's address",
   const counts = Object.fromEntries(Object.entries(catalogs).map(([key, rows]) => [key, rows.length]));
   assert.deepEqual(counts, { words: 1245, reading: 14, listening: 8, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 14 });
   assert.equal(urls.size, index.length);
-  const studios = { sentences: 1 + 40 + 24, realenglish: 1 + 18 + 84 + 12, translation: 1 + 48 };
-  assert.equal(index.length, Object.values({ ...counts, ...studios }).reduce((total, count) => total + count, 0));
+  const studios = { sentences: 1 + 60 + 24, realenglish: 1 + 18 + 84 + 12, translation: 1 + 80 };
+  const drills = index.filter(e => /^#\/accuracy\/\d+\/q[1-6]$/.test(e.href));
+  assert.equal(drills.length, 168);
+  assert.equal(index.length, drills.length + Object.values({ ...counts, ...studios }).reduce((total, count) => total + count, 0));
   for (const [section, count] of Object.entries(studios))
     assert.equal(index.filter(entry => entry.section === section).length, count);
   for (const [section, rows] of Object.entries(catalogs)) {
-    const found = index.filter((e) => e.section === section);
+    const found = index.filter((e) => e.section === section && !drills.includes(e));
     assert.equal(found.length, rows.length);
     found.forEach(({href, title, detail}, i) => {
       assert.ok(title && detail);
