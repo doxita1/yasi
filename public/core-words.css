@@ -37,6 +37,31 @@
 .cw-topics {
   margin-top: 16px;
 }
+.cw-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 6px 18px;
+  margin-top: 16px;
+}
+.cw-filters .cw-search {
+  flex: 0 1 330px;
+  min-width: 0;
+}
+.cw-group + .cw-group {
+  margin-top: 26px;
+}
+.cw-group h3 {
+  margin: 14px 0 10px;
+  font-size: 16px;
+}
+.cw-group h3 small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--muted);
+}
 .cw-tabs,
 .cw-bar {
   display: flex;
@@ -47,7 +72,7 @@
 }
 .cw-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr));
   gap: 10px;
 }
 .cw-topic {
@@ -102,6 +127,7 @@
   margin: 12px 0;
 }
 .cw-search input {
+  min-width: 0;
   padding: 11px 14px;
   background: white;
   border: 1px solid var(--line);
@@ -150,6 +176,14 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 650px) {
+  .cw-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cw-filters .cw-search,
+  .cw-filters .cw-tabs {
+    margin: 4px 0;
+  }
   .cw-home,
   .cw-choices,
   .cw-entry {

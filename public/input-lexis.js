@@ -122,6 +122,108 @@ draw a distinction|identify a meaningful difference between two things|常用 be
 interpret with caution|treat a finding as provisional because of limits in the evidence|可用于审慎限定推论；具体写出限制比只堆模糊词更有力。|These self-reported estimates are figures we should ____.|interpret with caution|interpretation / cautious
 `,
   ),
+  group(
+    "听力高频同义替换",
+    "听清预订、收费与行程变更中的限定条件",
+    "向迟到的队友转述活动安排，说清哪些费用已含、哪些服务需要另付费。",
+    `
+reserve in advance|book before the day of a visit|题干中的 advance booking 对应先订再来；walk in 表示现场直接到访。|School groups must ____ because each workshop has only twelve places.|reserve in advance|reservation / advance
+at no extra charge|included in the price already paid|听到 included in the fee 应区分已付费用和完全免费。|Guests who buy a day pass can use the lockers ____.|at no extra charge|extra / charge
+join the waiting list|add one's name to the queue for a place that may become free|听到 take your name if someone cancels 代表候补，仍要等空位。|Since both workshops are full, the receptionist suggests we ____.|join the waiting list|wait / list
+collect in person|go to a place oneself to pick something up|听到 come to the desk yourself 对应本人自取；留意是否取消了邮寄服务。|Tickets ordered after Monday are available to ____ at the theatre.|collect in person|collection / person
+a refundable deposit|money paid up front that can be returned|听到 get it back 要核对退款条件；区分押金和不退的预订费。|To borrow a recorder, students leave ____ at the desk.|a refundable deposit|refund / deposit
+proof of identity|a document showing who someone is|Bring something with your name and photo 指向身份证明；账单通常用于证明住址。|Visitors collecting a badge must show ____ at the gate.|proof of identity|prove / identify
+limited places|a small number of spots available|听到 room for only eight 指名额有限；是否已经满员需听后文。|There are ____ on the archive tour because the lift is so small.|limited places|limit / place
+bring the date forward|move an event to an earlier day|听到 a week earlier 应前移；put back 则是推迟。|The organisers want to ____ so that trainees can attend before term ends.|bring the date forward|bring / forward
+optional extra|something available in addition to the basic package|听到 you can add it for a fee 说明可加购；基础套餐并不包含该项。|The guided walk is an ____ for visitors who buy the standard ticket.|optional extra|option / extra
+an alternative entrance|another way into a building or site|题干 another way in 对应备用入口；跟紧维修期间的指示，别选平时的入口。|While the front steps are being repaired, the ramp provides ____.|an alternative entrance|alternative / enter
+`,
+  ),
+  group(
+    "阅读高频同义替换",
+    "从改写后的题干定位原文，核对范围、程度与时间",
+    "为一项考古发现写两句摘要，分别说明数据支持的解释和目前仍缺少的证据。",
+    `
+conceal information|keep facts from being seen or known|原文里的 hide details 可对应 conceal，但要核对是谁隐瞒、向谁隐瞒。|The design of a citywide average may ____ about individual districts.|conceal information|concealment / inform
+be reluctant to|be unwilling or hesitant to do something|reluctant 表示意愿低；不能据此推定当事人最终拒绝行动。|Farmers may ____ share records if the purpose of the survey is unclear.|be reluctant to|reluctance / willingness
+be confined to|be limited to a particular place or group|对应 only found in；原文说 mostly in 时尚有例外，不能改为仅限。|During the first trial, recruitment will ____ the two coastal districts.|be confined to|confine / confinement
+trace the origin of|identify where something began or came from|题干问来源时要定位产地或起点；用途和最后发现的位置可能不同。|Researchers used the clay's mineral profile to ____ the ceramic bowls.|trace the origin of|trace / originate
+prior to settlement|before people established a permanent community|prior to 标记发生顺序；看到 settlers arrived later 要把两件事放回时间轴。|Pollen records reveal which trees grew on the island ____.|prior to settlement|prior / settle
+serve the same purpose|perform the same function|在功能上相同不要求外形或材料相同；purpose 指用途。|Although they differ in shape, these two tools ____.|serve the same purpose|serve / purpose
+little is known about|there is limited knowledge of a subject|little 指研究不足；不能把资料稀少推成相关活动从未发生。|Despite several excavations, ____ the workers' diet.|little is known about|little / knowledge
+in the absence of|when something needed is missing|题干 without dates 对应缺失日期；找清被省略的信息具体是什么。|A sequence of repairs is difficult to establish ____ dated records.|in the absence of|absent / absence
+be attributed to|be explained as a result of a stated factor|被动结构里 to 后是被认为的原因；注意 may 等限定词。|The change in surface colour may ____ prolonged exposure to salt.|be attributed to|attribute / attribution
+remain intact|stay whole and undamaged|intact 描述保存状况；仍在原址并不能直接说明保存完好。|The outer walls could ____ even if the timber roof collapsed.|remain intact|remain / intact
+`,
+  ),
+  group(
+    "因果与影响论证",
+    "区分触发因素、作用过程、长期影响和因果归属",
+    "讨论票价补贴怎样影响通勤选择，并指出一个也可能解释乘客增长的因素。",
+    `
+give rise to|cause something new to develop|to 后接结果名词，常用来引出一种新问题或需求。|A sudden fall in fares can ____ demand for later trains.|give rise to|rise / give
+stem from|have a particular source or cause|主语是待解释的结果，from 后接成因，留意方向。|Delays at this junction often ____ uneven spacing between buses.|stem from|stem / source
+set off a chain reaction|trigger a sequence in which one change causes the next|需要说清至少一个中间环节，说明为何最初的小变化会继续传导。|Closing the only village shop could ____ as fewer visitors stop nearby.|set off a chain reaction|chain / react
+ease pressure on|make a demand or burden on something less severe|on 后说明承压对象；用候诊时间等可观察指标支持判断。|Evening clinics may ____ hospital waiting rooms.|ease pressure on|ease / pressure
+place a strain on|increase the demands made on a limited resource|strain 指资源承压，常接 staff、budgets 或 services。|Extra departures may ____ the depot's small maintenance team.|place a strain on|strain / demand
+compound the problem|make an existing difficulty more serious|前文需先有问题，再引入加重它的另一因素。|Cutting evening services would ____ for workers who already face long waits.|compound the problem|compound / problem
+a knock-on effect|an indirect consequence of an earlier change|区分直接变化与后续传导，常用 an effect on 引出受影响对象。|Faster unloading had ____ on delivery times further down the route.|a knock-on effect|knock-on / effect
+act as a deterrent|discourage someone from taking a particular action|deterrent to 后可接名词或动名词；侧重对行为意愿的抑制。|An unpredictable closing time may ____ to families planning a visit.|act as a deterrent|act / deter
+reinforce existing inequalities|make established differences in opportunity more persistent|必须指明原有差异及其被加强的过程，如宽带接入影响在线申请。|Requiring every applicant to own a laptop could ____.|reinforce existing inequalities|reinforce / unequal
+break the cycle|interrupt a repeating sequence of causes and effects|先明确循环中的反馈关系，再写干预切断的是哪一环。|A travel grant can ____ of missing interviews because transport is unaffordable.|break the cycle|break / cyclical
+`,
+  ),
+  group(
+    "观点、让步与反驳",
+    "承认部分依据、提出检验条件并限定结论",
+    "回应「延长开放时间就一定能增加使用率」，承认一个合理前提并举一个例外。",
+    `
+a valid objection|a reasonable point raised against an idea|valid 肯定异议有依据，随后可讨论它是否足以推翻结论。|The lack of night buses is ____ to moving every class to the evening.|a valid objection|valid / object
+concede the point|accept a specific part of another person's argument|只承认前述的具体论点，接下来可以保留总体立场。|Even supporters of the trial should ____ that early users had extra help.|concede the point|concession / point
+open to debate|still subject to reasonable disagreement|常用 whether 引出争议；应交代争论的依据或尚待澄清的条件。|Whether evening classes suit parents with young children remains ____.|open to debate|open / debatable
+a necessary condition|a requirement without which an outcome cannot occur|必要条件只说明缺少它时目标无法实现；具备它后仍可能需要别的条件。|For a remote interview, a working connection is ____ for taking part.|a necessary condition|necessity / conditional
+weigh the evidence|consider how convincing the available information is|weigh 强调比较证据的质量和分量，常放在下结论之前。|Before replacing the service, councillors should ____ from both towns.|weigh the evidence|weigh / evidence
+call into question|cast doubt on a claim or assumption|后接被质疑的名词；质疑证据力度不等于已经推翻论点。|The missing weekend figures ____ the claim that all users saved time.|call into question|call / question
+rest on an assumption|depend on something accepted without proof|可接 that 从句说明论证依赖的前提，再检查前提是否成立。|Both cost estimates ____ that the venue will waive its fee.|rest on an assumption|rest / assume
+an isolated case|a single occurrence without an established pattern|用于限制个案推广；多个独立样本才有助于判断普遍性。|One cancelled session may be ____ rather than evidence of poor planning.|an isolated case|isolate / case
+qualify a claim|make a statement more precise by adding limits|说明适用的人群或条件，避免把局部判断推广到所有情形。|A writer can ____ about late opening by specifying which branches gained readers.|qualify a claim|qualification / claim
+reach a consensus|come to a shared judgement after discussion|常接 on 加议题；达成共识并不说明判断必然正确。|The panel could not ____ on whether to extend the scheme.|reach a consensus|reach / consensus
+`,
+  ),
+  group(
+    "图表与变化趋势搭配",
+    "准确描述趋势、峰谷、交叉以及份额差距",
+    "用两三句英文描述某馆每月到访人数：一月 800，三月 1,200，此后三个月维持在 1,200 左右。",
+    `
+rise steadily|increase at a fairly consistent pace|steadily 描述速度较平稳；需要多个连续时点支持。|The monthly totals ____ from 400 in April to 600 in June in equal steps.|rise steadily|rise / steady
+fall sharply|decrease by a large amount over a short interval|sharply 描述陡降；写清发生在哪段时间。|After the summer peak, visitor numbers ____ in the first week of September.|fall sharply|fall / sharp
+level off|stop rising or falling and become relatively stable|前面应有升降趋势；后接 at 引出稳定后的水平。|After three months of growth, the monthly figures ____ at about 1,200.|level off|level / stable
+peak at|reach a highest recorded level of|at 后跟峰值，可另用 in 引出时间。|The projections suggest that passenger numbers will ____ 90,000 in August.|peak at|peak / maximum
+reach a low of|fall to the lowest recorded figure of|of 后给数值，月份另用 in；需在比较范围内确为最低。|During the winter break, daily bookings ____ just thirty.|reach a low of|reach / low
+fluctuate around|move up and down near a stated level|around 后接中心值，不能据单次下降就判断波动。|In the chart, weekly rents ____ 200 pounds without a sustained rise or fall.|fluctuate around|fluctuation / around
+account for half|make up fifty per cent of a total|of 后交代总体；不要把份额和增长率混写。|At 600 out of 1,200 entries, local residents ____ of all visits.|account for half|account / half
+percentage points|units measuring the absolute difference between percentages|份额从 20% 到 26% 增加 6 个百分点；相对增幅则为 30%。|The bus share rose from 20 to 26 per cent, a gain of six ____.|percentage points|percentage / point
+narrow the gap|reduce the difference between two values|差距缩小不必然意味着后来者超过前者，需核对两条序列。|Faster growth in the smaller town helped ____ between the two totals.|narrow the gap|narrow / gap
+overtake rail travel|move from below to above the figure for rail travel|写明交叉前后的排序；单个时点较高不足以说明反超。|In trips per resident, cycling is projected to ____ by 2030.|overtake rail travel|overtake / rail
+`,
+  ),
+  group(
+    "职场与生活高频词伙",
+    "描述求职、排班、休假及个人预算安排",
+    "为刚接受轮班工作的朋友提出两条建议，解释如何应对排班变化或安排家庭支出。",
+    `
+extend the deadline|move the latest accepted date for a task to a later point|雇主同意 give you another week 表示延期；留意新期限是否已经确定。|The supervisor agreed to ____ so that the samples could be tested twice.|extend the deadline|extension / deadline
+work flexible hours|have some choice over when to start and finish work|flexible 指时间可调整；不能据此断定每周总工时更少。|Parents may ____ if someone is available to cover the reception desk.|work flexible hours|work / flexibility
+swap shifts|exchange scheduled work periods with a colleague|swap 表示双方互换班次；仅替别人代班则可说 cover a shift。|Could we ____ so that I work your Friday and you take my Tuesday?|swap shifts|swap / shift
+apply for leave|formally ask for time away from work|apply for 后接申请的事项，apply to 后通常接受理方。|Staff must ____ before buying tickets for the trip.|apply for leave|application / leave
+take on responsibility|agree to be in charge of a task or decision|介词 on 含主动承担之意，responsibility for 后面写明职责。|After training, Maya agreed to ____ for the weekend rota.|take on responsibility|take / responsible
+gain practical experience|develop skills by actually doing a task|practical 强调动手实践，可以用于实习、志愿服务和项目任务。|Working alongside a repair technician helped Jin ____.|gain practical experience|practical / experience
+job satisfaction|the fulfilment a person gets from their work|描述对工作本身的满意程度，可结合自主权或同事关系说明。|Greater control over shift times improved ____ among the kitchen staff.|job satisfaction|job / satisfied
+make ends meet|manage to pay for one's basic needs|常用于说明固定开支与有限收入之间的压力。|When the rent went up, fewer shifts made it harder to ____.|make ends meet|ends / meet
+set money aside|save part of one's income for later use|后接 for 说明用途；表示留存资金的动作。|The family tries to ____ each month for urgent repairs.|set money aside|set / aside
+share household chores|divide routine work at home between people|chores 指反复要做的小家务，常与 share 或 do 搭配。|With both partners working late, they agreed to ____ more evenly.|share household chores|household / chore
+`,
+  ),
 ];
 const glosses = [
   "混杂变量|选择偏差|佐证|暂定结论|复现研究发现|潜在机制|统计上显著的|解释差异|实证证据|需要谨慎",
@@ -130,6 +232,12 @@ const glosses = [
   "运营效率|采取审慎措施|执行障碍|保留监督权|知情同意|技术可行性|可迁移技能|减少依赖|系统性误差|分配职责",
   "公平享有机会|学业表现差距|先前学业成就|内在动机|维持参与度|分布不均|社会流动性|正外部性|对标评估表现|纵向研究",
   "相对增幅|绝对差值|保持其他变量不变|显著差异|有保留的支持|反驳论点|一种合理的解释|利大于弊|加以区分|审慎解读",
+  "提前预订|无需额外付费|加入候补名单|本人自取|一笔可退还的押金|身份证明|有限的名额|将日期提前|可另选的附加项目|另一个入口",
+  "隐去信息|不情愿做某事|被限制在……范围内|追溯……的来源|在定居之前|起相同作用|对……所知甚少|在缺少……的情况下|被归因于|保持完好",
+  "引发|源自|引发连锁反应|减轻……的压力|给……带来负担|使问题加重|一个间接的连锁影响|起遏制作用|强化既有的不平等|打破循环",
+  "一项有理据的异议|承认对方这一点有道理|尚有争议|一个必要条件|权衡证据|使……受到质疑|依赖某项假设|一个孤立个案|限定说法的适用范围|达成共识",
+  "稳步上升|急剧下降|趋于平稳|达到……的峰值|降至……的最低值|在……附近波动|占一半|百分点|缩小差距|超过铁路出行的数值",
+  "延长截止期限|实行弹性工时|互换班次|申请休假|承担责任|获得实践经验|工作满意度|维持基本生计|存下一些钱|分担家务",
 ];
 lexisModules.forEach((module, m) =>
   module.terms.forEach((term, i) => {
@@ -143,6 +251,12 @@ const models = [
   "Technical feasibility alone does not justify full automation. The team should retain oversight of unusual claims and allocate responsibility for decisions the system cannot explain.",
   "More applications tell us little about equitable access. A longitudinal study that accounts for prior attainment could test whether the scheme supports social mobility.",
   "The relative increase in bookings looks impressive because the original number was small. A plausible explanation is the temporary discount, so the figures are estimates we should interpret with caution.",
+  "Please reserve in advance because the afternoon session is nearly fully booked. You can borrow a helmet at no extra charge, but the guided walk is an optional extra.",
+  "The carvings remain intact, which helped the team trace the origin of the stone. In the absence of dated records, little is known about the people who commissioned them.",
+  "Lower fares could ease pressure on household budgets and give rise to more leisure trips. Some of the increase may also stem from the new evening timetable.",
+  "I concede the point that longer opening hours give workers more choice. Yet the missing weekend figures call into question the claim that every branch will attract more readers.",
+  "The figures rise steadily from 800 in January to 1,200 in March. They then level off at around 1,200 a month for the following three months.",
+  "Find out who can swap shifts with you if your timetable changes. If your hours vary from week to week, try to set money aside in busier months to help pay the rent.",
 ];
 lexisModules.forEach((m, i) => {
   m.productionExample = models[i];

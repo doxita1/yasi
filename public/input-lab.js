@@ -90,12 +90,21 @@ function dueDate(days) {
   d.setHours(0, 0, 0, 0);
   return d.toISOString();
 }
-function safeWeek(week, max) {
-  const n = Number(week);
-  return Number.isSafeInteger(n) && n > 0 ? (n - 1) % max : null;
+// Numeric URLs belong to the original rotating weekly curriculum, including saved attempts.
+const weeklySetCount = { listening: 4, lexis: 6 };
+function setIndex(mode, route, length) {
+  const numberedSet = /^set-([1-9]\d*)$/.exec(route);
+  if (numberedSet) {
+    const index = Number(numberedSet[1]) - 1;
+    return index >= weeklySetCount[mode] && index < length ? index : null;
+  }
+  const week = Number(route);
+  return Number.isSafeInteger(week) && week > 0
+    ? (week - 1) % weeklySetCount[mode]
+    : null;
 }
 const radio = (q, i, value, readonly) =>
-  '<div class="il-options">' +
+  '<div class="il-options' + (q.plan ? " il-map-options" : "") + '">' +
   q.options
     .map(
       (opt, j) =>
@@ -108,19 +117,35 @@ const radio = (q, i, value, readonly) =>
         '" ' +
         (value === opt ? "checked " : "") +
         (readonly ? "disabled" : "") +
-        "><span><b>" +
-        String.fromCharCode(65 + j) +
-        "</b> " +
+        "><span>" +
+        (q.plan ? "" : "<b>" + String.fromCharCode(65 + j) + "</b> ") +
         esc(opt) +
         "</span></label>",
     )
     .join("") +
   "</div>";
-function describe(q, i, value, results, mode) {
+function planDiagram(plan, expanded) {
+  const grid = plan.rows.map((row) => {
+    const cells = row.map((cell) => "<td>" + esc(cell) + "</td>").join("");
+    return "<tr>" + cells + "</tr>";
+  }).join("");
+  return (
+    '<details class="il-plan"' + (expanded ? " open" : "") + ">" +
+    '<summary>场馆平面图</summary><table lang="en"><caption>' +
+    esc(plan.title) + " · North ↑</caption><tbody>" + grid +
+    "</tbody></table></details>"
+  );
+}
+function describe(q, i, value, results, mode, showPlan) {
   const grade = gradeInput(q, value);
   const type =
     q.name ||
-    { gap: "笔记填空", choice: "单项选择", match: "匹配陈述" }[q.kind];
+    {
+      gap: "笔记填空",
+      choice: "单项选择",
+      match: "匹配陈述",
+      map: "平面图标注 · 选出地点对应的字母",
+    }[q.kind];
   return (
     '<section class="il-q" data-q="' +
     i +
@@ -128,13 +153,14 @@ function describe(q, i, value, results, mode) {
     String(i + 1).padStart(2, "0") +
     '</div><div class="il-question"><small>' +
     esc(type) +
-    (q.limit
+    (q.numberOnly ? " · WRITE A NUMBER" : q.limit
       ? " · NO MORE THAN " + (q.limit === 1 ? "ONE WORD" : "TWO WORDS")
       : "") +
     "</small><h3>" +
     esc(q.prompt) +
     "</h3>" +
     (q.clue ? '<p class="il-clue">' + esc(q.clue) + "</p>" : "") +
+    (q.plan ? planDiagram(q.plan, showPlan) : "") +
     (q.options
       ? radio(q, i, value, results)
       : '<input class="il-answer" lang="en" data-answer="' +
@@ -208,17 +234,20 @@ export function mountInputLab(
     });
   const audioMode = isAudio(mode),
     library = audioMode ? listeningSets : lexisModules;
-  const routeWeek = Number(week ?? set) || 1;
-  let idx = safeWeek(set ?? week, library.length),
-    key = null,
+  const routeUnit = week ?? set,
+    routeWeek = Number(routeUnit) || undefined,
+    labRoute = mode + "/" + (routeWeek ?? routeUnit),
+    idx = setIndex(mode, set ?? week, library.length);
+  let key = null,
     run = null,
     questions = [],
     audio = null,
     releaseAt = 0,
-    segmentEnd = null,
+    segmentTimer = null,
     playing = false,
     stopped = false,
     playingPending = false;
+  let partFilter = 0;
   let clipPromise = null,
     clipURL = null;
   const query = (s) => container.querySelector(s);
@@ -227,16 +256,17 @@ export function mountInputLab(
   const packageAt = () => library[idx];
   function stopMedia() {
     releaseAt++;
+    clearTimeout(segmentTimer);
     if (audio) {
       audio.pause();
       audio.onended = null;
       audio.onerror = null;
+      audio.onplaying = null;
       audio.ontimeupdate = null;
       audio = null;
     }
     playing = false;
     playingPending = false;
-    segmentEnd = null;
   }
   function persist(patch) {
     if (!run || !key) return;
@@ -256,8 +286,8 @@ export function mountInputLab(
       labArea: mode,
       labMode: mode,
       labIndex: idx,
-      labWeek: routeWeek,
-      labRoute: mode + "/" + routeWeek,
+      ...(routeWeek ? { labWeek: routeWeek } : {}),
+      labRoute,
       labTitle: packageAt().title,
       startedAt: stamp(),
       labAnswers: {},
@@ -273,10 +303,8 @@ export function mountInputLab(
   }
   function open() {
     stopMedia();
-    const runs = activeRecords(mode, idx).filter(
-        ([, r]) => r.labRoute === mode + "/" + routeWeek,
-      ),
-      latest = runs.find(([k]) => k === attemptKey) || runs[0];
+    const runs = activeRecords(mode, idx).filter(([, r]) => r.labRoute === labRoute);
+    const latest = runs.find(([k]) => k === attemptKey) || runs[0];
     if (latest) {
       [key, run] = latest;
       getQuestions();
@@ -313,8 +341,17 @@ export function mountInputLab(
   }
   function sources() {
     return audioMode
-      ? '<footer class="il-notes">本站原创仿题，按 IELTS Listening 的题型与答词限制练习。录音为英、美英语合成语音。<a href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noreferrer">对照官方样题 ↗</a> · <a href="/input-audio/CREDITS.md" target="_blank" rel="noreferrer">Piper 语音来源 ↗</a></footer>'
+      ? '<footer class="il-notes">本站原创仿题，使用英语合成录音练习 IELTS Listening 的题型与答词限制。<a href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noreferrer">对照官方样题 ↗</a> · <a href="/input-audio/CREDITS.md" target="_blank" rel="noreferrer">录音来源 ↗</a></footer>'
       : '<footer class="il-notes">本区面向 Band 7 备考者，练习搭配精度、改写和主动运用。词汇测验不折算雅思分数。<a href="https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail" target="_blank" rel="noreferrer">官方评分说明 ↗</a></footer>';
+  }
+  function partFilters() {
+    return '<div class="il-daybar" role="group" aria-label="按听力 Part 筛选">' +
+      [0, 1, 2, 3, 4].map((part) => {
+        const selected = part === partFilter;
+        return '<button type="button" class="il-btn' + (selected ? ' il-primary' : '') +
+          '" data-part="' + part + '" aria-pressed="' + selected + '">' +
+          (part ? "Part " + part : "全部") + "</button>";
+      }).join("") + "</div>";
   }
   function list() {
     return (
@@ -325,9 +362,11 @@ export function mountInputLab(
           ? "第一遍按考试节奏只听一次。提交后逐题重听，找出改口、限定和干扰信息。"
           : "从英文改写认词，到无选项补全和写作运用。每次重练会轮换提取方式。",
       ) +
+      (audioMode ? partFilters() : "") +
       '<div class="il-grid">' +
       library
         .map((s, n) => {
+          if (partFilter && s.part !== partFilter) return "";
           const r = activeRecords(mode, n)[0]?.[1];
           return (
             '<button class="il-tile" type="button" data-set="' +
@@ -371,7 +410,7 @@ export function mountInputLab(
             "</p></article>",
         )
         .join("") +
-      "</details>"
+      '</details><a class="il-inline" href="#/dictation/' + (27 + idx) + '">听写本组搭配 →</a>'
     );
   }
   function textTranscript(s) {
@@ -483,7 +522,7 @@ export function mountInputLab(
       questions.length +
       " 已填写</p>" +
       questions
-        .map((q, i) => describe(q, i, run.labAnswers[i], finished, mode))
+        .map((q, i) => describe(q, i, run.labAnswers[i], finished, mode, q.plan !== questions[i - 1]?.plan))
         .join("") +
       writing +
       '<p class="il-message" data-status role="status"></p>' +
@@ -538,7 +577,6 @@ export function mountInputLab(
     const el = new Audio(src);
     audio = el;
     playingPending = true;
-    segmentEnd = end;
     el.preload = "auto";
     el.playbackRate = 1;
     const fail = () => {
@@ -563,6 +601,20 @@ export function mountInputLab(
       },
       { once: true },
     );
+    // A timeupdate can arrive a quarter-second into the next turn. Schedule the
+    // evidence cutoff from the media clock and recheck it in case playback stalls.
+    function stopAtBoundary() {
+      if (token !== releaseAt || end == null || el.ended) return;
+      clearTimeout(segmentTimer);
+      const remaining = Math.min(el.duration, end) - el.currentTime;
+      if (remaining > 0.01) {
+        segmentTimer = setTimeout(stopAtBoundary, Math.max(10, remaining * 1000));
+      } else {
+        stopMedia();
+        audioButtons();
+      }
+    }
+    if (end != null) el.onplaying = stopAtBoundary;
     let lastSave = offset;
     el.ontimeupdate = () => {
       if (stopped || token !== releaseAt) return;
@@ -577,13 +629,11 @@ export function mountInputLab(
         lastSave = t;
         persist({ position: t });
       }
-      if (segmentEnd != null && t >= segmentEnd) {
-        stopMedia();
-        audioButtons();
-      }
+      if (end != null && t >= end) stopAtBoundary();
     };
     el.onended = () => {
       if (token !== releaseAt || stopped) return;
+      clearTimeout(segmentTimer);
       playing = false;
       playingPending = false;
       if (!run.completed) {
@@ -604,6 +654,8 @@ export function mountInputLab(
   }
   async function evidence(i) {
     if (!run?.completed || !audioMode) return;
+    stopMedia();
+    audioButtons();
     const s = packageAt(),
       q = questions[i],
       pair = s.turns[q.turn],
@@ -665,9 +717,7 @@ export function mountInputLab(
             ? "答词超限"
             : q.kind === "gap"
               ? "听力笔记填空"
-              : q.kind === "match"
-                ? "听力信息匹配"
-                : "听力选择与干扰项";
+              : { match: "听力信息匹配", map: "听力地图定位" }[q.kind] || "听力选择与干扰项";
         saveReview("input-listen:" + packageAt().id + ":" + i, {
           labRoute: run.labRoute,
           labQuestion: i,
@@ -688,7 +738,9 @@ export function mountInputLab(
           due: dueDate(1),
           problem: {
             kind: "choice",
-            prompt: q.prompt,
+            prompt: q.plan
+              ? q.prompt + " (North ↑) · " + q.plan.rows.map((row) => row.join(" | ")).join(" / ")
+              : q.prompt,
             explanation: q.explanation,
             options: q.options || [q.answer, value],
             answer: q.options ? q.options.indexOf(q.answer) : 0,
@@ -747,8 +799,17 @@ export function mountInputLab(
   function click(e) {
     const b = e.target.closest("button");
     if (!b || !container.contains(b)) return;
+    if (b.dataset.part !== undefined) {
+      partFilter = Number(b.dataset.part);
+      draw();
+      query('[data-part="' + partFilter + '"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (b.dataset.set !== undefined) {
-      path("/" + mode + "/" + (Number(b.dataset.set) + 1));
+      const index = Number(b.dataset.set),
+        recent = activeRecords(mode, index)[0]?.[1],
+        unit = index < weeklySetCount[mode] ? index + 1 : "set-" + (index + 1);
+      path("/" + (recent?.labRoute || mode + "/" + unit));
       return;
     }
     if (b.dataset.evidence !== undefined) {

@@ -22,6 +22,7 @@ import { aiResponse, aiErrorText } from "./ai-response.js";
 import { esc, icon } from "./icons.js";
 
 const title = "雅思核心词汇";
+const topicKinds = ["词头", "学术搭配", "场景表达"];
 const day = 86400000;
 const routeFor = (scope) =>
   scope.startsWith("w-") ? "words/card/" + scope : "words/" + scope + "/train";
@@ -92,7 +93,7 @@ export function mountCoreWords(
     audioTicket = 0,
     query = "",
     listLimit = 24,
-    catalogueTab = "词头",
+    catalogueTab = "全部",
     errorFilter = "open";
   const scope = unit === "card" ? view : unit;
   const training =
@@ -175,48 +176,63 @@ export function mountCoreWords(
       due +
       ' 词</small></a></div></div><section class="panel panelBody cw-topics"><div class="sectionRow"><h2 class="cardTitle">按话题练词</h2>' +
       routeLink("words/all", "查找全部词条", "miniAction") +
-      '</div><p class="pageNote">96 个词头按读图、研究、环境等常见任务选编。另收录课程中的 936 个场景词与表达、60 个学术词与搭配，合并同形词后共 ' +
-      bank.length +
-      ' 条。此为本站教学选词。</p><div class="cw-tabs">' +
-      ["词头", "学术搭配", "场景表达"]
+      '</div><div class="cw-filters"><div class="cw-tabs" role="group" aria-label="词书分类">' +
+      ["全部", ...topicKinds]
         .map(
           (t) =>
-            '<button class="pill ' +
-            (catalogueTab === t ? "active" : "") +
-            '" data-category="' +
+            '<button type="button" class="pill" data-category="' +
             t +
             '">' +
             t +
             "</button>",
         )
         .join("") +
-      '</div><div class="cw-grid">' +
-      topics
-        .filter((t) => t.kind === catalogueTab)
-        .map((t) => {
-          const examples = t.words
-            .slice(0, 3)
-            .map((k) => byId.get(k).term)
-            .join(" · ");
-          const done = t.words.filter(
-            (k) => wordStatus(byId.get(k), review).attempted,
-          ).length;
-          return (
-            '<a class="cw-topic" href="#/' +
-            routeFor(t.id) +
-            '"><b>' +
-            esc(t.title) +
-            '</b><span lang="en">' +
-            esc(examples) +
-            "</span><small>" +
-            done +
-            " / " +
-            t.words.length +
-            " 已练 →</small></a>"
-          );
-        })
-        .join("") +
-      "</div></section>";
+      '</div><label class="cw-search">查找词书<input type="search" data-topic-search placeholder="话题、英文词条或中文释义"></label></div>' +
+      '<p class="pageNote" role="status" data-topic-count></p><div data-topic-results></div></section>';
+    showTopics();
+  }
+  function showTopics() {
+    const review = getReview(),
+      needle = query.trim().toLowerCase();
+    for (const b of container.querySelectorAll("[data-category]")) {
+      const selected = b.dataset.category === catalogueTab;
+      b.classList.toggle("active", selected);
+      b.setAttribute("aria-pressed", String(selected));
+    }
+    let count = 0;
+    const sections = [];
+    for (const kind of topicKinds) {
+      if (catalogueTab !== "全部" && kind !== catalogueTab) continue;
+      const cards = [];
+      for (const t of topics.filter((topic) => topic.kind === kind)) {
+        const words = t.words.map((id) => byId.get(id));
+        const matches = needle
+          ? words.filter((w) => w.term.toLowerCase().includes(needle) || w.gloss.includes(needle))
+          : [];
+        const topicMatch = [t.id, t.title, kind].some((s) => s.toLowerCase().includes(needle));
+        if (!topicMatch && !matches.length) continue;
+        const preview = (matches.length ? matches : words)
+          .slice(0, 3)
+          .map((w) => w.term)
+          .join(" · ");
+        const done = words.filter((w) => wordStatus(w, review).attempted).length;
+        cards.push(
+          `<a class="cw-topic" href="#/${routeFor(t.id)}"><b>${esc(t.title)}</b>` +
+          `<span lang="en">${esc(preview)}</span><small>${done} / ${words.length} 已练 →</small></a>`,
+        );
+      }
+      if (cards.length) {
+        count += cards.length;
+        sections.push(
+          `<section class="cw-group"><h3>${kind} <small>${cards.length} 本</small></h3>` +
+          `<div class="cw-grid">${cards.join("")}</div></section>`,
+        );
+      }
+    }
+    q("[data-topic-count]").textContent = count
+      ? "共 " + count + " 本词书" + (count === topics.length ? " · " + bank.length + " 个独立词条" : "")
+      : "没有匹配的词书。试试其他关键词，或切换到全部分类。";
+    q("[data-topic-results]").innerHTML = sections.join("");
   }
   function errorEntry(w, s) {
     const r = latestReview(w, getReview()),
@@ -632,7 +648,7 @@ export function mountCoreWords(
     if (!b) return;
     if (b.dataset.category) {
       catalogueTab = b.dataset.category;
-      home();
+      showTopics();
       return;
     }
     if (b.dataset.filter) {
@@ -681,7 +697,10 @@ export function mountCoreWords(
     }
   }
   function typing(e) {
-    if (e.target.matches("[data-search]")) {
+    if (e.target.matches("[data-topic-search]")) {
+      query = e.target.value;
+      showTopics();
+    } else if (e.target.matches("[data-search]")) {
       query = e.target.value;
       listLimit = 24;
       catalogue();

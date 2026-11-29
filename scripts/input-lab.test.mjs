@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -11,28 +12,41 @@ import { lexisModules } from "../public/input-lexis.js";
 import { gradeInput, lexicalQuestions } from "../public/input-lab.js";
 import { dictationCards, dictationVerdict } from "../public/input-dictation.js";
 const publicRoot = fileURLToPath(new URL("../public/", import.meta.url));
-test("four distinct complete listening sets and 60 reusable lexical targets have answer evidence and real encoded clips", async () => {
-  assert.equal(listeningSets.length, 4);
-  assert.equal(
-    new Set(lexisModules.flatMap((p) => p.terms.map((t) => t.term))).size,
-    60,
-  );
+test("dictation recognises plural errors and accepts the compound spelling for waste paper", () => {
+  assert.equal(dictationVerdict("shelves", "shelf", 1).type, "漏写复数");
+  assert.equal(dictationVerdict("equipment", "equipments", 1).type, "多写复数");
+  assert.equal(dictationVerdict("waste paper", "wastepaper", 2).type, "重听后正确");
+  assert.equal(dictationVerdict("waste paper", "waist paper", 1).right, false);
+  assert.equal(dictationVerdict("recycle waste paper", "recycle wastepaper", 1).right, false);
+  assert.equal(dictationVerdict("lecture theatre", "lecture theater", 1).right, true);
+});
+test("listening library has two ten-question sets per Part, ordered evidence and measured audio marks", async () => {
+  assert.equal(listeningSets.length, 8);
+  assert.equal(new Set(listeningSets.map(s => s.id)).size, 8);
+  for (const part of [1, 2, 3, 4])
+    assert.equal(listeningSets.filter(s => s.part === part).length, 2);
   const marks = JSON.parse(
     await readFile(path.join(publicRoot, "input-audio/marks.json")),
   );
+  assert.deepEqual(Object.keys(marks).sort(), listeningSets.map(s => s.id).sort());
   for (const set of listeningSets) {
     assert.equal(set.questions.length, 10);
-    assert.equal(marks[set.id].marks.length, set.turns.length);
-    assert.ok(marks[set.id].duration > 120);
-    assert.ok(
-      (await stat(path.join(publicRoot, "input-audio", set.id + ".mp3"))).size >
-        600000,
-    );
+    const { duration, marks: starts } = marks[set.id];
+    assert.equal(starts.length, set.turns.length);
+    assert.equal(starts[0], 0);
+    assert.ok(duration > 120, set.id);
+    assert.ok(starts.every((s, i) => Number.isFinite(s) && s < duration && (!i || s > starts[i - 1])));
+    const file = path.join(publicRoot, "input-audio", set.id + ".mp3");
+    assert.ok((await stat(file)).size > 600000, set.id);
+    let lastTurn = -1;
     for (const q of set.questions) {
-      assert.ok(set.turns[q.turn]);
-      assert.ok(q.explanation);
+      assert.ok(Number.isInteger(q.turn) && set.turns[q.turn]?.[1]);
+      assert.ok(q.turn >= lastTurn, set.id + " answer order");
+      lastTurn = q.turn;
+      assert.match(q.explanation, /[\u3400-\u9fff]/u);
       assert.ok(gradeInput(q, q.answer.toUpperCase()));
       if (q.limit) {
+        assert.ok(q.answer.split(/\s+/).length <= q.limit);
         assert.ok(
           set.turns[q.turn][1].toLowerCase().includes(q.answer.toLowerCase()),
         );
@@ -40,27 +54,61 @@ test("four distinct complete listening sets and 60 reusable lexical targets have
       } else assert.ok(q.options.includes(q.answer));
     }
   }
+});
+
+test("original listening sets, timing and lexical modules retain their contents and ordering", async () => {
+  const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  const original = listeningSets.slice(0, 4);
+  const timing = JSON.parse(await readFile(path.join(publicRoot, "input-audio/marks.json")));
+  assert.equal(digest(original), "8be6a8fcf2522e8d3580ef70777bade3a712bd1e2da6bcca06bd56efea600f40");
+  assert.equal(digest(Object.fromEntries(original.map(s => [s.id, timing[s.id]]))),
+    "492af0e908509ab63bfeb595245f826f284ceb4d2d74b3dcf06ca539baa50daf");
+  assert.equal(digest(lexisModules.slice(0, 6)), "e6e1099a01191833c3428fb8741987b371d2e4676d10adea623fb68533ecd6ca");
+});
+
+test("120 lexical targets and 48 corpus traps have answer keys, examples and local audio", async () => {
+  assert.equal(lexisModules.length, 12);
+  assert.equal(new Set(lexisModules.flatMap(m => m.terms.map(t => t.term.toLowerCase()))).size, 120);
   for (const module of lexisModules) {
+    assert.equal(module.terms.length, 10);
     assert.ok(module.productionExample.length > 90);
     for (const t of module.terms) {
-      assert.ok(t.example.includes(t.answer));
+      assert.equal(t.gap.split("____").length, 2);
+      assert.equal(t.example, t.gap.replace("____", t.answer));
       assert.ok(t.nuance && t.gloss && t.definition && t.stem);
     }
   }
   const manifest = JSON.parse(
     await readFile(path.join(publicRoot, "audio/manifest.json")),
   );
-  let count = 0;
-  for (let w = 1; w <= 32; w++)
-    for (let day = 1; day <= (w > 26 ? 1 : 6); day++)
-      for (const card of dictationCards(w, day)) {
+  const totals = [0, 0, 0], traps = [], trapUrls = new Set(), trapKeys = new Set();
+  for (let w = 1; w <= 42; w++) {
+    const section = w <= 26 ? 0 : w <= 38 ? 1 : 2;
+    for (let day = 1; day <= (section === 0 ? 6 : 1); day++) {
+      const cards = dictationCards(w, day);
+      assert.equal(cards.length, [6, 10, 12][section]);
+      for (const [i, card] of cards.entries()) {
+        assert.ok(card.reviewKey && card.example && card.gloss, card.term);
+        if (section === 1) {
+          assert.equal(card.term, lexisModules[w - 27].terms[i].term);
+          assert.equal(card.reviewKey, "input-lexis:" + card.term);
+          assert.equal(card.url, "/input-audio/word-" + (w - 27) + "-" + i + ".mp3");
+        }
+        if (section === 2) {
+          traps.push(card.term.toLowerCase());
+          trapKeys.add(card.reviewKey);
+          trapUrls.add(card.url || manifest[card.term]);
+        }
         const file = card.url
           ? path.join(publicRoot, card.url)
           : path.join(publicRoot, "audio", manifest[card.term]);
-        assert.ok((await stat(file)).size > 500);
-        count++;
+        assert.ok((await stat(file)).size > 1100, card.term);
+        totals[section]++;
       }
-  assert.equal(count, 996);
+    }
+  }
+  assert.deepEqual(totals, [936, 120, 48]);
+  assert.deepEqual([new Set(traps).size, trapKeys.size, trapUrls.size], [48, 48, 48]);
   assert.equal(
     dictationVerdict("transferable skills", "transferable skill", 1).type,
     "漏写复数",

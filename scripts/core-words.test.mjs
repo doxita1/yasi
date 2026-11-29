@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -17,21 +18,27 @@ import {
   seenLegacy,
 } from "../public/core-word-bank.js";
 
-test("96 scored headwords and both existing pronunciation libraries resolve to distinct playable word entries", () => {
+test("the three word-book categories contain 192 headwords, 120 collocations and the original 936 course entries", () => {
   const base = fileURLToPath(new URL("../public/", import.meta.url)),
     manifest = JSON.parse(readFileSync(path.join(base, "audio/manifest.json")));
   const head = topics.filter((t) => t.kind === "词头"),
     phrases = topics.filter((t) => t.kind === "场景表达"),
     collocations = topics.filter((t) => t.kind === "学术搭配");
-  assert.equal(head.length, 8);
-  assert.equal(head.flatMap((t) => t.words).length, 96);
+  assert.deepEqual(head.map((t) => t.id), [
+    "evidence", "charts", "environment", "society", "policy", "workplace", "argument", "health",
+    "health-medical", "history", "science", "economy", "media", "psychology", "law", "architecture",
+  ]);
+  assert.equal(head.flatMap((t) => t.words).length, 192);
+  assert.equal(phrases.length, 26);
   assert.equal(phrases.flatMap((t) => t.words).length, 936);
-  assert.equal(collocations.flatMap((t) => t.words).length, 60);
+  assert.equal(collocations.length, 12);
+  assert.equal(collocations.flatMap((t) => t.words).length, 120);
+  assert.equal(new Set(topics.map((t) => t.id)).size, topics.length);
   assert.equal(
     new Set(bank.map((w) => w.term.toLowerCase())).size,
     bank.length,
   );
-  assert.equal(bank.length, 1089);
+  assert.equal(bank.length, 1245);
   assert.equal(byId.size, bank.length);
   for (const w of bank) {
     assert.ok(w.reviewKeys.length && w.example && w.gloss, w.term);
@@ -44,14 +51,33 @@ test("96 scored headwords and both existing pronunciation libraries resolve to d
     assert.ok(choices.includes(w.gloss));
     assert.equal(new Set(choices).size, 4);
   }
-  for (const id of head.flatMap((t) => t.words)) {
-    const w = byId.get(id);
-    assert.ok(w.collocation && w.pos);
-    assert.ok(maskedSentence(w).includes("____"));
-    const bytes = readFileSync(path.join(base, w.url));
-    assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
-    assert.equal(bytes.toString("ascii", 8, 12), "WAVE");
+  for (const [i, topic] of head.entries()) {
+    assert.equal(topic.words.length, 12, topic.id);
+    for (const id of topic.words) {
+      const w = byId.get(id);
+      assert.equal(w.topic, topic.id);
+      assert.ok(w.collocation && w.pos);
+      assert.deepEqual(w.reviewKeys, ["core:" + w.term]);
+      assert.equal(maskedSentence(w).match(/____/g)?.length, 1, w.term);
+      assert.equal(w.example, w.gap.replace("____", w.term));
+      const wav = i < 8;
+      assert.equal(w.url, "/core-audio/" + w.term + (wav ? ".wav" : ".mp3"));
+      if (wav) {
+        const bytes = readFileSync(path.join(base, w.url));
+        assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
+        assert.equal(bytes.toString("ascii", 8, 12), "WAVE");
+      }
+    }
   }
+});
+test("all original bank indices, card IDs, scopes and shared progress keys remain stable", () => {
+  // Compare the identity and ordering fields used to resume a saved practice
+  // session, including multiple review keys on the original shared entries.
+  const oldIdentities = bank.slice(0, 1089).map(({ id, topic, index, reviewKeys }) =>
+    [id, topic, index, ...reviewKeys],
+  );
+  const fingerprint = createHash("sha256").update(JSON.stringify(oldIdentities)).digest("hex");
+  assert.equal(fingerprint, "0a681825b690a75a942f29654e44f0fbd8d0049dd1e6d2cc6c23ba8455b33f1e");
 });
 test("active recall, close spelling distinctions, due times and missing dimensions drive selection", () => {
   const sample = byId.get(findTopic("evidence").words[0]),
@@ -63,6 +89,7 @@ test("active recall, close spelling distinctions, due times and missing dimensio
   assert.equal(checkAnswer(sample, "recall", "evident", 0).right, false);
   const enrol = bank.find((w) => w.term === "enrolment");
   assert.equal(checkAnswer(enrol, "audio", "enrollment", 1).right, true);
+  assert.equal(checkAnswer(byId.get("w-artefact"), "audio", "artifact", 1).right, true);
   const row = {
     word: sample.term,
     meaning: sample.gloss,

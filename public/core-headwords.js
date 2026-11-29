@@ -1,4 +1,5 @@
 // Original contexts and Chinese teaching notes. One blank always takes the exact headword.
+export const legacyHeadwordTopicCount = 8;
 export const headwordTopics = [
   [
     "evidence",
@@ -143,6 +144,150 @@ routine|n.|常规；惯例|a daily routine|Evening exercise became part of her d
 screening|n.|筛查|a screening programme|The district offered voluntary ____ to identify hearing problems at an early stage.
 recoverable|adj.|可恢复的；可收回的|recoverable costs|Only part of the cost of installing the clinic was ____ through lower running expenses.
 occupational|adj.|职业相关的|occupational health|The factory asked an ____ health specialist to examine working conditions.`,
+  ],
+  [
+    "health-medical",
+    "健康与医疗",
+    "从预约转诊到康复，辨别症状、诊断与治疗的用词。",
+    `
+diagnose|v.|诊断|diagnose a condition|A list of symptoms alone may be too little information to ____ the underlying condition.
+chronic|adj.|慢性的|chronic pain|The clinic runs a weekly group for patients living with ____ pain that has lasted for months.
+acute|adj.|急性的|acute illness|The ward treats patients in the ____ phase of an illness, when their condition can change quickly.
+immune|adj.|免疫的|the immune system|The lecture examined how the body's ____ system recognises unfamiliar substances.
+deficiency|n.|营养素缺乏|iron deficiency|The survey measured iron ____ among children whose diets contained very little meat or beans.
+intake|n.|摄入量|daily salt intake|Volunteers kept food diaries so the team could estimate their daily ____ of salt.
+prescription|n.|处方|renew a prescription|Before the tablets ran out, the patient rang the surgery to renew her ____.
+therapy|n.|治疗；疗法|speech therapy|After the stroke, he attended speech ____ to practise forming words again.
+clinical|adj.|临床的|a clinical trial|The report describes a ____ trial in which hospital patients received one of two treatments.
+practitioner|n.|执业人员|a general practitioner|The booking form asks for the name of the general ____ who normally looks after you.
+referral|n.|转诊|a referral to a specialist|The eye clinic asked for a ____ from my family doctor before offering an appointment.
+rehabilitation|n.|康复训练|a rehabilitation programme|Once her fracture had healed, Maya began a ____ programme to practise walking up stairs.`,
+  ],
+  [
+    "history",
+    "历史与文化",
+    "阅读发掘记录与口述史，区分年代、史料和文化传承。",
+    `
+heritage|n.|文化遗产|cultural heritage|The weaving songs form part of the island's cultural ____ even though few original looms survive.
+artefact|n.|人工制品；文物|a bronze artefact|A bronze ____ in the shape of a key was the only man-made object in the trench.
+excavate|v.|发掘|excavate a site|Before the new road was built, archaeologists had six months to ____ the buried village.
+settlement|n.|聚落；定居点|a coastal settlement|Fireplaces and house foundations suggest there was a permanent ____ beside the estuary.
+era|n.|时代|the industrial era|The arrival of steam power marked the beginning of a new ____ in the valley's history.
+archive|n.|档案馆；档案库|a municipal archive|The original rent books are kept in the city ____, where visitors can consult them by appointment.
+oral|adj.|口述的|oral history|With few written records available, the historian recorded the ____ histories of former dock workers.
+preserve|v.|保存；保护|preserve a tradition|Elders set up evening classes to ____ a weaving tradition that few young people still knew.
+trace|v.|追溯|trace the origins of|Letters from merchants helped historians ____ the origins of the annual fair back to the 1600s.
+indigenous|adj.|原住民的；本土的|indigenous languages|The map records place names in the ____ languages spoken locally long before settlers arrived.
+ritual|n.|仪式|a seasonal ritual|Each autumn the first basket of grain was carried to the square as part of a harvest ____.
+chronology|n.|事件发生的时间顺序|establish a chronology|By comparing the dates on three letters, the historian established the ____ of the negotiations.`,
+  ],
+  [
+    "science",
+    "科学与实验",
+    "区分实验动作与测量指标，读懂方法和结果。",
+    `
+conduct|v.|开展；实施|conduct an experiment|The class will ____ an experiment to find out whether the length of a pendulum affects its swing.
+isolate|v.|单独分离出|isolate a factor|Using identical lamps helped the students ____ the effect of distance on the light reading.
+replicate|v.|重复验证；复现|replicate a finding|A second observatory tried to ____ the finding by pointing its own telescope at the same star.
+observe|v.|观察|observe a change|Through the clear casing, students could ____ the moment when the first gear began to turn.
+sample|n.|样本|a representative sample|One jar of sand from a sheltered corner may be a poor ____ of the material across the whole beach.
+apparatus|n.|实验装置|laboratory apparatus|The diagram labels each part of the ____ used to split a beam of light into its component colours.
+accuracy|n.|准确度；与真值的接近程度|check the accuracy|To check the ____ of the scales, the class used a weight whose mass was already known.
+precision|n.|精密度；重复测量的一致程度|measurement precision|The readings clustered very closely together, showing high ____ even though their average was wrong.
+interval|n.|间隔|a fixed interval|There was a fixed ____ of ten seconds between successive temperature readings.
+constant|adj.|恒定的|keep the temperature constant|A thermostat kept the temperature ____ throughout the test while the pressure changed.
+mechanism|n.|作用机制|an underlying mechanism|The data show that the coating slows heat loss, but the underlying ____ remains unclear.
+detect|v.|探测到；察觉|detect a signal|A sensor on the underside of the bridge can ____ vibrations too faint for pedestrians to feel.`,
+  ],
+  [
+    "economy",
+    "经济与消费",
+    "用账目和价格变化区分收入、支出、需求与供给。",
+    `
+consumption|n.|消费量；消耗量|household consumption|The chart measures household electricity ____ in units of energy used per month.
+revenue|n.|营业收入|ticket revenue|The theatre's ticket ____ rose even though higher staffing costs reduced its profit.
+expenditure|n.|支出|public expenditure|The budget lists all council ____ on roads, from resurfacing costs to street lighting.
+inflation|n.|通货膨胀|the rate of inflation|Wages rose by three per cent, but with ____ at five per cent, workers could buy less than before.
+currency|n.|货币|local currency|Visitors changed their euros into local ____ to pay traders at the market.
+investment|n.|投资|long-term investment|The firm treated the purchase of a new kiln as a long-term ____ in its workshop.
+export|v.|出口|export goods overseas|The cooperative sells most of its tea locally but hopes to ____ some of next year's crop to Japan.
+domestic|adj.|国内的|the domestic market|Although overseas orders fell, sales in the ____ market held up as local customers kept buying.
+surplus|n.|盈余；顺差|a trade surplus|The country recorded a trade ____ when the value of its exports exceeded that of its imports.
+commodity|n.|供买卖的大宗商品|a traded commodity|The article treats copper as a traded ____ whose world price matters to manufacturers.
+demand|n.|需求|consumer demand|Shops ordered more fans as consumer ____ for cooling equipment rose during the heatwave.
+disposable|adj.|可支配的|disposable income|The survey defines ____ income as the money a household has left after paying direct taxes.`,
+  ],
+  [
+    "media",
+    "媒体与信息",
+    "追踪报道来源，理解核实、传播和受众之间的关系。",
+    `
+broadcast|v.|播出；广播|broadcast live|The community radio station will ____ the council debate live on Friday evening.
+publish|v.|出版；刊登|publish a correction|After checking the figures, the newspaper agreed to ____ a correction in its next edition.
+source|n.|信息来源|an independent source|The reporter sought a second ____ before using figures supplied by the promoter.
+verify|v.|核实|verify a claim|Editors checked the date and location of the photograph to ____ the witness's account.
+cite|v.|引用；引证|cite a source|Students must ____ the original survey when quoting its figures in a report.
+coverage|n.|新闻报道|press coverage|Residents counted the articles to compare press ____ of the two neighbourhoods.
+channel|n.|渠道；途径|a communication channel|For islanders without internet access, local radio was the main ____ for storm warnings.
+edit|v.|编辑；剪辑|edit an interview|The producer had to ____ an hour of recorded conversation down to a six-minute interview.
+circulation|n.|报刊发行量|newspaper circulation|The newspaper's daily ____ fell below ten thousand copies even as its website gained readers.
+credible|adj.|可信的|a credible account|The account became more ____ once unrelated witnesses confirmed the sequence of events.
+audience|n.|受众；听众|a target audience|The presenters replaced technical terms with familiar examples because their target ____ was schoolchildren.
+transmit|v.|传送；发射|transmit a signal|Rooftop aerials ____ the community station's signal across the valley.`,
+  ],
+  [
+    "psychology",
+    "心理与行为",
+    "用认知和行为词汇解释注意、动机及习惯形成。",
+    `
+perceive|v.|感知；看待|perceive a risk|Previous experience can affect how travellers ____ the risk of taking an unfamiliar route.
+motivation|n.|动机|intrinsic motivation|Students who read purely for enjoyment showed strong intrinsic ____ even without a prize.
+cognitive|adj.|认知的|cognitive development|The study followed children's ____ development by testing their memory and problem-solving skills.
+memory|n.|记忆；记忆力|short-term memory|Repeating a string of unfamiliar digits tested short-term ____ without requiring any calculations.
+anticipate|v.|预期；预料|anticipate a change|After hearing the same sequence several times, listeners began to ____ the final note.
+emotion|n.|情绪|express an emotion|Participants chose a face to show which ____ they felt most strongly during the film.
+anxiety|n.|焦虑|test anxiety|Some students reported such intense test ____ that they could barely focus on the first question.
+respond|v.|作出反应|respond to a cue|The task measured how quickly drivers could ____ to a sudden change in the traffic light.
+reward|n.|奖励|an immediate reward|Every correct choice earned the child a token as an immediate ____.
+concentrate|v.|集中注意力|concentrate on a task|Listeners found it harder to ____ on a story when another conversation was audible nearby.
+attention|n.|注意力|sustained attention|Finding a single blue symbol in row after row of grey shapes required sustained ____.
+reinforce|v.|强化；加强|reinforce a habit|An immediate sign of progress can ____ the habit of practising for a few minutes each day.`,
+  ],
+  [
+    "law",
+    "法律与治理",
+    "辨别义务与自愿行为，说清条例、责任和申诉程序。",
+    `
+legislate|v.|立法|legislate on an issue|Parliament was asked to ____ on the use of personal data in online advertising.
+enforce|v.|执行；强制实施|enforce a rule|Hiring two inspectors made it easier for the council to ____ the new noise limit.
+authority|n.|法定权限|have the authority to|The inspector lacks the ____ to close a shop without a written order.
+statute|n.|成文法|under a statute|The duty to publish annual accounts was established by a ____ passed by parliament.
+comply|v.|遵守|comply with regulations|Small firms have six months to ____ with the revised reporting rules.
+prohibit|v.|禁止|prohibit an activity|The proposed rules would ____ the sale of customer addresses without permission.
+penalty|n.|处罚|a financial penalty|The contract specifies a financial ____ for repeatedly missing the delivery deadline.
+liability|n.|法律责任|accept liability|The letter offered to cover repair costs without asking the tenant to accept ____ for the damage.
+appeal|n.|申诉；上诉|lodge an appeal|Applicants who dispute a licensing decision have fourteen days to lodge an ____.
+clause|n.|合同或法律的条款|a contract clause|A new ____ in the lease requires the landlord to arrange a yearly safety check.
+mandatory|adj.|强制性的|a mandatory requirement|Registration is ____ for every operator, and an unregistered business cannot trade.
+voluntary|adj.|自愿的|voluntary participation|The guidance encouraged firms to report early, but participation in the pilot was entirely ____.`,
+  ],
+  [
+    "architecture",
+    "建筑与地理",
+    "读地图与建筑说明，定位地形、朝向和结构。",
+    `
+adjacent|adj.|紧邻的|adjacent to the entrance|The cycle store is ____ to the main entrance, sharing a wall with the lobby.
+foundation|n.|地基|a concrete foundation|Before erecting the frame, workers poured a concrete ____ to carry the weight of the building.
+structure|n.|结构|a load-bearing structure|The survey distinguishes the steel ____ that supports the roof from the glass panels that enclose it.
+insulation|n.|隔热材料；隔热层|roof insulation|Fitting thicker ____ under the roof reduced the amount of heat escaping in winter.
+urban|adj.|城市的|urban planning|The report on ____ planning examines how city streets can accommodate housing, shops and bus stops.
+slope|n.|斜坡；坡地|a gentle slope|The playground occupies a gentle ____ that rises from the river to the school gate.
+valley|n.|谷地|a narrow valley|The settlement lies in a narrow ____ between two ridges, with a stream running along the bottom.
+coastal|adj.|沿海的|a coastal plain|The map shows a low ____ plain between the mountain range and the sea.
+elevation|n.|海拔高度|at a higher elevation|Although the villages are at the same latitude, the one at a higher ____ has cooler summers.
+district|n.|城区；地区|a residential district|The former factory lies in a residential ____ where most neighbouring buildings are houses.
+orientation|n.|建筑朝向|building orientation|The architects changed the building's ____ so that the reading rooms would face south.
+drainage|n.|排水；排水系统|improve drainage|The sports field flooded after rain until channels were dug to improve ____.`,
   ],
 ].map(([id, title, focus, raw]) => ({
   id,

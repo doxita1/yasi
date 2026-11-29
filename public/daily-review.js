@@ -19,9 +19,11 @@ function wordCard(card) {
   );
 }
 function starterCards(day, limit) {
-  const week = Math.ceil(day / 6),
-    module = lexisModules[(week - 1) % lexisModules.length];
-  const shift = Math.floor((week - 1) / lexisModules.length);
+  // The 26-week course draws starter cards from its original six modules.
+  const cycle = 6,
+    week = Math.ceil(day / 6),
+    module = lexisModules[(week - 1) % cycle];
+  const shift = Math.floor((week - 1) / cycle);
   return [1, 3, 8].slice(0, limit === 3 ? 2 : 3).map((i) => {
     const t = module.terms[(i + shift) % module.terms.length];
     return {

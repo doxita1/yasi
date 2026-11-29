@@ -30,6 +30,37 @@ export async function verifyWordRoutes(page, base) {
       await tab
         .getByRole("heading", { name: "雅思核心词汇", exact: true })
         .waitFor();
+      const books = tab.locator(".cw-topic");
+      const filterBar = tab.getByRole("group", { name: "词书分类" });
+      const search = tab.getByRole("searchbox", { name: "查找词书" });
+      await search.waitFor();
+      assert.equal(await books.count(), 54);
+      for (const [kind, count] of [["词头", 16], ["学术搭配", 12], ["场景表达", 26]]) {
+        const button = filterBar.getByRole("button", { name: kind, exact: true });
+        await button.click();
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        assert.equal(await books.count(), count);
+      }
+      await search.fill("REHABILITATION");
+      assert.equal(await books.count(), 0);
+      await tab.getByText("没有匹配的词书。", { exact: false }).waitFor();
+      await filterBar.getByRole("button", { name: "全部", exact: true }).click();
+      assert.equal(await books.count(), 1);
+      assert.equal(await books.getAttribute("href"), "#/words/health-medical/train");
+      assert.match(await books.innerText(), /rehabilitation/);
+      const originalViewport = tab.viewportSize();
+      await tab.setViewportSize({ width: 360, height: 780 });
+      for (const keyword of ["建筑与地理", "建筑朝向"]) {
+        await search.fill(keyword);
+        assert.equal(await books.count(), 1);
+        assert.equal(await books.getAttribute("href"), "#/words/architecture/train");
+      }
+      await search.fill("");
+      assert.equal(await books.count(), 54);
+      assert.ok(await tab.locator(".cw-topics").evaluate((el) =>
+        el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
+      ));
+      await tab.setViewportSize(originalViewport);
       await tab.locator('[data-nav="home"]').click();
       await home.getByRole("link", { name: /单词错题本/ }).click();
       await tab.getByText("目前没有待订正的单词。", { exact: false }).waitFor();

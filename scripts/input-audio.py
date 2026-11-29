@@ -20,9 +20,9 @@ def main():
     parser.add_argument("--lexis",action="store_true",help="Render the 60 dictated academic expressions instead of the four listening passages.")
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
-    js="import {listeningSets} from './public/input-listening.js';console.log(JSON.stringify(listeningSets))"
+    js="import {listeningSets} from './public/input-listening.js';console.log(JSON.stringify(listeningSets.slice(0,4)))"
     if args.lexis:
-        js="import {lexisModules} from './public/input-lexis.js';console.log(JSON.stringify(lexisModules.flatMap((m,i)=>m.terms.map((t,j)=>({id:'word-'+i+'-'+j,turns:[[j%2?'Guide':'Lecturer',t.term]]})))))"
+        js="import {lexisModules} from './public/input-lexis.js';console.log(JSON.stringify(lexisModules.slice(0,6).flatMap((m,i)=>m.terms.map((t,j)=>({id:'word-'+i+'-'+j,turns:[[j%2?'Guide':'Lecturer',t.term]]})))))"
     sets=json.loads(subprocess.check_output(["node","--input-type=module","-e",js],cwd=root,encoding="utf-8"))
     voices={"uk":load(args.uk),"us":load(args.us)}
     speak=SynthesisConfig(length_scale=0.96,volume=0.92)
@@ -48,5 +48,8 @@ def main():
         timings[exercise['id']]={"marks":marks,"duration":round(frames/sample_rate,2)}
         print(exercise['id'],timings[exercise['id']]['duration'],flush=True)
     if not args.lexis:
-        (output/"marks.json").write_text(json.dumps(timings,indent=2),encoding="utf-8")
+        marks_path=output/"marks.json"
+        marks=json.loads(marks_path.read_text(encoding="utf-8")) if marks_path.exists() else {}
+        marks.update(timings)
+        marks_path.write_text(json.dumps(marks,indent=2),encoding="utf-8")
 if __name__=="__main__":main()

@@ -1,4 +1,4 @@
-import { headwordTopics } from "./core-headwords.js";
+import { headwordTopics, legacyHeadwordTopicCount } from "./core-headwords.js";
 import { dictationCards, dictationVerdict } from "./input-dictation.js";
 import { weekTitles } from "./curriculum.js";
 import { lexisModules } from "./input-lexis.js";
@@ -47,7 +47,7 @@ function append(id, title, kind, focus, terms) {
   }
   topics.push({ id, title, kind, focus, words });
 }
-for (const t of headwordTopics)
+function appendHeadwords(t, extension) {
   append(
     t.id,
     t.title,
@@ -56,10 +56,11 @@ for (const t of headwordTopics)
     t.rows.map((w) => ({
       ...w,
       reviewKey: "core:" + w.term,
-      url: "/core-audio/" + w.term + ".wav",
+      url: "/core-audio/" + w.term + extension,
     })),
   );
-for (const [i, t] of lexisModules.entries())
+}
+function appendAcademic(t, i) {
   append(
     "academic-" + (i + 1),
     t.title,
@@ -67,6 +68,14 @@ for (const [i, t] of lexisModules.entries())
     t.focus,
     dictationCards(i + 27).map((w, j) => ({ ...w, ...t.terms[j] })),
   );
+}
+
+// Saved runs use word.index to order meaning choices. Append new material only
+// after the original headwords, academic modules and 26 weeks of course words.
+const legacyAcademicCount = 6;
+for (const t of headwordTopics.slice(0, legacyHeadwordTopicCount))
+  appendHeadwords(t, ".wav");
+lexisModules.slice(0, legacyAcademicCount).forEach(appendAcademic);
 for (const [i, title] of weekTitles.entries())
   append(
     "week-" + (i + 1),
@@ -75,6 +84,10 @@ for (const [i, title] of weekTitles.entries())
     "日常生活、学习与职场情境",
     Array.from({ length: 6 }, (_, j) => dictationCards(i + 1, j + 1)).flat(),
   );
+for (const t of headwordTopics.slice(legacyHeadwordTopicCount))
+  appendHeadwords(t, ".mp3");
+for (let i = legacyAcademicCount; i < lexisModules.length; i++)
+  appendAcademic(lexisModules[i], i);
 export const findTopic = (id) => topics.find((t) => t.id === id);
 
 export async function audioUrl(word) {
@@ -179,7 +192,9 @@ export function optionsFor(word, salt) {
   return wrong;
 }
 const variants = (t) =>
-  String(t || "").replace(/\benrollment\b/gi, "enrolment");
+  String(t || "")
+    .replace(/\benrollment\b/gi, "enrolment")
+    .replace(/\bartifact\b/gi, "artefact");
 export function checkAnswer(word, mode, answer, plays) {
   if (mode === "meaning")
     return {

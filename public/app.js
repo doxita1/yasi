@@ -510,7 +510,7 @@ async function render() {
       if (run === version)
         dispose = mountInputLab(main, {
           mode: page,
-          week,
+          week: a,
           question: /^q\d+$/.test(b || "") ? Number(b.slice(1)) - 1 : undefined,
           attemptKey: attemptId ? decodeURIComponent(attemptId) : undefined,
           track: curTrack(),

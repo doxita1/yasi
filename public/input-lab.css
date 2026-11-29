@@ -54,6 +54,44 @@
   font-size: 0.91rem;
   margin: 0.45em 0;
 }
+.il-plan {
+  width: min(100%, 24rem);
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--il-cream);
+  border: 1px solid var(--il-line);
+  border-radius: 8px;
+}
+.il-plan summary {
+  color: var(--il-green);
+  font-weight: 650;
+}
+.il-plan table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  text-align: center;
+}
+.il-plan caption {
+  padding: 8px 0;
+  font-weight: 650;
+}
+.il-plan td {
+  padding: .55rem .2rem;
+  border: 1px solid #96a78d;
+  background: #fff;
+}
+.il-plan td:nth-child(2) {
+  background: #e5eedc;
+  font-size: .88rem;
+}
+.il-question .il-map-options {
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  max-width: 26rem;
+}
+.il-map-options label {
+  justify-content: center;
+}
 .il-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));

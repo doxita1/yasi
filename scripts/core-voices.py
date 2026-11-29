@@ -15,7 +15,9 @@ spec.loader.exec_module(previous)
 parser = argparse.ArgumentParser()
 parser.add_argument("model", type=Path, help="Path to en_GB-alan-medium.onnx")
 voice = previous.load(parser.parse_args().model)
-source = "import {headwordTopics} from './public/core-headwords.js';console.log(JSON.stringify(headwordTopics.flatMap(t=>t.rows.map(r=>r.term))));"
+source = """import { headwordTopics, legacyHeadwordTopicCount } from './public/core-headwords.js';
+const wavTopics = headwordTopics.slice(0, legacyHeadwordTopicCount);
+console.log(JSON.stringify(wavTopics.flatMap(t => t.rows.map(r => r.term))));"""
 words = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", source], cwd=root, encoding="utf8"))
 directory = root / "public" / "core-audio"
 directory.mkdir(exist_ok=True)
