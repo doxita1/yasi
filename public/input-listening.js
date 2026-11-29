@@ -1,4 +1,5 @@
 // Original IELTS-style exercises. "turn" indexes the spoken evidence; alternatives include only equivalent answers.
+import { tedListeningSets } from "./ted-listening.js";
 const gap = (prompt, answer, limit, turn, explanation, alternatives = []) => ({
   kind: "gap",
   prompt,
@@ -708,4 +709,5 @@ export const listeningSets = [
       gap("On the exhibition map, _____ indicated the least certain locations.", "dotted lines", 2, 9, "颜色已用于区分行业；虚线专门标出定位把握最低的地段。"),
     ],
   ),
+  ...tedListeningSets,
 ];

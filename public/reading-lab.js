@@ -10,6 +10,7 @@ import { portolan } from "./reading-portolan.js";
 import { sleep } from "./reading-sleep.js";
 import { soundscapes } from "./reading-soundscapes.js";
 import { allotment, equipment } from "./reading-general-wave2.js";
+import { tedReadingSets } from "./reading-ted-collection.js";
 
 export const readingSets = [
   counter,
@@ -26,12 +27,13 @@ export const readingSets = [
   soundscapes,
   allotment,
   equipment,
+  ...tedReadingSets,
 ];
 
 export function readingsForTrack(track) {
   return track === "all"
     ? readingSets
-    : readingSets.filter((set) => set.track === track);
+    : readingSets.filter((set) => (track === "ted" ? set.collection : set.track) === track);
 }
 
 const formatLabels = {

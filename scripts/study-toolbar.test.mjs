@@ -17,7 +17,7 @@ test("search contains every entry exactly once and uses each library's address",
   const catalogs = { words: bank, reading: readingSets, listening: listeningSets, lexis: lexisModules,
     accuracy: grammarUnits, writing: writingBank("all"), speaking: speakingBank(), materials: units };
   const counts = Object.fromEntries(Object.entries(catalogs).map(([key, rows]) => [key, rows.length]));
-  assert.deepEqual(counts, { words: 1245, reading: 14, listening: 8, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 14 });
+  assert.deepEqual(counts, { words: 1245, reading: 20, listening: 16, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 14 });
   assert.equal(urls.size, index.length);
   const studios = { sentences: 1 + 60 + 24, realenglish: 1 + 18 + 84 + 12, translation: 1 + 80 };
   const drills = index.filter(e => /^#\/accuracy\/\d+\/q[1-6]$/.test(e.href));

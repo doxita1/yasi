@@ -10,6 +10,7 @@ import {
 import { esc } from "./icons.js";
 import { mountDictation } from "./input-dictation.js";
 import { canonicalInputUnit, setIndex } from "./input-routes.js";
+import { mountTedListeningPlayer } from "./ted-listening-player.js";
 
 const isAudio = (mode) => mode === "listening";
 const button = (id, text, primary = false) =>
@@ -141,7 +142,7 @@ function describe(q, i, value, results, mode, showPlan) {
     String(i + 1).padStart(2, "0") +
     '</div><div class="il-question"><small>' +
     esc(type) +
-    (q.numberOnly ? " · WRITE A NUMBER" : q.limit
+    (q.numberOnly ? " · WRITE A NUMBER" : q.wordOrNumber ? " · ONE WORD OR A NUMBER" : q.limit
       ? " · NO MORE THAN " + (q.limit === 1 ? "ONE WORD" : "TWO WORDS")
       : "") +
     "</small><h3>" +
@@ -236,6 +237,7 @@ export function mountInputLab(
     stopped = false,
     playingPending = false;
   let partFilter = 0;
+  let studying = false, tedPlayer = null;
   let clipPromise = null,
     clipURL = null;
   const query = (s) => container.querySelector(s);
@@ -266,6 +268,7 @@ export function mountInputLab(
       : lexicalQuestions(packageAt(), run?.offset || 0);
   }
   function fresh() {
+    studying = false;
     stopMedia();
     const id = crypto.randomUUID(),
       prior = activeRecords(mode, idx);
@@ -333,12 +336,12 @@ export function mountInputLab(
       : '<footer class="il-notes">本区面向 Band 7 备考者，练习搭配精度、改写和主动运用。词汇测验不折算雅思分数。<a href="https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail" target="_blank" rel="noreferrer">官方评分说明 ↗</a></footer>';
   }
   function partFilters() {
-    return '<div class="il-daybar" role="group" aria-label="按听力 Part 筛选">' +
-      [0, 1, 2, 3, 4].map((part) => {
+    return '<div class="il-daybar" role="group" aria-label="按听力栏目筛选">' +
+      [0, 1, 2, 3, 4, "ted"].map((part) => {
         const selected = part === partFilter;
         return '<button type="button" class="il-btn' + (selected ? ' il-primary' : '') +
           '" data-part="' + part + '" aria-pressed="' + selected + '">' +
-          (part ? "Part " + part : "全部") + "</button>";
+          (part === "ted" ? "TED 演讲精听" : part ? "Part " + part : "全部") + "</button>";
       }).join("") + "</div>";
   }
   function list() {
@@ -360,10 +363,10 @@ export function mountInputLab(
             '<button class="il-tile" type="button" data-set="' +
             n +
             '"><span class="il-kicker">' +
-            (audioMode ? "PART " + s.part : "主题 " + (n + 1)) +
+            (s.ted ? 'TED 演讲精听 <span class="il-ted-level">' + esc(s.ted.level) + '</span>' : audioMode ? "PART " + s.part : "主题 " + (n + 1)) +
             "</span><h2>" +
             esc(s.title) +
-            "</h2><p>" +
+            "</h2>" + (s.ted ? '<small class="il-ted-title" lang="en">' + esc(s.ted.talkTitle) + "</small>" : "") + "<p>" +
             esc(s.subtitle || s.focus) +
             "</p><span>" +
             (r?.completed
@@ -417,8 +420,19 @@ export function mountInputLab(
       "</details>"
     );
   }
+  function tedInfo(ted) {
+    return '<aside class="il-ted-info"><span class="il-ted-level">' + esc(ted.level) +
+      '</span><div><strong lang="en">' + esc(ted.talkTitle) + '</strong><p>' + esc(ted.speaker) +
+      ' · ' + esc(ted.topic) + '</p><p>基于真实 TED 演讲核心观点与结构编创的精听训练版。中英对照文稿由本站编写，本地合成音频朗读英文训练稿。</p>' +
+      '<a href="' + esc(ted.watchUrl) + '" target="_blank" rel="noopener noreferrer">去 TED.com 看原版视频 ↗</a></div></aside>';
+  }
+  function mountPlayer(s) {
+    tedPlayer = mountTedListeningPlayer(query("[data-ted-player-host]"), s, labRoute);
+  }
   function draw() {
     if (stopped) return;
+    tedPlayer?.();
+    tedPlayer = null;
     if (idx === null) {
       container.innerHTML = '<main class="il-main">' + list() + "</main>";
       return;
@@ -431,15 +445,24 @@ export function mountInputLab(
     const heading = head(
       s.title,
       audioMode
-        ? "IELTS LISTENING / PART " + s.part
+        ? s.ted ? "TED LISTENING / 演讲精听" : "IELTS LISTENING / PART " + s.part
         : "ACADEMIC LEXIS / " + String(idx + 1).padStart(2, "0"),
-      s.subtitle || s.focus,
+      s.ted ? "" : s.subtitle || s.focus,
     );
+    const info = s.ted ? tedInfo(s.ted) : "";
+    if (s.ted && studying) {
+      container.innerHTML = '<main class="il-main">' + home + heading + info +
+        '<div class="il-daybar">' + button("leave-study", run ? "返回本轮自测" : "返回练习准备页") +
+        '</div><div data-ted-player-host></div></main>';
+      mountPlayer(s);
+      return;
+    }
     if (!run) {
       container.innerHTML =
         '<main class="il-main">' +
         home +
         heading +
+        info +
         '<div class="il-intro"><b>' +
         (audioMode ? "10 道听力题" : "10 项闭卷提取 + 英文输出") +
         "</b><p>" +
@@ -448,6 +471,7 @@ export function mountInputLab(
           : "可先浏览词义和例句。开始后收起资料，完成选择、词形补全和主动回忆。") +
         "</p>" +
         button("start", "开始练习", true) +
+        (s.ted ? button("study", "直接精听研读") : "") +
         "</div>" +
         (!audioMode ? termDeck(s) : "") +
         sources() +
@@ -463,7 +487,7 @@ export function mountInputLab(
     ).length;
     const examBar = audioMode
       ? '<div class="il-audio"><div><b>' +
-        esc(finished ? "听力复盘" : "考试模式 · 1×") +
+        esc(finished ? "听力复盘" : run.consultedTranscript ? "研读后自测 · 1×" : "考试模式 · 1×") +
         "</b><p data-clock>" +
         duration(run.position || 0) +
         (run.heard ? " · 本轮听完" : "") +
@@ -496,14 +520,17 @@ export function mountInputLab(
       '<main class="il-main">' +
       home +
       heading +
+      info +
       (finished
         ? '<section class="il-result"><div><b>' +
           score +
-          " / 10</b><p>本次客观题首次作答</p></div>" +
+          " / 10</b><p>" + (run.consultedTranscript ? "查看精听稿后的自测成绩" : "本次客观题首次作答") + "</p></div>" +
+          (s.ted ? button("review-answers", "查看逐题解析 ↓") : "") +
           button("again", "新开一轮练习") +
           "</section>"
         : "") +
-      examBar +
+      (finished && s.ted ? '<div data-ted-player-host></div>' : examBar) +
+      (!finished && s.ted ? button("study", run.consultedTranscript ? "打开精听文案" : "转为精听研读自测（保留答案）") : "") +
       '<p class="il-count" data-count>' +
       nDone +
       " / " +
@@ -517,10 +544,11 @@ export function mountInputLab(
       (!finished
         ? button("submit", "提交并查看解析", true)
         : audioMode
-          ? textTranscript(s)
+          ? s.ted ? "" : textTranscript(s)
           : termDeck(s)) +
       sources() +
       "</main>";
+    if (finished && s.ted) mountPlayer(s);
   }
   function status(note) {
     const el = query("[data-status]");
@@ -655,6 +683,10 @@ export function mountInputLab(
         '</b><p lang="en">' +
         esc(pair[1]) +
         "</p></blockquote>";
+    if (s.ted && tedPlayer) {
+      await tedPlayer.playTurn(q.turn);
+      return;
+    }
     const token = releaseAt;
     try {
       const data = (await marks())[s.id];
@@ -788,7 +820,7 @@ export function mountInputLab(
     const b = e.target.closest("button");
     if (!b || !container.contains(b)) return;
     if (b.dataset.part !== undefined) {
-      partFilter = Number(b.dataset.part);
+      partFilter = b.dataset.part === "ted" ? "ted" : Number(b.dataset.part);
       draw();
       query('[data-part="' + partFilter + '"]')?.focus({ preventScroll: true });
       return;
@@ -805,6 +837,25 @@ export function mountInputLab(
       return;
     }
     switch (b.dataset.do) {
+      case "review-answers": {
+        const first = query("[data-q]");
+        if (first) {
+          first.tabIndex = -1;
+          first.focus();
+        }
+        break;
+      }
+      case "study":
+        if (!packageAt()?.ted) return;
+        suspend();
+        if (run && !run.completed) persist({ consultedTranscript: true });
+        studying = true;
+        draw();
+        break;
+      case "leave-study":
+        studying = false;
+        draw();
+        break;
       case "catalog":
         path("/" + mode);
         break;
@@ -830,6 +881,7 @@ export function mountInputLab(
     }
   }
   function suspend() {
+    tedPlayer?.pause();
     if (audio && run && !run.completed)
       persist({ position: audio.currentTime || run.position });
     stopMedia();
@@ -842,6 +894,7 @@ export function mountInputLab(
   else open();
   return () => {
     suspend();
+    tedPlayer?.();
     stopped = true;
     if (clipURL) URL.revokeObjectURL(clipURL);
     container.removeEventListener("input", answer);

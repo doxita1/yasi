@@ -17,7 +17,7 @@ async function verifyWaveAudio(page) {
       }))),
       ...Array.from({ length: 10 }, (_, i) => dictationCards(33 + i)).flat()
         .map(w => ({ url: w.url, kbps: 48 })),
-      ...listeningSets.slice(4).map(s => ({
+      ...listeningSets.slice(4, 8).map(s => ({
         url: "/input-audio/" + s.id + ".mp3", kbps: 64, timing: marks[s.id],
       })),
     ];
@@ -130,7 +130,7 @@ export async function smokeInputRoutes(page, base) {
     const filter = page.locator('[data-part="' + part + '"]');
     await filter.click();
     assert.equal(await filter.getAttribute("aria-pressed"), "true");
-    assert.equal(await page.locator(".il-tile").count(), part ? 2 : 8);
+    assert.equal(await page.locator(".il-tile").count(), part ? 2 : 16);
     if (part)
       assert.deepEqual(await page.locator(".il-tile .il-kicker").allTextContents(), ["PART " + part, "PART " + part]);
   }

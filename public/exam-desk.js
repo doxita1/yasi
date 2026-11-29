@@ -20,12 +20,12 @@ const attempts = () => Object.values(getState().attempts || {});
 const siteTrack = () =>
   getState().profile.track === "general" ? "general" : "academic";
 const actions = [
-  ["reading", "book", "阅读", "A / G 类限时阅读 · 逐题回查原文证据", "exam"],
+  ["reading", "book", "阅读", "A / G 类限时阅读 · " + trainingCounts.tedReading + " 篇 TED 双语精读", "exam"],
   [
     "listening",
     "headphones",
     "听力",
-    "Part 1–4 听力精练 · 听辨改口与干扰项",
+    "Part 1–4 听力精练 · " + trainingCounts.tedListening + " 场 TED 演讲精听",
     "vocab",
   ],
   ["writing", "pen", "写作", "Task 1 / 2 · 图表、书信与议论文二稿", "grammar"],
@@ -78,7 +78,7 @@ export function dayPlan(n) {
     topic = weekTitles[w - 1],
     scenario = scenarios[w - 1],
     isGT = siteTrack() === "general",
-    setList = readingSets.filter((s) => s.track === siteTrack());
+    setList = readingSets.filter((s) => s.track === siteTrack() && s.collection !== "ted");
   const passage =
     setList[(w - 1) % Math.max(1, setList.length)] || readingSets[0];
   const ac = grammarUnits[(w - 1) % grammarUnits.length];

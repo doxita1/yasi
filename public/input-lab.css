@@ -356,3 +356,51 @@
 .il-intro .il-answer {
   margin-top: 8px;
 }
+.il-ted-level {
+  display: inline-block;
+  padding: .2em .65em;
+  background: var(--green-soft);
+  border: 1px solid var(--il-line);
+  color: var(--green);
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 650;
+  letter-spacing: normal;
+}
+.il-tile .il-ted-level {
+  margin-inline-start: .4em;
+}
+.il-ted-title {
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.il-ted-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .7rem 1rem;
+  background: var(--surface-2);
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  margin-block: 1rem;
+}
+.il-ted-info > div {
+  flex: 1 1 22rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.il-ted-info p {
+  margin: .4rem 0;
+  color: var(--muted);
+  font-size: .88rem;
+  line-height: var(--reading-leading);
+}
+.il-ted-info a {
+  color: var(--green);
+  font-size: .88rem;
+}
+.il-intro .il-btn + .il-btn {
+  margin-inline-start: .5rem;
+}

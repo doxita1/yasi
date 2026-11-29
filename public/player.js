@@ -1231,7 +1231,7 @@ export function mountPlayer(
 export function mountReview(container, { onNavigate, onUpdate } = {}) {
   const fromStudio = w => /^(?:sentences|realenglish|translation)\/[a-z0-9/-]+$/.test(w.labRoute || "") ||
     (/^q[1-6]$/.test(w.drillId) && /^accuracy\/\d+$/.test(w.labRoute));
-  const inNotebook = w => !w.labRoute || fromStudio(w);
+  const inNotebook = w => !w.labRoute || w.savedExpression === true || fromStudio(w);
   let filter = "due",
     target = null,
     tier = "看得懂",
@@ -1396,6 +1396,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
           : '<div class="ep-actions">' +
             button("reveal", "对照答案", "ep-primary") +
             "</div>") +
+        (w.savedExpression && w.labRoute ? '<p><a class="miniAction" href="#/' + safe(w.labRoute) + '">回到原练习 →</a></p>' : "") +
         "</section></main>";
       return;
     }

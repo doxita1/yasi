@@ -20,9 +20,10 @@ test("dictation recognises plural errors and accepts the compound spelling for w
   assert.equal(dictationVerdict("recycle waste paper", "recycle wastepaper", 1).right, false);
   assert.equal(dictationVerdict("lecture theatre", "lecture theater", 1).right, true);
 });
-test("listening library has two ten-question sets per Part, ordered evidence and measured audio marks", async () => {
-  assert.equal(listeningSets.length, 8);
-  assert.equal(new Set(listeningSets.map(s => s.id)).size, 8);
+test("160 listening questions retain two sets per exam Part and add eight TED sets with measured audio", async () => {
+  assert.equal(listeningSets.length, 16);
+  assert.equal(new Set(listeningSets.map(s => s.id)).size, 16);
+  assert.equal(listeningSets.flatMap(s => s.questions).length, 160);
   for (const part of [1, 2, 3, 4])
     assert.equal(listeningSets.filter(s => s.part === part).length, 2);
   const marks = JSON.parse(
@@ -60,6 +61,10 @@ test("original listening sets, timing and lexical modules retain their contents 
   const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
   const original = listeningSets.slice(0, 4);
   const timing = JSON.parse(await readFile(path.join(publicRoot, "input-audio/marks.json")));
+  const originalEight = listeningSets.slice(0, 8);
+  assert.equal(digest(originalEight), "ec8e2035b410bd480b605fdaf48c8c38e89255b88efa49ef8bec78187daf94f2");
+  assert.equal(digest(Object.fromEntries(originalEight.map(s => [s.id, timing[s.id]]))),
+    "c85bc78ff7d76538d669324be872b2a0b9324d1270ca99d69bc338a1e8161b82");
   assert.equal(digest(original), "8be6a8fcf2522e8d3580ef70777bade3a712bd1e2da6bcca06bd56efea600f40");
   assert.equal(digest(Object.fromEntries(original.map(s => [s.id, timing[s.id]]))),
     "492af0e908509ab63bfeb595245f826f284ceb4d2d74b3dcf06ca539baa50daf");

@@ -80,6 +80,14 @@ const expansion = [
   debates.map((d) => unit("realenglish/debates/" + d.id, d.title)),
   translations.map((t) => unit("translation/" + t.id, t.zh)),
 ];
+const friendlyTed = {
+  listening: listeningSets.flatMap((s, i) => s.ted?.level.includes("CET-4")
+    ? [unit("listening/" + canonicalInputUnit("listening", i), "TED 精听 · " + s.ted.zhTitle)] : []),
+  reading: readingsForTrack("academic").filter(s => s.ted?.level.includes("CET-4"))
+    .map(s => unit("reading/" + s.id, "TED 精读 · " + s.ted.zhTitle)),
+};
+// Monday to Sunday. The extra listening and reading days share the learner's daily time budget.
+const weeklyExtension = [...expansion, friendlyTed.listening, friendlyTed.reading, expansion[0], expansion[1]];
 function catalogue(track) {
   const writing = new Map();
   for (let week = 0; week <= weekTitles.length; week++) {
@@ -105,7 +113,7 @@ const essays = writingBank("all").filter(w => w.kind === "essay").map(w => unit(
 // Agreement and countability precede modifiers, complex clauses and argument structure.
 const foundationOrder = [7, 8, 17, 11, 18, 12, 3, 19, 26, 5, 9, 10, 2, 6, 4, 13, 15, 20, 1, 16, 21, 22, 23, 24, 25, 27, 14, 28];
 
-function addCetPractice(add, timeline, library, attempts, done, variant, hasReview) {
+function addCetPractice(add, timeline, library, attempts, done, variant, hasReview, goalMinutes) {
   const offset = timeline.elapsedDays - timeline.milestones[timeline.stageIndex].startDay + 1 + variant;
   // Rotate the original sequence before skipping completed items so a finished
   // first lesson does not push the second day's starting point past lesson two.
@@ -119,9 +127,16 @@ function addCetPractice(add, timeline, library, attempts, done, variant, hasRevi
     add("grammar", unit("accuracy/" + n + "/q1", library.grammar[n - 1].title), "完成本单元 6 道阶梯强化题", 5);
     add("realenglish", sequence(foundationTranslations, item => done.has(item.href)), "L0 汉译英 · 先写准主干，再核对词伙", 4);
     add("vocabulary", unit("words/start", "核心词汇练习"), "练习词义、拼写和搭配", 3);
+    if (goalMinutes >= 15 && offset % 3 === 2) {
+      const skill = Math.floor(offset / 3) % 2 ? "reading" : "listening";
+      add(skill, choose(friendlyTed[skill], skill, done, Math.floor(offset / 6)),
+        skill === "reading" ? "四级衔接 · 读一段英文，再核对译文" : "四级衔接 · 盲听后逐句核对", 2);
+    }
   } else if (timeline.stageIndex === 1) {
     add("realenglish", sequence(bridgeSentences, item => done.has(item.href)), "四级衔接 · 圈出主干并完成三题微测", 5);
-    add("reading", choose(library.reading, "reading", done, offset), "逐段概括大意，标出支持答案的句子", 4);
+    const readings = library.reading.filter(item => !item.href.startsWith("#/reading/ted-"));
+    const pool = offset % 5 === 0 && library === catalogues.academic ? friendlyTed.reading : readings;
+    add("reading", choose(pool, "reading", done, offset), "逐段概括大意，标出支持答案的句子", 4);
     add("vocabulary", unit("dictation/" + (offset % 26 + 1), "日常听写"), "听写后核对拼写和词尾", 3);
   } else if (timeline.stageIndex === 2) {
     const listen = offset % 2 === 1;
@@ -408,7 +423,7 @@ export function buildSmartPlan(state = {}, { now = new Date(), batch = 0, timeZo
     add("review", destination, (withRoute || mistakes.length) + " 项待订正", reviewWeight);
   }
   if (timeline.mode === "cet4_to_ielts") {
-    addCetPractice(add, timeline, library, state.attempts || {}, done, variant, tasks.length > 0);
+    addCetPractice(add, timeline, library, state.attempts || {}, done, variant, tasks.length > 0, goalMinutes);
   } else {
     const [practiceWeight, secondaryWeight, extensionWeight] = practiceWeights[timeline.mode];
     add(first.id, target, first.reason, practiceWeight + (timeline.stageIndex >= 2 ? 2 : 0));
@@ -418,9 +433,9 @@ export function buildSmartPlan(state = {}, { now = new Date(), batch = 0, timeZo
         add("vocabulary", unit("words", "核心词汇练习"), "你选的重点", secondaryWeight);
       else add(second.id, choose(library[second.id], second.id, done, variant), second.reason, secondaryWeight);
     }
-    // Rotate the three extension studios independently of the daily quote.
-    const group = expansion[mod(day + variant, expansion.length)];
-    add("realenglish", choose(group, "realenglish", done, Math.floor(day / expansion.length) + variant),
+    const group = weeklyExtension[mod(day + 3 + variant, 7)];
+    const available = group.filter(item => !tasks.some(t => t.href === item.href));
+    add("realenglish", choose(available.length ? available : expansion[0], "realenglish", done, Math.floor(day / 7) + variant),
       focus.includes("realenglish") ? "你选的重点" : "每日真实英语", extensionWeight);
     if (timeline.stageIndex === 3 && timeline.mode !== "lifelong" && goalMinutes >= 45)
       add("mock", unit("mocks", "阶段模拟与复盘"), "冲刺模考阶段", 4);

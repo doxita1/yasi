@@ -27,7 +27,8 @@ const sections = {
   ...studioSections,
 };
 const kindLabels = { chart: "图表", map: "地图", process: "流程", letter: "书信", essay: "大作文" };
-const normalize = (value) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+const normalize = (value) => value.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'")
+  .trim().toLowerCase().replace(/\s+/g, " ");
 
 export function buildStudyIndex() {
   const index = [];
@@ -39,8 +40,16 @@ export function buildStudyIndex() {
     });
   }
   for (const w of bank) add("words", "card/" + w.id, w.term, w.gloss, w.collocation);
-  for (const r of readingSets) add("reading", r.id, r.title, r.subtitle, r.track);
-  listeningSets.forEach((s, i) => add("listening", canonicalInputUnit("listening", i), s.title, s.subtitle, "Part " + s.part + " " + s.id));
+  function addPassage(section, route, set, tags) {
+    const t = set.ted;
+    if (t) {
+      const type = section === "reading" ? "深度精读" : "演讲精听";
+      add(section, route, "TED " + type + " · " + t.zhTitle, t.speaker + " · " + t.talkTitle,
+        ["TED", type, t.level, t.topic, set.id, set.title, set.subtitle].join(" "));
+    } else add(section, route, set.title, set.subtitle, tags);
+  }
+  for (const r of readingSets) addPassage("reading", r.id, r, r.track);
+  listeningSets.forEach((s, i) => addPassage("listening", canonicalInputUnit("listening", i), s, "Part " + s.part + " " + s.id));
   lexisModules.forEach((s, i) => add("lexis", canonicalInputUnit("lexis", i), s.title, s.focus,
     s.terms.map((t) => t.term + " " + t.gloss).join(" ")));
   grammarUnits.forEach(([cn, en], i) => {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createHash } from "node:crypto";
 import { readingSets, readingsForTrack, readingFormatTags } from "../public/reading-lab.js";
 import { evaluateReading } from "../public/reading-room.js";
 import { mockSections } from "../public/mocks.js";
@@ -10,18 +11,22 @@ const flatten = (set) =>
     group.questions.map((question) => ({ ...question, group })),
   );
 
-test("The original eight routes retain their order and the track filters cover all 182 questions", () => {
+test("The original fourteen routes retain their content and order and filters cover all 260 questions", () => {
   assert.deepEqual(readingSets.slice(0, 8).map((s) => s.id), [
     "ac-01-beyond-the-counter", "ac-02-bell-and-clock", "ac-03-what-a-pot-remembers",
     "ac-04-the-life-of-a-sail", "ac-05-queue-that-disappeared", "ac-06-the-earliest-quotation",
     "gt-01-stitch-exchange", "gt-02-relief-rota",
   ]);
   assert.equal(readingSets[0].id, "ac-01-beyond-the-counter");
-  assert.equal(readingSets.length, 14);
-  assert.equal(new Set(readingSets.map((s) => s.id)).size, 14);
-  assert.equal(readingSets.flatMap(flatten).length, 182);
+  assert.equal(createHash("sha256").update(JSON.stringify(readingSets.slice(0, 14))).digest("hex"),
+    "b987fd752625fe97ddc3ed6698a4b5ecb78ef61b5aec784b20dd3e25782bfff0");
+  assert.equal(readingSets.slice(0, 14).flatMap(flatten).length, 182);
+  assert.equal(readingSets.length, 20);
+  assert.equal(new Set(readingSets.map((s) => s.id)).size, 20);
+  assert.equal(readingSets.flatMap(flatten).length, 260);
+  assert.deepEqual(readingsForTrack("ted"), readingSets.slice(14));
   assert.deepEqual(readingsForTrack("all"), readingSets);
-  for (const [track, count] of [["academic", 10], ["general", 4]]) {
+  for (const [track, count] of [["academic", 16], ["general", 4]]) {
     const filtered = readingsForTrack(track);
     assert.equal(filtered.length, count);
     assert.deepEqual(filtered, readingSets.filter((s) => s.track === track));

@@ -309,6 +309,7 @@ try {
   await (await import("./study-room-browser.mjs")).verifyStudyRoom(browser, base);
   await (await import("./wave6-browser.mjs")).verifyStudioFlows(browser, base);
   await (await import("./smart-planner-browser.mjs")).verifySmartPlanner(browser);
+  await (await import("./ted-browser.mjs")).verifyTedFlow(browser, base);
   assert.deepEqual(errors, []);
   console.log(
     "PASS · desktop/mobile resume, future day, core practice without AI, microphone upload, decoded lesson audio, two-account isolation, conflict drafts, 26-week library.",
