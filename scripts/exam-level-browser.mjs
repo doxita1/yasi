@@ -278,6 +278,10 @@ async function testContexts(browser, mobileBrowser, base) {
     await p.goto(base + "/#/reading");
     assert.equal(await setCard.locator(".practiceStatus").innerText(), "进行中");
     assert.match(await setCard.locator(".readingScore").innerText(), /12 \/ 13/);
+    await p.goto(base + "/#/report");
+    const submitted = p.getByRole("link", { name: new RegExp("已完成.*12 / 13") }).filter({ hasText: set.title });
+    await submitted.click();
+    assert.match(await p.locator(".sheetResult h2").innerText(), /12 \/ 13/);
     // The same error link must still resolve to the submitted answer after a fresh attempt exists.
     await p.goto(base + "/#/mistakes");
     await mistake.click();

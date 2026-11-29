@@ -16,6 +16,49 @@
 .trainingHero .heroLabel {
   letter-spacing: 1.2px;
 }
+.trainingInventory {
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.trainingInventory > div {
+  display: grid;
+  grid-template-columns: minmax(115px, 1.5fr) repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.trainingInventory a {
+  display: grid;
+  gap: 3px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.trainingInventory a:hover {
+  border-color: var(--green);
+}
+.trainingInventory b {
+  color: var(--green);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.trainingInventory span,
+.trainingInventory p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.trainingInventory p {
+  margin: 8px 0 0;
+}
+@media (max-width: 1120px) {
+  .trainingInventory > div {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .trainingInventory > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 16px;
+  }
+}
 .trainingHero .heroActions {
   margin-top: 18px;
 }
@@ -23,12 +66,16 @@
   overflow-y: auto;
 }
 .materialPassage {
+  white-space: pre-line;
   font:
     19px/1.85 Georgia,
     serif;
 }
 .materialPrompt {
   margin: 14px 0 20px;
+}
+.materialGuide .sourceItem {
+  overflow-wrap: anywhere;
 }
 .sourceItem {
   padding: 16px 0;

@@ -19,14 +19,13 @@ import academicThree from "./mock-reading-a3.js";
 import generalOne from "./mock-reading-g1.js";
 import generalTwo from "./mock-reading-g2.js";
 import generalThree from "./mock-reading-g3.js";
-import { writtenTasks, speakingTasks } from "./mock-production.js";
+import { writtenTasks, speakingTasks, mockRounds as rounds } from "./mock-production.js";
 
 export { getMockAudioTexts };
 const readingSets = {
   academic: [academicOne, academicTwo, academicThree],
   general: [generalOne, generalTwo, generalThree],
 };
-const rounds = [0, 1, 2];
 const skills = {
   listening: { title: "听力", minutes: 30, note: "4 段原创录音 · 40 题" },
   reading: { title: "阅读", minutes: 60, note: "3 组原文 · 40 题" },
@@ -235,7 +234,8 @@ export function mountMocks(container, { onNavigate, track } = {}) {
       })
       .join("");
     container.innerHTML =
-      '<div class="pageHead"><div><h1>模拟考试</h1><p>三轮原创模拟可分科进行。进入一科即开始倒计时，离开页面仍然计时。</p></div></div><div class="mock-controls"><label>读写试卷　<select data-track>' +
+      '<div class="pageHead"><div><h1>模拟考试</h1><p>' + rounds.length +
+      ' 轮原创模拟可分科进行。进入一科即开始倒计时，离开页面仍然计时。</p></div></div><div class="mock-controls"><label>读写试卷　<select data-track>' +
       options +
       '</select></label><div role="group" aria-label="模拟轮次" class="mock-controls">' + roundSwitch +
       '</div></div><section class="panel panelBody"><h2 class="cardTitle">第 ' + (round + 1) +

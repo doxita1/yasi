@@ -1,4 +1,5 @@
 import { esc, icon } from "./icons.js";
+import { sourceLinks } from "./output-content.js";
 const sources = [
   {
     id: "vocab",
@@ -35,6 +36,22 @@ const sources = [
     note: "官方按培训类读写分流；用于核对书信任务与生活阅读题型。打开选读不会计入本站学习进度。",
     url: "https://ielts.org/take-a-test/preparation-resources/sample-test-questions/general-training-test",
   },
+  {
+    id: "exam",
+    title: sourceLinks.bands[0],
+    org: "IELTS · 写作与口语评分标准",
+    note: "写作 Task 1 看任务完成情况，Task 2 看任务回应。两项都评连贯与衔接、词汇和语法。口语评流利与连贯、词汇、语法和发音。选自己的一段作文或录音，逐项找出具体例句，再对照 6 分和 7 分描述修订或重录。",
+    url: sourceLinks.bands[1],
+    practice: ["materials/band-criteria", "练习按量表诊断"],
+  },
+  {
+    id: "exam",
+    title: "IELTS Ready",
+    org: "British Council · 备考工具",
+    note: "先用官方样题熟悉指令，再到 IELTS Ready 按薄弱题型补练。回到站内做一轮限时模拟，在学习报告里对照前后的错题和作答样本。练纸笔时，可用本地「雅思考试答题卡」核对题号、拼写和字数。",
+    url: "https://takeielts.britishcouncil.org/prepare/ielts-ready",
+    practice: ["mocks", "进入站内限时模拟"],
+  },
 ];
 export function resourcePanel(id) {
   return (
@@ -52,7 +69,12 @@ export function resourcePanel(id) {
           icon("arrow", 14) +
           '</a></div><p class="pageNote">' +
           esc(s.note) +
-          "</p></article>",
+          "</p>" +
+          (s.practice
+            ? '<a class="miniAction" href="#/' + esc(s.practice[0]) + '">' +
+              esc(s.practice[1]) + icon("right", 14) + "</a>"
+            : "") +
+          "</article>",
       )
       .join("") +
     "</details></section>"

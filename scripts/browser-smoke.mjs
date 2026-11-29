@@ -5,6 +5,19 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { chromium } from "playwright-core";
+import { trainingCounts } from "../public/training-catalog.js";
+
+async function verifyTrainingOverview(page) {
+  const metrics = page.locator(".trainingInventory");
+  const paths = { headwords: "words", listening: "listening", reading: "reading",
+    grammar: "accuracy", writing: "writing", speaking: "speaking", materials: "materials", mocks: "mocks" };
+  for (const [key, path] of Object.entries(paths)) {
+    const item = metrics.locator('[data-training="' + key + '"]');
+    const figures = (await item.locator("b").innerText()).replaceAll(",", "").match(/\d+/g).map(Number);
+    assert.deepEqual(figures, key === "headwords" ? [trainingCounts.headwords, trainingCounts.words] : [trainingCounts[key]]);
+    assert.equal(await item.getAttribute("href"), "#/" + path);
+  }
+}
 
 // Run against an isolated loopback database. The production account is never used by this test.
 const temp = await mkdtemp(path.join(os.tmpdir(), "yasi-browser-")),
@@ -115,6 +128,7 @@ try {
     throw Error("Lesson did not finish");
   }
   await open(p);
+  await verifyTrainingOverview(p);
   assert.equal(
     await p.getByRole("heading", { name: "雅思备考工作台" }).count(),
     1,
@@ -213,6 +227,11 @@ try {
   assert.ok(await p.locator("[name=deep]").inputValue());
   await open(p, "courses");
   assert.equal(await p.locator(".weekCard").count(), 26);
+  await verifyTrainingOverview(p);
+  await p.getByText("延伸教程与适用说明", { exact: true }).click();
+  assert.ok(await p.getByRole("link", { name: /练习按量表诊断/ }).isVisible());
+  await open(p, "report");
+  await verifyTrainingOverview(p);
   await open(p, "day/156");
   assert.equal(await p.locator(".task").count(), 4);
   await m.goto(base + "/__preview/account/a");

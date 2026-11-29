@@ -18,7 +18,10 @@ import {
   labReportHtml,
   isDayDone,
   currentStudyDay,
+  trainingOverviewHtml,
+  studyDays,
 } from "./exam-desk.js";
+import { trainingCounts } from "./training-catalog.js";
 import { bindPacing, minutesFor } from "./pacing.js";
 import { skillsPanel, bindEvidence } from "./progress.js";
 
@@ -55,7 +58,7 @@ const TABS = [
     ],
   ],
 ];
-const DAYS = 156;
+const DAYS = studyDays;
 const state = () => getState();
 const curTrack = () => state().profile.track || "undecided";
 const section = (name, action = "") =>
@@ -137,29 +140,27 @@ function current() {
       item: (paused.itemIndex || 0) + 1,
     };
   for (let d = 1; d <= DAYS; d++)
-    if (completeBlocks(d) < 4)
+    if (completeBlocks(d) < Object.keys(BASE).length)
       return { day: d, id: nextUnit(d), paused: false, item: 1 };
   return { day: DAYS, id: "work", paused: false, item: 1 };
 }
 function getSummary() {
   const rows = Object.values(state().attempts),
     seen = new Set(
-      rows
-        .filter((a) => a.completed && a.blockId)
+      sessionLines()
+        .filter((a) => a.completed)
         .map((a) => a.day + ":" + a.blockId),
     );
   const actual = {};
-  for (const a of rows)
+  for (const a of rows) {
+    if (a.studyDate) actual[a.studyDate] ??= 0;
     for (const [d, s] of Object.entries(a.activity || {}))
       actual[d] = (actual[d] || 0) + (Number(s) || 0);
+  }
   return {
     finished: seen.size,
     actual,
-    studied: new Set(
-      rows.flatMap((a) =>
-        Object.keys(a.activity || {}).concat(a.studyDate || []),
-      ),
-    ).size,
+    studied: Object.keys(actual).length,
   };
 }
 function barStatus() {
@@ -261,16 +262,17 @@ function courses(filter) {
   return (
     pageHead(
       "全部课程",
-      "26 周 · 156 个学习日。每一天都可提前进入，完成专项后用一道迁移任务订正。",
+      weekTitles.length + " 周 · " + DAYS + " 个学习日。每一天都可提前进入，完成专项后用一道迁移任务订正。",
       "COURSE LIBRARY",
     ) +
+    trainingOverviewHtml() +
     '<div class="filters">' +
     ["全部阶段", ...phases.map((p) => p[2])]
       .map((x, i) =>
         link("courses/" + i, x, "pill " + (idx === i ? "active" : "")),
       )
       .join("") +
-    link("mocks", "三轮模拟考试 " + icon("right", 14), "miniAction") +
+    link("mocks", trainingCounts.mocks + " 轮模拟考试 " + icon("right", 14), "miniAction") +
     '</div><div class="weeksGrid">' +
     weekTitles
       .map((name, i) => {
@@ -323,38 +325,41 @@ function report() {
     days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date();
       d.setDate(d.getDate() + i - 6);
-      return [labelDate(d), sum.actual[labelDate(d)] || 0];
+      const date = labelDate(d);
+      return [date, sum.actual[date]];
     }),
-    max = Math.max(...days.map((a) => a[1]), 60);
-  const weeksDone = Object.keys(sum.actual).length;
+    max = Math.max(...days.map(([, seconds]) => seconds || 0), 60);
+  const mockRecords = Object.values(state().attempts).filter((a) => a.mock);
+  const mockDone = mockRecords.filter((a) => a.completed).length;
   return (
     pageHead(
       "学习报告",
       "实际学习日期和课程完成量分别统计。",
       "LEARNING REPORT",
     ) +
-    '<div class="dashboard"><div class="column"><section class="panel panelBody"><h2 class="cardTitle">最近七天的学习时长</h2><div class="barGrid">' +
+    trainingOverviewHtml() +
+    '<div class="dashboard"><div class="column"><section class="panel panelBody"><h2 class="cardTitle">最近七天的计时练习</h2><p class="pageNote">仅汇总练习中记录的时长。有学习记录但没有累计时长的日期标为「未计时」。</p><div class="barGrid">' +
     days
-      .map(
-        ([d, s]) =>
-          "<div><small>" +
-          Math.round(s / 60) +
-          ' 分</small><i style="height:' +
-          Math.max(3, Math.round((s / max) * 57)) +
-          'px"></i><span>' +
-          esc(d.slice(5)) +
-          "</span></div>",
-      )
+      .map(([d, seconds]) => {
+        let label = "无记录";
+        if (seconds === 0) label = "未计时";
+        if (seconds > 0) label = seconds < 60 ? "不足 1 分" : Math.round(seconds / 60) + " 分";
+        const height = seconds ? Math.max(3, Math.round((seconds / max) * 57)) : 0;
+        return "<div><small>" + label + '</small><i style="min-height:0;height:' +
+          height + 'px"></i><span>' + esc(d.slice(5)) + "</span></div>";
+      })
       .join("") +
     "</div></section>" +
     resumePanel() +
     '</div><aside class="column"><section class="panel sideCard"><h2 class="cardTitle">学习记录</h2><div class="ringInfo"><p><b>' +
     sum.finished +
-    " / 624</b>已完成基础补练</p><p><b>" +
+    " / " + (DAYS * Object.keys(BASE).length) + "</b>已完成基础补练</p><p><b>" +
     pending.length +
-    " 项</b>未完成任务</p><p><b>" +
-    weeksDone +
-    ' 天</b>有活动记录</p></div></section><section class="panel sideCard"><h2 class="cardTitle">阶段模拟</h2><p class="pageNote">三轮独立试题，听、说、读、写分科作答。</p>' +
+    " 项</b>进行中的基础补练</p><p><b>" +
+    sum.studied +
+    ' 天</b>有活动记录</p></div></section><section class="panel sideCard"><h2 class="cardTitle">阶段模拟</h2><p class="pageNote">' +
+    trainingCounts.mocks + ' 轮独立试题，听、说、读、写分科作答。已交 ' + mockDone +
+    ' 场，' + (mockRecords.length - mockDone) + ' 场进行中。</p>' +
     btn("mocks", "进入模拟考试", "green") +
     "</section></aside></div>"
   );
@@ -585,7 +590,7 @@ async function render() {
         ?.insertAdjacentHTML(
           "afterbegin",
           labReportHtml() +
-            '<details class="panel panelBody"><summary>基础补练诊断及模拟考记录</summary>' +
+            '<details class="panel panelBody"><summary>基础补练诊断与作品</summary>' +
             skillsPanel(state(), getDay) +
             "</details>",
         );

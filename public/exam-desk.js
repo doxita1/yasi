@@ -3,10 +3,12 @@ import { icon, esc } from "./icons.js";
 import { getDay, weekTitles } from "./curriculum.js";
 import { readingSets } from "./reading-lab.js";
 import { grammarUnits } from "./advanced-grammar.js";
+import { units } from "./material-lessons.js";
+import { trainingCounts, outputTitle } from "./training-catalog.js";
 import { scenarios } from "./lesson-scenarios.js";
 import { getState, saveAttempt, saveDraft, getDraft } from "./sync.js";
-const WEEKS = 26,
-  LIMIT = 156;
+export const studyDays = weekTitles.length * 6;
+const LIMIT = studyDays;
 const now = () => new Date().toISOString();
 const sortRecent = (a, b) =>
   String(b.updatedAt || b.startedAt || "").localeCompare(
@@ -16,15 +18,15 @@ const attempts = () => Object.values(getState().attempts || {});
 const siteTrack = () =>
   getState().profile.track === "general" ? "general" : "academic";
 const actions = [
-  ["reading", "book", "阅读", "整篇计时 · 判断、匹配、限词填空", "exam"],
+  ["reading", "book", "阅读", "A / G 类限时阅读 · 逐题回查原文证据", "exam"],
   [
     "listening",
     "headphones",
     "听力",
-    "一次播放 · 信息更正、干扰项与听写",
+    "Part 1–4 听力精练 · 听辨改口与干扰项",
     "vocab",
   ],
-  ["writing", "pen", "写作", "Task 1 / 2 · 限时初稿、量表与二稿", "grammar"],
+  ["writing", "pen", "写作", "Task 1 / 2 · 图表、书信与议论文二稿", "grammar"],
   ["speaking", "mic", "口语", "Part 1–3 · 录音、临场追问与回听", "work"],
 ];
 const aLink = (route, txt, css = "") =>
@@ -37,6 +39,46 @@ const button = (route, label, main = false) =>
   );
 const fmt = (v) => String(v).padStart(2, "0");
 const routeOf = (a) => String(a.labRoute || "").replace(/^#?\//, "");
+function objectiveScore(a) {
+  if (Number.isFinite(a.correct) && Number.isFinite(a.graded))
+    return { correct: a.correct, graded: a.graded };
+  if (a.labArea === "grammar" && a.checked && typeof a.correct === "boolean")
+    return { correct: Number(a.correct), graded: 1 };
+  const words = a.quickSession
+    ? Object.values(a.answers || {}).filter((v) => v.mode === "word" && v.submitted)
+    : [];
+  return { correct: words.filter((v) => v.correct).length, graded: words.length };
+}
+function totalScore(records) {
+  return records.reduce((total, record) => {
+    const score = objectiveScore(record);
+    total.correct += score.correct;
+    total.graded += score.graded;
+    return total;
+  }, { correct: 0, graded: 0 });
+}
+const originalWorkshops = ["evidence", "rates", "clauses", "forms", "scope", "work"];
+const oddWeekWorkshops = [
+  ...originalWorkshops,
+  "paraphrase-listen", "corpus-spelling", "reading-headings", "reading-synonym",
+  "writing-ideas", "writing-collocations", "speaking-fluency",
+];
+const materialByRoute = new Map(units.map((u) => ["materials/" + u.id, u]));
+function workshopRoutes(week, day) {
+  const slot = (week - 1) / 2;
+  const primary = "materials/" + oddWeekWorkshops[slot];
+  const legacy = "materials/" + originalWorkshops[slot % originalWorkshops.length];
+  const key = "examday:" + day;
+  const entry = getState().attempts[key];
+  // A pre-Wave-4 reflection already belonged to its original workshop.
+  const useLegacy = entry?.linkedRoute
+    ? entry.linkedRoute === legacy
+    : Boolean(entry || getDraft(key + ":response"));
+  const routes = [useLegacy ? legacy : primary, primary];
+  if (slot === oddWeekWorkshops.length - 1) routes.push("materials/band-criteria");
+  routes.push(legacy);
+  return [...new Set(routes)];
+}
 export function dayPlan(n) {
   const day = Math.max(1, Math.min(LIMIT, Number(n) || 1)),
     w = Math.ceil(day / 6),
@@ -48,6 +90,8 @@ export function dayPlan(n) {
   const passage =
     setList[(w - 1) % Math.max(1, setList.length)] || readingSets[0];
   const ac = grammarUnits[(w - 1) % grammarUnits.length];
+  const materialRoutes = i === 4 && w % 2 ? workshopRoutes(w, day) : [];
+  const workshop = materialByRoute.get(materialRoutes[0]);
   const options = [
     [
       "限时阅读与证据定位",
@@ -58,7 +102,7 @@ export function dayPlan(n) {
     [
       "听力精练与干扰项",
       "listening/" + w,
-      "Part 2–4 · 精确听辨",
+      "连续听辨 · 信息更正与干扰项",
       "做完限词填空和选择题，再写下两个“先提出、后否定或修正”的信息及最终答案。",
     ],
     [
@@ -74,15 +118,12 @@ export function dayPlan(n) {
       "完成写作任务并保留两稿。摘录你主动改过的一句话，用中文说明这次改动解决了哪个问题。",
     ],
     [
-      "学术表达与准确性",
-      w % 2
-        ? "materials/" +
-          ["evidence", "rates", "clauses", "forms", "scope", "work"][
-            Math.floor((w - 1) / 2) % 6
-          ]
-        : "accuracy/" + (((w - 1) % grammarUnits.length) + 1),
-      w % 2 ? "资料精练 · 在上下文中辨义和改写" : ac[0],
-      "完成句子纠错，把目标结构用于本周议题：" + scenario[2],
+      workshop ? "资料精练与表达迁移" : "学术表达与准确性",
+      workshop ? materialRoutes[0] : "accuracy/" + (((w - 1) % grammarUnits.length) + 1),
+      workshop ? workshop.name : ac[0],
+      workshop
+        ? "从今天的工作坊选一道题，写下支持答案的词句，再说明你在改写时保留了哪一处意思。"
+        : "完成句子纠错，把目标结构用于本周议题：" + scenario[2],
     ],
     [
       w >= 23 ? "阶段模拟与复盘" : "综合复测与迁移",
@@ -94,7 +135,7 @@ export function dayPlan(n) {
     ],
   ];
   const [name, route, sub, transfer] = options[i];
-  return { day, w, i, topic, name, route, sub, transfer };
+  return { day, w, i, topic, name, route, sub, transfer, materialRoutes };
 }
 const actualDate = () => {
   const d = new Date();
@@ -103,6 +144,7 @@ const actualDate = () => {
 function sessionName(a) {
   return (
     a.labTitle ||
+    outputTitle(a.topicId) ||
     (a.blockId
       ? "第 " +
         a.day +
@@ -144,6 +186,25 @@ export function currentStudyDay() {
     LIMIT
   );
 }
+export function trainingOverviewHtml() {
+  const c = trainingCounts;
+  const metrics = [
+    ["headwords", "words", "核心词头 / 总词库", c.headwords + " / " + c.words],
+    ["listening", "listening", "听力套数", c.listening],
+    ["reading", "reading", "阅读篇数", c.reading],
+    ["grammar", "accuracy", "语法单元", c.grammar],
+    ["writing", "writing", "写作题数", c.writing],
+    ["speaking", "speaking", "口语话题", c.speaking],
+    ["materials", "materials", "资料工作坊", c.materials],
+    ["mocks", "mocks", "模考轮数", c.mocks],
+  ];
+  return '<section class="panel trainingInventory"><h2 class="cardTitle">站内训练资源总览</h2><div>' +
+    metrics.map(([key, path, label, count]) =>
+      '<a data-training="' + key + '" href="#/' + path + '"><span>' + label +
+      '</span><b>' + count + '</b></a>'
+    ).join("") + '</div><p>写作含 ' + c.independentWriting + ' 道独立题与 ' +
+    (c.writing - c.independentWriting) + ' 道每周配题，A / G 类共用题只计一次。</p></section>';
+}
 export function deskHtml() {
   const store = getState(),
     skills = attempts().filter((a) => a.labRoute && !a.planTransfer),
@@ -165,12 +226,7 @@ export function deskHtml() {
     w = Math.ceil(day / 6),
     cases = Object.values(store.review || {}).filter((x) => x.labRoute);
   const currentLabel = recent ? "继续上次的练习" : "开始限时阅读";
-  const correct = done.filter(
-    (a) =>
-      Number.isFinite(a.correct) && Number.isFinite(a.graded) && a.graded > 0,
-  );
-  const graded = correct.reduce((s, a) => s + a.graded, 0),
-    right = correct.reduce((s, a) => s + a.correct, 0);
+  const { graded, correct } = totalScore(done);
   const sync =
     {
       synced: "进度已同步",
@@ -183,9 +239,10 @@ export function deskHtml() {
     esc(store.profile.targetBand) +
     " · 单项 " +
     esc(store.profile.minBand) +
-    ' · 26 周学习计划</p></div><span class="syncPill" id="syncStatus"><i class="dot"></i>' +
+    ' · ' + weekTitles.length + ' 周学习计划</p></div><span class="syncPill" id="syncStatus"><i class="dot"></i>' +
     sync +
-    '</span></header><div class="dashboard"><div class="column"><section class="hero trainingHero"><img class="heroArt" src="/assets/london.jpg" alt="伦敦钟楼版画"><div class="heroText"><span class="heroLabel">' +
+    '</span></header>' + trainingOverviewHtml() +
+    '<div class="dashboard"><div class="column"><section class="hero trainingHero"><img class="heroArt" src="/assets/london.jpg" alt="伦敦钟楼版画"><div class="heroText"><span class="heroLabel">' +
     icon(recent ? "clock" : "book", 13) +
     " " +
     (recent
@@ -220,7 +277,7 @@ export function deskHtml() {
     "</div></div></section>" +
     pacingHtml(day, dayPlan(day)) +
     '<div><div class="sectionRow" style="margin-bottom:12px"><h2 class="cardTitle">雅思四科训练</h2>' +
-    aLink("mocks", "进入整卷模考 " + icon("right", 14), "miniAction") +
+    aLink("mocks", trainingCounts.mocks + " 轮模拟考试 " + icon("right", 14), "miniAction") +
     '</div><div class="skillShelf">' +
     actions
       .map(([r, s, name, detail, tint]) =>
@@ -249,15 +306,16 @@ export function deskHtml() {
     dayPlan(day).name +
     '。进入当天计划查看专项与迁移任务。</p><div class="paperOptions">' +
     button("day/" + day, "打开学习日") +
-    button("lexis", "学术搭配") +
-    button("accuracy", "语法与改写") +
-    button("materials", "资料精练") +
+    button("lexis", "学术词汇与搭配") +
+    button("dictation", "词汇听写") +
+    button("accuracy", "语法与长难句") +
+    button("materials", "资料精练工作坊") +
     '</div></section></div><aside class="column"><section class="panel sideCard"><div class="sideCardHead"><h2 class="cardTitle">我的备考记录</h2>' +
     icon("chart", 18) +
     '</div><div class="labStats"><span><b>' +
     done.length +
     "</b><small>已交专项</small></span><span><b>" +
-    (graded ? Math.round((right / graded) * 100) + "%" : "—") +
+    (graded ? Math.round((correct / graded) * 100) + "%" : "—") +
     "</b><small>专项客观题正确率</small></span></div>" +
     aLink("report", "查看学习报告 " + icon("arrow", 14), "miniAction") +
     '</section><section class="panel sideCard"><div class="sideCardHead"><h2 class="cardTitle">本周学习日</h2><span class="roundNum">W' +
@@ -321,7 +379,7 @@ export function mountStudyDay(container, n) {
     (p.day > 1 ? aLink("day/" + (p.day - 1), icon("left", 14)) : "") +
     "<b>第 " +
     p.day +
-    " / 156 天</b>" +
+    " / " + LIMIT + " 天</b>" +
     (p.day < LIMIT ? aLink("day/" + (p.day + 1), icon("right", 14)) : "") +
     "</div>" +
     aLink("courses", "全部课程 →", "miniAction") +
@@ -331,6 +389,9 @@ export function mountStudyDay(container, n) {
     esc(p.sub) +
     '</h2><p class="pageNote">按自己有空的时间练，可以分几天完成。重遇同一资料时，复核上一次的错误与证据。</p>' +
     button(p.route, existing() ? "重看已交专项" : "进入" + p.name, true) +
+    p.materialRoutes.slice(1).map((r) =>
+      '<p>' + aLink(r, "选练 · " + esc(materialByRoute.get(r).name) + " →", "miniAction") + '</p>'
+    ).join("") +
     '</section><section class="panel panelBody taskCard"><span class="eyebrow">02 · 迁移与订正</span><h2>把今天的考点用一次</h2><p>' +
     esc(p.transfer) +
     '</p><textarea data-plan rows="4" class="planInputs" placeholder="写下证据、订正或自己的表达">' +
@@ -361,14 +422,17 @@ export function mountStudyDay(container, n) {
     "</div></details></section>";
   const txt = container.querySelector("[data-plan]"),
     msg = container.querySelector("[data-message]");
-  txt.addEventListener("input", () => saveDraft(topicKey, txt.value));
+  txt.addEventListener("input", () => {
+    if (p.materialRoutes.length && !getState().attempts[key]?.linkedRoute)
+      saveAttempt(key, { day: p.day, planTransfer: true, linkedRoute: p.route });
+    saveDraft(topicKey, txt.value);
+  });
   container.querySelector("[data-done]").onclick = () => {
     if (!txt.value.trim()) {
       msg.textContent = "先写下本次订正或迁移回答。";
       return;
     }
     saveAttempt(key, {
-      ...a,
       day: p.day,
       labTitle: p.name,
       labRoute: "day/" + p.day,
@@ -377,6 +441,7 @@ export function mountStudyDay(container, n) {
       completed: existing(),
       completedAt: existing() ? a.completedAt || now() : null,
       linkedSectionCompleted: existing(),
+      linkedRoute: p.route,
       studyDate: date,
     });
     msg.textContent = existing()
@@ -429,10 +494,10 @@ export function mistakesHtml() {
   );
 }
 export function labReportHtml() {
-  const all = attempts()
-    .filter((a) => a.labRoute && !a.planTransfer)
-    .sort(sortRecent);
-  const month = all.filter(
+  const all = Object.entries(getState().attempts)
+    .filter(([, a]) => a.labRoute && !a.planTransfer)
+    .sort(([, a], [, b]) => sortRecent(a, b));
+  const month = all.map(([, a]) => a).filter(
     (a) =>
       Date.now() - Date.parse(a.completedAt || a.updatedAt) < 28 * 86400000,
   );
@@ -441,14 +506,7 @@ export function labReportHtml() {
       const done = month.filter(
         (a) => routeOf(a).split("/")[0] === path && a.completed,
       );
-      const n = done.reduce(
-          (s, a) => s + (Number.isFinite(a.graded) ? a.graded : 0),
-          0,
-        ),
-        right = done.reduce(
-          (s, a) => s + (Number.isFinite(a.correct) ? a.correct : 0),
-          0,
-        );
+      const { correct, graded } = totalScore(done);
       return aLink(
         path,
         "<b>" +
@@ -457,8 +515,8 @@ export function labReportHtml() {
           (done.length
             ? done.length +
               " 次提交" +
-              (n
-                ? " · " + right + "/" + n + " 答对"
+              (graded
+                ? " · " + correct + "/" + graded + " 答对"
                 : " · 可查看表达与修订记录")
             : "尚缺已交样本 · 进入训练") +
           "</small>",
@@ -466,27 +524,41 @@ export function labReportHtml() {
       );
     })
     .join("");
+  const workshopAttempts = units.map((unit) => getState().attempts["material:" + unit.id]).filter(Boolean);
+  const finished = workshopAttempts.filter((a) => a.completed);
+  const { correct, graded } = totalScore(finished);
   return (
-    '<section class="panel panelBody"><h2 class="cardTitle">最近四周 · 四科表现</h2>' +
+    '<section class="panel panelBody"><h2 class="cardTitle">最近四周 · 四科专项表现</h2><p class="pageNote">分科模考的提交记录见「阶段模拟」。</p>' +
     card +
+    '</section><section class="panel panelBody"><h2 class="cardTitle">资料精练进度</h2><p class="pageNote">已完成 ' +
+    finished.length + ' / ' + trainingCounts.materials + ' 组工作坊，' +
+    (workshopAttempts.length - finished.length) + ' 组进行中。' +
+    (graded ? '已交工作坊客观题首次答对 ' + correct + ' / ' + graded + '。' : '') +
+    '</p>' + aLink("materials", "查看工作坊与改写 →", "miniAction") +
     '</section><section class="panel panelBody"><h2 class="cardTitle">雅思专项记录</h2>' +
     (all.length
       ? all
           .slice(0, 20)
-          .map((a) =>
-            aLink(
-              routeOf(a),
+          .map(([key, a]) => {
+            const route = routeOf(a);
+            const { correct, graded } = objectiveScore(a);
+            // Readers and input labs retain separate runs for the same paper.
+            const target = /^(reading|listening|dictation|lexis)\//.test(route)
+              ? route + "/q" + ((a.itemIndex || 0) + 1) + "/" + encodeURIComponent(key)
+              : route;
+            return aLink(
+              target,
               "<b>" +
                 esc(sessionName(a)) +
                 "</b><small>" +
                 esc(a.completed ? "已完成" : "进行中") +
-                (typeof a.correct === "number" && a.graded
-                  ? " · 客观题 " + a.correct + " / " + a.graded
+                (graded
+                  ? " · 客观题 " + correct + " / " + graded
                   : "") +
                 "</small>",
               "resumeItem",
-            ),
-          )
+            );
+          })
           .join("")
       : '<p class="pageNote">首次限时作答后会记录材料、用时与提交结果。阅读单篇原始分不折算成雅思总分。</p>') +
     "</section>"

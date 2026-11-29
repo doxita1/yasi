@@ -163,6 +163,8 @@ export const writtenTasks = [
     ],
   },
 ];
+export const mockRounds = writtenTasks.map((_, index) => index);
+
 export const speakingTasks = [
   [
     {

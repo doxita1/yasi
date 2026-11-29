@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { units } from "../public/material-lessons.js";
+import { materialCategories, units } from "../public/material-lessons.js";
 import { dayPlan } from "../public/exam-desk.js";
 
 const routeFor = (u) => "materials/" + u.id;
@@ -25,7 +25,39 @@ async function navigate(page, base, route) {
   );
 }
 
+async function checkCatalogue(page) {
+  const cards = page.locator("a.paperCard");
+  for (const category of [...materialCategories, "全部"]) {
+    const button = page.getByRole("button", { name: category, exact: true });
+    await button.click();
+    assert.equal(await button.getAttribute("aria-pressed"), "true");
+    const visible = category === "全部" ? units : units.filter((u) => u.category === category);
+    assert.deepEqual(
+      await cards.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+      visible.map((u) => "#/" + routeFor(u)),
+    );
+  }
+  const guides = page.locator(".sourceItem");
+  assert.equal(await guides.count(), 7);
+  const guideRoutes = new Set();
+  for (const guide of await guides.all()) {
+    await guide.locator("summary").click();
+    const links = guide.getByRole("link");
+    assert.ok(await links.count());
+    for (const link of await links.all()) guideRoutes.add(await link.getAttribute("href"));
+  }
+  for (const path of ["words", "dictation", "listening", "reading", "accuracy", "writing", "speaking", "mocks"]) {
+    assert.ok(guideRoutes.has("#/" + path), path);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+}
+
 export async function verifyMaterialsFlow(p, base) {
+  await verifyWorkshop(p, base, "rates");
+  await verifyWorkshop(p, base, "corpus-spelling");
+}
+
+async function verifyWorkshop(p, base, preferredId) {
   const origin = new URL(base);
   assert.ok(
     ["127.0.0.1", "localhost"].includes(origin.hostname),
@@ -44,11 +76,12 @@ export async function verifyMaterialsFlow(p, base) {
       assert.ok(response.ok);
       const { progress } = await response.json();
       const candidates = [
-        units.find((u) => u.id === "rates"),
-        ...units.filter((u) => u.id !== "rates"),
+        units.find((u) => u.id === preferredId),
+        ...units.filter((u) => u.id !== preferredId),
       ];
       unit = candidates.find(
         (u) =>
+          planDay(u) !== undefined &&
           !Object.hasOwn(progress, "attempt.material:" + u.id) &&
           !Object.hasOwn(progress, "attempt.examday:" + planDay(u)),
       );
@@ -104,6 +137,10 @@ export async function verifyMaterialsFlow(p, base) {
           " This result depends on the precise scope of the claim.";
     await navigate(page, url, "materials");
     assert.equal(await page.locator(".paperCard").count(), units.length);
+    if (preferredId === "corpus-spelling") {
+      await navigate(mobile, url, "materials");
+      await checkCatalogue(mobile);
+    }
     await page.locator('a.paperCard[href="#/' + unitRoute + '"]').click();
     await page.getByRole("heading", { name: unit.name, exact: true }).waitFor();
     assert.equal(
@@ -216,9 +253,12 @@ export async function verifyMaterialsFlow(p, base) {
       /3\s*\/\s*4/,
     );
     assert.deepEqual(await otherDraft(), initialOtherDraft);
+    await navigate(page, url, "report");
+    const entry = page.locator('#main a[href="#/' + unitRoute + '"]').filter({ hasText: unit.name });
+    assert.match(await entry.first().innerText(), /3\s*\/\s*4/);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS · materials catalogue, linked study day, radio recall, correction, gated rewrite, synced private draft",
+      "PASS · " + unit.id + " workshop, linked study day, radio recall, correction, synced rewrite and report",
     );
   } finally {
     await Promise.all([desk.close(), phone.close()]);

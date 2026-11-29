@@ -1,0 +1,33 @@
+import { bank, topics } from "./core-word-bank.js";
+import { weekTitles } from "./curriculum.js";
+import { listeningSets } from "./input-listening.js";
+import { readingSets } from "./reading-lab.js";
+import { grammarUnits } from "./advanced-grammar.js";
+import { writingBank, speakingBank } from "./output-content.js";
+import { units } from "./material-lessons.js";
+import { mockRounds } from "./mock-production.js";
+
+const independentWriting = writingBank("all");
+const writingTitles = new Map(independentWriting.map((item) => [item.id, item.title]));
+const speakingTitles = new Map(speakingBank().map((item) => [item.id, item.title]));
+// Both tracks share the weekly essay and repeat the independent library.
+for (const week of weekTitles.keys()) {
+  for (const track of ["academic", "general"]) {
+    for (const item of writingBank(track, week + 1)) writingTitles.set(item.id, item.title);
+  }
+}
+
+export const trainingCounts = {
+  headwords: new Set(topics.filter((t) => t.kind === "词头").flatMap((t) => t.words)).size,
+  words: bank.length,
+  listening: listeningSets.length,
+  reading: readingSets.length,
+  grammar: grammarUnits.length,
+  writing: writingTitles.size,
+  independentWriting: independentWriting.length,
+  speaking: speakingTitles.size,
+  materials: units.length,
+  mocks: mockRounds.length,
+};
+
+export const outputTitle = (id) => writingTitles.get(id) || speakingTitles.get(id);
