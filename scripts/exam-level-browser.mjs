@@ -19,7 +19,8 @@ const fills = questions
   .filter((i) => i >= 0);
 const tooLong = fills[0];
 const note = "Scope matters: check what the counter actually records.";
-const marked = "A museum door";
+// The learner's selection crosses the start of Q1's evidence.
+const marked = "letters from visitors. There is nothing inherently dishonest";
 const root = fileURLToPath(new URL("../", import.meta.url));
 
 export async function withIsolatedPreview(run) {
@@ -114,12 +115,19 @@ async function testContexts(browser, mobileBrowser, base) {
       page.locator('[data-jump="' + i + '"]').click();
     const nthText = (page, i) => page.locator(".numberGrid [data-jump]").nth(i);
     await p.goto(base + "/#/reading");
+    await p.locator('[data-filter="all"][aria-pressed="true"]').waitFor();
+    assert.equal(await p.locator(".paperCard").count(), 14);
+    const setCard = p.locator('.paperCard[href="#/reading/' + set.id + '"]');
+    assert.equal(await setCard.locator(".practiceStatus").innerText(), "未开始");
+    assert.deepEqual(await setCard.locator(".readingTypes span").allTextContents(),
+      ["判断题", "段落定位", "填空"]);
     await p.locator('[data-filter="general"]').click();
     assert.equal(
       await p.locator(".paperCard").count(),
       readingSets.filter((s) => s.track === "general").length,
     );
     await p.locator('[data-filter="academic"]').click();
+    assert.equal(await p.locator(".paperCard").count(), 10);
     await p.locator('a[href="#/reading/' + set.id + '"]').click();
     await pg(p).waitFor();
     assert.equal(await pg(p).locator("h3").innerText(), questions[0].prompt);
@@ -218,7 +226,18 @@ async function testContexts(browser, mobileBrowser, base) {
         .isVisible(),
       true,
     );
+    await act(m, "feedback").click();
+    await goQuestion(m, 0);
+    assert.equal(await m.locator(".translationPair").innerText(), questions[0].paraphrase);
+    await act(m, "locate").click();
+    assert.equal(await m.locator("#reading-evidence").innerText(), questions[0].evidence);
+    assert.equal(await m.locator("#reading-evidence").evaluate((mark) =>
+      mark === document.activeElement && mark.closest("[data-par]").dataset.par === "A"), true);
     await flush(m);
+    await p.reload();
+    await setCard.waitFor();
+    assert.equal(await setCard.locator(".practiceStatus").innerText(), "已完成");
+    assert.match(await setCard.locator(".readingScore").innerText(), /12 \/ 13/);
     await p.goto(base + "/#/mistakes");
     const mistake = p
       .locator("section.panel")
@@ -256,6 +275,9 @@ async function testContexts(browser, mobileBrowser, base) {
     assert.equal(previous.correct, 12);
     assert.equal(previous.notes[0], note);
     assert.notEqual(previous.startedAt, fresh.startedAt);
+    await p.goto(base + "/#/reading");
+    assert.equal(await setCard.locator(".practiceStatus").innerText(), "进行中");
+    assert.match(await setCard.locator(".readingScore").innerText(), /12 \/ 13/);
     // The same error link must still resolve to the submitted answer after a fresh attempt exists.
     await p.goto(base + "/#/mistakes");
     await mistake.click();

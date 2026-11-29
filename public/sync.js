@@ -1,5 +1,6 @@
 import { accountFetch as fetch } from "./account-request.js";
 const PREFIX = "yasi-study-v1:";
+const MAX_FLUSH_PASSES = 32;
 const listeners = new Set();
 let scope = "guest";
 let authenticated = false;
@@ -229,7 +230,9 @@ export function initSync() {
     if (authenticated) {
       try {
         mergeRemote(await req("state", { signal: AbortSignal.timeout(7000) }));
-        store.syncStatus = "synced";
+        // A restored checkpoint needs the server's merged value before the first render.
+        if (Object.keys(store.queue).length) await flushSync();
+        else store.syncStatus = "synced";
       } catch {
         store.syncStatus = "offline";
       }
@@ -407,6 +410,71 @@ export async function getAudio(key) {
     return null;
   }
 }
+async function flushQueueSnapshot() {
+  for (const [queueId, op] of Object.entries(store.queue)) {
+    if (store.queue[queueId]?.nonce !== op.nonce) continue;
+    const key = encodeURIComponent(op.key);
+    try {
+      if (op.type === "progress") {
+        const saved = await req(
+          "progress/" + key,
+          sendJSON("PUT", { value: op.value }),
+        );
+        if (
+          op.key.startsWith("attempt.") &&
+          store.queue[queueId]?.nonce === op.nonce &&
+          saved.value
+        )
+          store.attempts[op.key.slice(8)] = saved.value;
+      }
+      if (op.type === "attempt")
+        await req("attempts", sendJSON("POST", op.value));
+      if (op.type === "draft") {
+        const result = await req(
+          "drafts/" + key,
+          sendJSON("PUT", op.value),
+        );
+        if (store.drafts[op.key])
+          store.drafts[op.key].revision = result.revision;
+        if (store.queue[queueId]?.nonce !== op.nonce)
+          store.queue[queueId].value.revision = result.revision;
+      }
+      if (op.type === "audio") {
+        const id = scope + "|" + op.key;
+        const blob = (await idb("blobs", id)) || memoryAudio.get(id);
+        if (!blob) throw new Error("录音等待在原设备重试");
+        const response = await fetch("/api/audio/" + key, {
+          method: "POST",
+          body: blob,
+          credentials: "same-origin",
+          headers: { "Content-Type": blob.type || "audio/webm" },
+        });
+        if (!response.ok) throw new Error("录音正在等待同步");
+      }
+    } catch (err) {
+      if (op.type !== "draft" || err.status !== 409) throw err;
+      const body = err.body || {},
+        cur = body.current || {};
+      if (cur.text === op.value.text) {
+        store.drafts[op.key].revision = cur.revision;
+      } else {
+        const conflict = {
+          id: body.conflict?.id || crypto.randomUUID(),
+          key: op.key,
+          local: store.drafts[op.key]?.text ?? op.value.text,
+          remote: cur.text || "",
+          revision: cur.revision || 0,
+        };
+        store.conflicts = store.conflicts.filter((x) => x.key !== op.key);
+        store.conflicts.push(conflict);
+        delete store.queue[queueId];
+      }
+    }
+    if (store.queue[queueId]?.nonce === op.nonce)
+      delete store.queue[queueId];
+    persist();
+  }
+}
 export function flushSync() {
   if (!authenticated) return Promise.resolve(false);
   if (syncPromise) return syncPromise;
@@ -420,74 +488,24 @@ export function flushSync() {
         emit();
         return false;
       }
-      for (const [queueId, op] of Object.entries(store.queue)) {
-        if (store.queue[queueId]?.nonce !== op.nonce) continue;
-        const key = encodeURIComponent(op.key);
-        try {
-          if (op.type === "progress") {
-            const saved = await req(
-              "progress/" + key,
-              sendJSON("PUT", { value: op.value }),
-            );
-            if (
-              op.key.startsWith("attempt.") &&
-              store.queue[queueId]?.nonce === op.nonce &&
-              saved.value
-            )
-              store.attempts[op.key.slice(8)] = saved.value;
-          }
-          if (op.type === "attempt")
-            await req("attempts", sendJSON("POST", op.value));
-          if (op.type === "draft") {
-            const result = await req(
-              "drafts/" + key,
-              sendJSON("PUT", op.value),
-            );
-            if (store.drafts[op.key])
-              store.drafts[op.key].revision = result.revision;
-            if (store.queue[queueId]?.nonce !== op.nonce)
-              store.queue[queueId].value.revision = result.revision;
-          }
-          if (op.type === "audio") {
-            const id = scope + "|" + op.key;
-            const blob = (await idb("blobs", id)) || memoryAudio.get(id);
-            if (!blob) throw new Error("录音等待在原设备重试");
-            const response = await fetch("/api/audio/" + key, {
-              method: "POST",
-              body: blob,
-              credentials: "same-origin",
-              headers: { "Content-Type": blob.type || "audio/webm" },
-            });
-            if (!response.ok) throw new Error("录音正在等待同步");
-          }
-        } catch (err) {
-          if (op.type !== "draft" || err.status !== 409) throw err;
-          const body = err.body || {},
-            cur = body.current || {};
-          if (cur.text === op.value.text) {
-            store.drafts[op.key].revision = cur.revision;
-          } else {
-            const conflict = {
-              id: body.conflict?.id || crypto.randomUUID(),
-              key: op.key,
-              local: store.drafts[op.key]?.text ?? op.value.text,
-              remote: cur.text || "",
-              revision: cur.revision || 0,
-            };
-            store.conflicts = store.conflicts.filter((x) => x.key !== op.key);
-            store.conflicts.push(conflict);
-            delete store.queue[queueId];
-          }
+      let passes = 0;
+      do {
+        // Continuous edits can keep replacing acknowledged entries with new nonces.
+        if (passes >= MAX_FLUSH_PASSES) {
+          store.syncStatus = "pending";
+          persist();
+          schedule();
+          return false;
         }
-        if (store.queue[queueId]?.nonce === op.nonce)
-          delete store.queue[queueId];
-        persist();
-      }
-      store.syncStatus = Object.keys(store.queue).length ? "pending" : "synced";
+        passes++;
+        await flushQueueSnapshot();
+        if (!Object.keys(store.queue).length) {
+          store.syncStatus = "synced";
+          persist();
+        }
+      } while (Object.keys(store.queue).length);
       clearTimeout(retryTimer);
       retryDelay = 5000;
-      persist();
-      if (store.syncStatus === "pending") schedule();
       return true;
     } catch {
       store.syncStatus = "offline";
@@ -498,9 +516,9 @@ export function flushSync() {
         retryDelay = Math.min(60000, 2 * retryDelay);
       }
       return false;
+    } finally {
+      syncPromise = null;
     }
-  })().finally(() => {
-    syncPromise = null;
-  });
+  })();
   return syncPromise;
 }

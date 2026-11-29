@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readingSets } from "../public/reading-lab.js";
+import { readingSets, readingsForTrack, readingFormatTags } from "../public/reading-lab.js";
 import { evaluateReading } from "../public/reading-room.js";
 import { mockSections } from "../public/mocks.js";
 
@@ -10,22 +10,62 @@ const flatten = (set) =>
     group.questions.map((question) => ({ ...question, group })),
   );
 
-test("Reading diagnostic and practice passages remain independent of the full papers", () => {
-  const mockTexts = ["academic", "general"].flatMap((track) =>
-    [0, 1].flatMap((round) =>
-      mockSections(round, "reading", track).map((s) => s.text ?? s.passage),
-    ),
-  );
-  const sections = new Set();
+test("The original eight routes retain their order and the track filters cover all 182 questions", () => {
+  assert.deepEqual(readingSets.slice(0, 8).map((s) => s.id), [
+    "ac-01-beyond-the-counter", "ac-02-bell-and-clock", "ac-03-what-a-pot-remembers",
+    "ac-04-the-life-of-a-sail", "ac-05-queue-that-disappeared", "ac-06-the-earliest-quotation",
+    "gt-01-stitch-exchange", "gt-02-relief-rota",
+  ]);
   assert.equal(readingSets[0].id, "ac-01-beyond-the-counter");
-  assert.ok(readingSets.filter((s) => s.track === "academic").length >= 6);
-  assert.ok(readingSets.filter((s) => s.track === "general").length >= 2);
+  assert.equal(readingSets.length, 14);
+  assert.equal(new Set(readingSets.map((s) => s.id)).size, 14);
+  assert.equal(readingSets.flatMap(flatten).length, 182);
+  assert.deepEqual(readingsForTrack("all"), readingSets);
+  for (const [track, count] of [["academic", 10], ["general", 4]]) {
+    const filtered = readingsForTrack(track);
+    assert.equal(filtered.length, count);
+    assert.deepEqual(filtered, readingSets.filter((s) => s.track === track));
+  }
+  for (const set of readingSets) {
+    const tags = readingFormatTags(set);
+    assert.equal(tags.length, new Set(set.groups.map((g) => g.title)).size);
+    assert.ok(tags.every((tag) => /\p{Script=Han}/u.test(tag)));
+  }
+  for (const [id, tags] of [
+    ["ac-07-courtyard-microclimates", ["标题匹配", "判断题", "填空"]],
+    ["ac-08-portolan-charts", ["段落定位", "观点判断题", "单选"]],
+    ["ac-09-sleep-and-consolidation", ["判断题", "段落定位", "填空"]],
+    ["ac-10-underwater-soundscapes", ["标题匹配", "观点判断题", "单选", "填空"]],
+  ]) {
+    const set = readingSets.find((s) => s.id === id);
+    assert.equal(set?.track, "academic", id);
+    assert.deepEqual(new Set(readingFormatTags(set)), new Set(tags), id);
+  }
+  for (const id of ["gt-03-community-allotment", "gt-04-remote-equipment-policy"]) {
+    assert.equal(readingSets.find((s) => s.id === id)?.track, "general", id);
+  }
+});
+
+// Ignore case and punctuation when checking for borrowed questions or stretches of prose.
+const normalized = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function* phrases(text) {
+  const tokens = words(normalized(text));
+  for (let i = 0; i + 16 <= tokens.length; i++)
+    yield tokens.slice(i, i + 16).join(" ");
+}
+
+test("Practice passages meet their word limits and neither prose nor questions repeat full papers", () => {
+  const mocks = ["academic", "general"].flatMap((track) =>
+    [0, 1].flatMap((round) => mockSections(round, "reading", track)),
+  );
+  const mockPhrases = new Set(mocks.flatMap((s) => [...phrases(s.text)]));
+  const mockPrompts = new Set(mocks.flatMap((s) => s.questions.map((q) => normalized(q.prompt))));
   for (const s of readingSets) {
     assert.equal(s.minutes, 20);
-    assert.ok(!sections.has(s.id));
-    sections.add(s.id);
     assert.equal(flatten(s).length, 13, s.title);
-    const length = words(s.paragraphs.map((p) => p.text).join(" ")).length;
+    // General notices start with a section heading in capitals.
+    const body = s.paragraphs.map((p) => p.text.replace(/^[A-Z][A-Z ,'’-]+\.\s+/, ""));
+    const length = words(body.join(" ")).length;
     if (s.track === "academic")
       assert.ok(
         length >= 650 && length <= 850,
@@ -33,7 +73,7 @@ test("Reading diagnostic and practice passages remain independent of the full pa
       );
     else
       assert.ok(
-        length >= 400,
+        length >= 450,
         s.title + " should offer substantial General Training material",
       );
     assert.equal(
@@ -41,12 +81,11 @@ test("Reading diagnostic and practice passages remain independent of the full pa
       s.paragraphs.length,
     );
     for (const p of s.paragraphs) {
-      const opening = words(p.text).slice(0, 16).join(" ");
-      assert.ok(
-        !mockTexts.some((t) => typeof t === "string" && t.includes(opening)),
-        s.title + " repeats a mock passage",
-      );
+      for (const phrase of phrases(p.text))
+        assert.ok(!mockPhrases.has(phrase), s.title + " repeats mock text: " + phrase);
     }
+    for (const q of flatten(s))
+      assert.ok(!mockPrompts.has(normalized(q.prompt)), q.id + " repeats a mock question");
   }
 });
 
@@ -69,7 +108,8 @@ test("Each reading response has complete feedback and an exact highlight in its 
         q.id + " unavailable evidence",
       );
       assert.ok(
-        q.evidence.length >= 10 && q.explanation.trim() && q.paraphrase.trim(),
+        q.evidence.trim().length >= 10 && /\p{Script=Han}/u.test(q.explanation) && q.paraphrase.trim(),
+        q.id,
       );
       assert.ok(q.prompt.trim() && q.group.instruction.trim());
       assert.equal(evaluateReading(q, q.answer).correct, true, q.id);
@@ -99,6 +139,7 @@ test("Each reading response has complete feedback and an exact highlight in its 
   }
   for (const format of [
     "Identifying information",
+    "Identifying the writer's claims",
     "Matching information",
     "Matching headings",
     "Sentence completion",

@@ -97,6 +97,58 @@
   font-size: 12px;
   color: var(--green);
 }
+.practiceStatus {
+  font-size: 12px;
+  color: var(--muted);
+}
+.practiceStatus[data-state="active"] {
+  color: #84551c;
+}
+.practiceStatus[data-state="completed"] {
+  color: var(--green);
+  font-weight: 650;
+}
+.readingCard {
+  display: flex;
+  flex-direction: column;
+}
+.readingCard p {
+  margin: 0 0 14px;
+}
+.readingTypes,
+.readingCardFoot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.readingTypes {
+  margin-top: auto;
+}
+.readingTypes span {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 7px;
+  color: #4d604b;
+  font-size: 12px;
+}
+.readingCardFoot {
+  gap: 4px 12px;
+  margin-top: 13px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.readingAction {
+  margin-left: auto;
+  color: var(--green);
+}
+.readingScore {
+  color: var(--muted);
+}
+.readingScore b {
+  color: var(--ink);
+}
 .readerHeading {
   margin: 21px 0 15px;
 }
@@ -171,6 +223,11 @@
   background: #e7ec94;
   color: inherit;
   border-radius: 2px;
+}
+.paragraph #reading-evidence {
+  background: #d9ebc7;
+  box-shadow: inset 0 -2px #527842;
+  scroll-margin-block: 20px;
 }
 .readActions {
   display: flex;
@@ -290,6 +347,22 @@
 .readFeedback p {
   margin: 7px 0;
 }
+.evidencePair {
+  background: #fffef8;
+  border: 1px solid #d2d9c4;
+  border-radius: 7px;
+  padding: 10px 13px;
+  margin: 10px 0;
+}
+.evidencePair h4 {
+  color: var(--green);
+  font-size: 14px;
+  margin: 0;
+}
+.evidencePair .translationPair {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .readFeedback blockquote,
 .rowSet blockquote {
   border-left: 3px solid #8b9a66;
@@ -329,7 +402,8 @@
   margin: 10px 0;
   font-size: 13px;
 }
-.mobileReadTabs {
+.mobileReadTabs,
+.backToFeedback {
   display: none;
 }
 .labStats {
@@ -392,6 +466,9 @@
     display: flex;
     gap: 8px;
     margin-bottom: 10px;
+  }
+  .backToFeedback {
+    display: inline-block;
   }
   .readSplit[data-tab="questions"] .readPaper,
   .readSplit[data-tab="passage"] .readSide {

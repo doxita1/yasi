@@ -249,6 +249,33 @@ try {
   await (
     await import("./exam-level-browser.mjs")
   ).verifyReadingFlow(p, m, base);
+  await open(m, "accuracy");
+  const grammarCards = m.locator("[data-grammar-cards] .paperCard");
+  assert.equal(await grammarCards.count(), 28);
+  const grammarFilter = m.getByRole("button", { name: "基础与语态", exact: true });
+  await grammarFilter.click();
+  assert.equal(await grammarFilter.getAttribute("aria-pressed"), "true");
+  assert.equal(await grammarCards.count(), 6);
+  const unitCard = grammarCards.filter({ hasText: "主干识别与后置定语" });
+  assert.equal(await unitCard.getAttribute("href"), "#/accuracy/17");
+  assert.equal(await unitCard.locator(".practiceStatus").innerText(), "未开始");
+  await unitCard.click();
+  await m.locator("[data-gap]").fill("show");
+  await m.locator("[data-check]").click();
+  assert.match(await m.locator("[data-result]").innerText(), /请重新检查/);
+  await m.getByRole("link", { name: "← 全部语法练习" }).click();
+  assert.equal(await unitCard.locator(".practiceStatus").innerText(), "进行中");
+  await unitCard.click();
+  assert.equal(await m.locator("[data-gap]").inputValue(), "show");
+  await m.locator("[data-gap]").fill("shows");
+  await m.locator("[data-check]").click();
+  assert.match(await m.locator("[data-result]").innerText(), /答对/);
+  await m.locator("[data-edit]").fill("The timetable pinned beside the lifts lists the last shuttle.");
+  await m.locator("[data-transfer]").fill("The sign above the entrance shows the opening hours.");
+  await m.locator("[data-finish]").click();
+  await flush(m);
+  await m.getByRole("link", { name: "← 全部语法练习" }).click();
+  assert.equal(await unitCard.locator(".practiceStatus").innerText(), "已完成");
   await (await import("./output-browser.mjs")).verifyOutputLabFlow(p, base);
   await (await import("./input-browser-flows.mjs")).smokeInputRoutes(p, base);
   await (await import("./materials-browser.mjs")).verifyMaterialsFlow(p, base);

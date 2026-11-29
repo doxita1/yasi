@@ -1,0 +1,165 @@
+import { passage, headings, views, selectOne, gaps } from "./reading-model.js";
+
+export const soundscapes = passage(
+  "ac-10-underwater-soundscapes",
+  "What a Quiet Reef Can Tell Us",
+  "academic",
+  [
+    "Lower a microphone called a hydrophone beside a reef and leave it there until morning. Long after the last survey boat has returned to harbour, it can continue recording the crackle of animals, the passage of distant engines and the drumming of rain at the surface. A diver visiting at noon would encounter only a short stretch of this acoustic life. For a marine reserve the attraction is continuity. A recording can capture a transition, such as the beginning of a chorus at dusk, that a series of daytime visits might consistently miss.",
+    "Continuity comes at a price. A device that records without a break fills its memory and drains its battery sooner than one that sleeps between samples. A common compromise is to listen for a few minutes of every hour. Imagine, however, that a ferry passes a station on the half hour and the instrument always wakes on the hour. A month of apparently quiet samples could accumulate while the ferry kept to its timetable every day. Varying the starting minute would give the ferry a chance of being heard. It would not turn a series of short samples into a complete record.",
+    "Even a continuous recording has edges, though they cannot be marked by drawing a neat circle around the receiver. A call strong enough to be heard on a quiet morning may disappear behind an engine later in the day. The caller could have stayed in exactly the same spot. If protection measures reduce engine noise, calls from farther away might begin to register. An increase in detections could consequently occur before a single additional animal visited the reef. To use the record as evidence of population change, we need some account of how the area within listening range has changed.",
+    "Sorting the sounds is another undertaking. A computer can search weeks of material for the rising note of a particular fish and send possible matches to a listener. Checking only the clips it selects would reveal some occasions when the program mistook a different sound for the fish. It could never reveal the fish calls the program passed over. For that purpose the listener also needs a sample drawn from the rejected clips. Choosing some from windy days as well as calm ones can expose weaknesses that a test confined to the clearest recordings would leave hidden.",
+    "What, in any case, should count as an improvement? Two hours can have the same average sound level while containing quite different events. One might contain a nearly continuous hum from a generator. The other might include long quiet intervals punctuated by fish calls. If the reserve aims to protect opportunities for fish to communicate, the manager needs to know what occupies the part of the sound spectrum used for those calls, and when. I would give that description more weight than a single league table ranking reefs from loudest to quietest. A high position in the table could mean several different things.",
+    "Consider a reserve proposing to divert a seasonal sightseeing service away from one reef. It could put a recorder there before the route changes and leave it in place afterwards. But if storms usually die down just as the tourist season opens, a simple comparison between the two months would be hard to interpret. A second recorder at a comparison reef, exposed to similar weather but well clear of both the old and the new route, would help. A change confined to the first reef would deserve closer attention than a fall in noise that occurred at both.",
+    "On collecting the instruments, a technician might find that a mooring had slipped. An extra metre of cable in a field notebook could then be as important as an extra week of audio. The practical response is to keep a deployment log alongside the recordings, with entries for instrument depth, repairs and any movement discovered during recovery. Managers could consult it before deciding that an unfamiliar sequence marked the return of a species. Used in this way, listening does more than produce attractive sounds for visitors. It makes a claim about the effects of a conservation decision open to examination by someone who was never on the boat.",
+  ],
+  [
+    headings(
+      [
+        "i. The shifting reach of a fixed receiver",
+        "ii. The case for changing a ferry timetable",
+        "iii. Observing change beyond visiting hours",
+        "iv. Rainfall as the main source of reef sounds",
+        "v. A sampling rhythm that hides a routine event",
+      ],
+      [
+        [
+          "A",
+          2,
+          "A recording can capture a transition, such as the beginning of a chorus at dusk, that a series of daytime visits might consistently miss.",
+          "动物、引擎与降雨是例子。作者要解释的是持续监听如何补上白天人工巡查留下的时间空白。",
+          "observing change beyond visiting hours → capture a transition ... daytime visits might consistently miss",
+        ],
+        [
+          "B",
+          4,
+          "A month of apparently quiet samples could accumulate while the ferry kept to its timetable every day.",
+          "用间歇录音节约电量和存储空间有代价：固定时刻采样可能系统性地漏掉每天出现的渡船。",
+          "sampling rhythm → always wakes on the hour；hides a routine event → ferry kept to its timetable",
+        ],
+        [
+          "C",
+          0,
+          "If protection measures reduce engine noise, calls from farther away might begin to register.",
+          "整段讨论噪声如何改变仪器能听到的范围，进而影响对探测次数增加的判断。",
+          "shifting reach → calls from farther away might begin to register",
+        ],
+      ],
+    ),
+    views(
+      [
+        [
+          "A rise in the number of calls detected is sufficient evidence that animals have moved into a reserve.",
+          "NO",
+          "C",
+          "An increase in detections could consequently occur before a single additional animal visited the reef.",
+          "作者明确指出，背景变安静就能扩大监听范围；即使没新增个体，也可能录到更多叫声。",
+          "animals have moved into a reserve ↔ before a single additional animal visited",
+        ],
+        [
+          "Judging a detector only from its suggested matches leaves one kind of error unexamined.",
+          "YES",
+          "D",
+          "It could never reveal the fish calls the program passed over.",
+          "只核查命中的片段能发现误报，但漏掉的真实鱼叫仍在被排除的片段里。",
+          "one kind of error → the fish calls the program passed over",
+        ],
+        [
+          "For communication studies, ranking reefs by overall loudness is preferable to describing sound in the frequencies fish use.",
+          "NO",
+          "E",
+          "I would give that description more weight than a single league table ranking reefs from loudest to quietest.",
+          "作者更看重与鱼类交流频率及时段对应的描述。题干颠倒了他为两种指标排出的优先次序。",
+          "is preferable to ↔ give that description more weight than a single league table",
+        ],
+        [
+          "The writer considers a change to the sightseeing route more acceptable to tourists than a reduction in sailings.",
+          "NOT GIVEN",
+          "F",
+          "Consider a reserve proposing to divert a seasonal sightseeing service away from one reef.",
+          "作者用改线说明如何设计评估，未比较游客对改线和减班的接受程度。",
+          "a change to the sightseeing route → divert a seasonal sightseeing service；more acceptable 缺少评价",
+        ],
+      ],
+    ),
+    selectOne(
+      [
+        [
+          "What is gained by changing the minute at which intermittent recording begins?",
+          [
+            "Each recording lasts a little longer.",
+            "The receiver can tell which ferry made a sound.",
+            "An event at a fixed time is less likely to escape sampling altogether.",
+            "The recorder can dispense with gaps between samples.",
+          ],
+          2,
+          "B",
+          "Varying the starting minute would give the ferry a chance of being heard.",
+          "改变时间点可避免固定班次总落在空档里，但采样仍然是间歇性的。",
+          "an event at a fixed time → the ferry kept to its timetable",
+        ],
+        [
+          "Why does the writer describe two hours with the same average sound level?",
+          [
+            "To show that fish communicate only during quiet hours.",
+            "To illustrate how an average can conceal different patterns of sound.",
+            "To argue that generators are louder on some reefs than on others.",
+            "To establish how long a recording should last.",
+          ],
+          1,
+          "E",
+          "Two hours can have the same average sound level while containing quite different events.",
+          "持续的机械嗡声与间歇出现的鱼叫可得同一平均值，说明这个数值抹平了对交流重要的声源和时序差异。",
+          "conceal different patterns → same average ... quite different events",
+        ],
+        [
+          "Why should the second reef be clear of both sightseeing routes?",
+          [
+            "It must be quiet enough for visitors to hear the fish.",
+            "It will replace the first reef if the old route reopens.",
+            "It should receive the same boat traffic as the first reef.",
+            "It can indicate what changes when the rerouting does not directly affect a site.",
+          ],
+          3,
+          "F",
+          "A second recorder at a comparison reef, exposed to similar weather but well clear of both the old and the new route, would help.",
+          "相似天气使对照点也能反映风暴消退的影响，避开新旧航线则使它不直接受改线影响。",
+          "does not directly affect a site → well clear of both ... routes",
+        ],
+      ],
+    ),
+    gaps(
+      [
+        [
+          "To look for missed calls, the listener also samples some of the ______.",
+          "rejected clips",
+          "D",
+          "For that purpose the listener also needs a sample drawn from the rejected clips.",
+          "遗漏的真叫声在程序排除的片段中。需取样的是 rejected clips，仅写 clips 无法区分已选与已排除两类。",
+          "missed calls → fish calls the program passed over",
+        ],
+        [
+          "The weather may improve when the ______ begins, independently of any change in boat traffic.",
+          "tourist season",
+          "F",
+          "storms usually die down just as the tourist season opens",
+          "原句把风暴消退与旅游季开始联系起来，提醒应把自然季节变化作为另一种解释。",
+          "weather may improve → storms ... die down；begins → opens",
+        ],
+        [
+          "Details of instrument movement should be entered in a ______ that stays with the audio files.",
+          "deployment log",
+          "G",
+          "keep a deployment log alongside the recordings, with entries for instrument depth, repairs and any movement discovered during recovery.",
+          "题目问与录音配套保存的记录文件，包括回收时发现的仪器移动；deployment log 是文中明确的名称。",
+          "stays with the audio files → alongside the recordings",
+          [
+            "log",
+          ],
+        ],
+      ],
+      2,
+    ),
+  ],
+  "从水听器记录到海洋保护决策：识别声源、漏检与对照",
+);

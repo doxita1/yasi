@@ -1,0 +1,143 @@
+import { passage, headings, truth, gaps } from "./reading-model.js";
+
+export const courtyard = passage(
+  "ac-07-courtyard-microclimates",
+  "The Courtyard After Sunset",
+  "academic",
+  [
+    "On a summer visit to an old courtyard house, a guest arriving in the late afternoon might put a hand to a stone bench and decide that the thick surrounding walls have kept the place cool. A resident might offer a more precise explanation. That particular bench has been in shadow since breakfast. The one opposite, made of the same stone, will be too warm to sit on until after supper. The distinction matters to anyone hoping to borrow the design. What looks on a plan like a single outdoor room can contain several small climates, each available at a different hour.",
+    "The walls owe part of their effect to simple geometry. As the sun moves, a strip of shade travels across the paving. In a deep, narrow court, a high wall can keep the lower part of the opposite wall out of direct sunshine for much of the day. Yet the same high walls leave less open sky above the paving. On a clear night an exposed surface can lose heat by radiation to the sky. Raising the walls may therefore improve afternoon shade at the expense of night cooling. The balance depends on the path of the sun and on how cool the nights become.",
+    "Heavy construction adds a delay of its own. When afternoon sunlight reaches a brick seat, some of the incoming energy warms material below its surface. Hours later, when the air has cooled, the seat can still release heat. This delay is welcome where people use the court on chilly evenings. In a neighbourhood where the nights offer little relief, it can prolong discomfort. A brochure that gives only the highest air temperature of the day would miss the difference. The timing of the heat that reaches a person can matter as much as the total amount the structure takes up.",
+    "To see how a court actually works, imagine following a family through one hot day. At dawn someone rolls up the canvas stretched across the opening. Before the sun reaches the breakfast table, the cover is drawn again. When the street is noisy the door stays shut, even if opening it would bring a breeze through the court. A survey made at lunchtime might describe the canvas as a permanent roof. A drawing made at dawn might leave it out altogether. Neither record on its own captures the work that people do to alter the building hour by hour.",
+    "Water introduces a different question. Evaporation takes energy from the wet surface and can cool it, particularly when the surrounding air is dry. A shallow basin that is refilled each morning might therefore be worth testing. To find out what it contributes, a researcher could compare damp paving with a neighbouring dry patch in the same shade, measuring both at the same time. Comparing wet stones at breakfast with dry ones shortly after noon would confound the effect of the water with the movement of the sun. The comparison can reveal a local benefit without deciding whether that benefit justifies the water consumed.",
+    "Even a careful comparison needs the right instrument. A bare thermometer left in the sunshine absorbs radiation and can report a temperature above that of the air around it. To measure the air itself, an observer places the sensor inside a ventilated shield. Air can pass over it while direct sunshine is kept off. A separate instrument can then track the temperature of the paving. Recording the two values side by side helps explain how a person might walk from one end of a court to the other and feel hotter while the air reading changes very little.",
+    "For a proposed school courtyard, these observations suggest a modest first step. Before choosing the height of a wall, designers could ask the school for its timetable. A court intended for a morning assembly presents a different problem from one where children wait for a bus late in the day. The designers could then mark where shadow falls at the relevant hours and decide whether staff could operate a movable cover. A design borrowed from an old house has a better chance of working when the people who will use the new court can also inherit the routines that made the old one comfortable.",
+  ],
+  [
+    headings(
+      [
+        "i. Residents as operators of the building",
+        "ii. A daytime gain and a night-time cost",
+        "iii. The water supply as a limit on growth",
+        "iv. A patchwork within one outdoor space",
+        "v. The gradual replacement of stone by brick",
+        "vi. A time lag built into the material",
+      ],
+      [
+        [
+          "A",
+          3,
+          "What looks on a plan like a single outdoor room can contain several small climates, each available at a different hour.",
+          "两张石凳的冷热差异是在举例。末句将细节归纳为同一庭院内随时间而异的微气候。",
+          "a patchwork within one space → several small climates",
+        ],
+        [
+          "B",
+          1,
+          "Raising the walls may therefore improve afternoon shade at the expense of night cooling.",
+          "段落先交代高墙挡住白天的太阳，再以夜间可见天空减少说明代价，标题须概括这两个时段。",
+          "a daytime gain and a night-time cost → improve afternoon shade at the expense of night cooling",
+        ],
+        [
+          "C",
+          5,
+          "Hours later, when the air has cooled, the seat can still release heat.",
+          "段落沿着砖凳吸热、蓄热和放热的时间线展开，再解释延迟在不同夜温下的利弊。",
+          "a time lag → hours later ... can still release heat",
+        ],
+        [
+          "D",
+          0,
+          "Neither record on its own captures the work that people do to alter the building hour by hour.",
+          "清晨和中午的图都只显示某一瞬间，居民操作篷布和门才是段落贯穿始终的线索。",
+          "residents as operators → the work that people do to alter the building",
+        ],
+      ],
+    ),
+    truth(
+      [
+        [
+          "The two benches described at the start are made from different materials.",
+          "FALSE",
+          "A",
+          "The one opposite, made of the same stone, will be too warm to sit on until after supper.",
+          "两张石凳的材质相同。题干把受热差别改成了用料差别，与原文明示的信息冲突。",
+          "different materials ↔ made of the same stone",
+        ],
+        [
+          "Whether the brick seat's evening warmth is desirable depends on local night temperatures.",
+          "TRUE",
+          "C",
+          "This delay is welcome where people use the court on chilly evenings. In a neighbourhood where the nights offer little relief, it can prolong discomfort.",
+          "冷夜里延迟放热有好处，闷热的夜间则可能使不适持续，正好支持题干中的条件关系。",
+          "desirable → welcome；local night temperatures → chilly evenings / nights offer little relief",
+        ],
+        [
+          "The family in the example bought its canvas from a local maker.",
+          "NOT GIVEN",
+          "D",
+          "At dawn someone rolls up the canvas stretched across the opening.",
+          "文中描述如何收放篷布，未交代从哪里买或由谁制作。后文有关当地气候的信息也不能补足产地。",
+          "rolls up the canvas 只说明操作；a local maker 需要来源信息",
+        ],
+        [
+          "The proposed paving experiment keeps the time of observation constant across the two patches.",
+          "TRUE",
+          "E",
+          "a researcher could compare damp paving with a neighbouring dry patch in the same shade, measuring both at the same time.",
+          "干湿两处在同一时刻测量，避免把太阳位置的变化当成水的作用。",
+          "keeps the time ... constant → measuring both at the same time",
+        ],
+        [
+          "The basin requires ten litres of water each morning.",
+          "NOT GIVEN",
+          "E",
+          "A shallow basin that is refilled each morning might therefore be worth testing.",
+          "每天早晨补水交代了频率，却没有给出水量。仅凭水池很浅也无法计算具体体积。",
+          "ten litres 要找数量；refilled each morning 只给频率",
+        ],
+      ],
+    ),
+    gaps(
+      [
+        [
+          "On a clear night, paving exposed to the sky can shed heat by ______.",
+          "radiation",
+          "B",
+          "an exposed surface can lose heat by radiation to the sky.",
+          "by 后面填传热方式；露出的地面向天空辐射散热。",
+          "shed heat → lose heat",
+        ],
+        [
+          "The observer places the air sensor in a ______ that allows air to circulate.",
+          "ventilated shield",
+          "F",
+          "an observer places the sensor inside a ventilated shield.",
+          "既挡住直射阳光又能通风的是传感器外的防护罩；前面不定冠词已给出。",
+          "allows air to circulate → ventilated",
+          [
+            "shield",
+          ],
+        ],
+        [
+          "A second instrument measures the temperature of the ______ beneath people's feet.",
+          "paving",
+          "F",
+          "A separate instrument can then track the temperature of the paving.",
+          "第二个仪器针对脚下的铺地表面，第一个传感器才测空气。",
+          "a second instrument → a separate instrument",
+        ],
+        [
+          "Designers can establish when pupils will be outside by consulting the school's ______.",
+          "timetable",
+          "G",
+          "designers could ask the school for its timetable.",
+          "学校的时间表可以确定集会或候车的时段，再研究相应时段的阴影。",
+          "when pupils will be outside → its timetable",
+        ],
+      ],
+      2,
+    ),
+  ],
+  "传统庭院的遮阴、夜间散热与居住者的日常调节",
+);

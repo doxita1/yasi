@@ -1,6 +1,10 @@
 import { aiResponse, aiErrorText } from "./ai-response.js";
-import { readingSets } from "./reading-lab.js";
-import { esc, icon } from "./icons.js";
+import {
+  readingSets,
+  readingsForTrack,
+  readingFormatTags,
+} from "./reading-lab.js";
+import { esc } from "./icons.js";
 import { getState, saveAttempt, saveReview } from "./sync.js";
 import { cleanAnswer } from "./mock-format.js";
 import { accountFetch } from "./account-request.js";
@@ -52,98 +56,94 @@ export function evaluateReading(question, value) {
         : "判断与原文证据不一致",
   };
 }
-function marked(text, parts) {
-  const ranges = [];
-  for (const part of new Set(parts.filter(Boolean))) {
-    let start = text.indexOf(part);
-    if (start !== -1) ranges.push([start, start + part.length]);
+function marked(text, parts, evidence) {
+  const ranges = parts
+    .flatMap((part) => {
+      const start = text.indexOf(part);
+      return part && start >= 0 ? [[start, start + part.length]] : [];
+    })
+    .sort((a, b) => a[0] - b[0]);
+  function withNotes(from, to) {
+    let cursor = from, html = "";
+    for (const [start, end] of ranges) {
+      const left = Math.max(cursor, start), right = Math.min(to, end);
+      if (left >= right) continue;
+      html += esc(text.slice(cursor, left)) +
+        "<mark>" + esc(text.slice(left, right)) + "</mark>";
+      cursor = right;
+    }
+    return html + esc(text.slice(cursor, to));
   }
-  ranges.sort((a, b) => a[0] - b[0]);
-  let cursor = 0,
-    html = "";
-  for (const [s, e] of ranges) {
-    if (s < cursor) continue;
-    html +=
-      esc(text.slice(cursor, s)) + "<mark>" + esc(text.slice(s, e)) + "</mark>";
-    cursor = e;
+  const start = evidence ? text.indexOf(evidence) : -1;
+  if (start === -1) return withNotes(0, text.length);
+  // A learner's earlier markings may cover part or all of this sentence.
+  return withNotes(0, start) +
+    '<mark id="reading-evidence" tabindex="-1">' + esc(evidence) + "</mark>" +
+    withNotes(start + evidence.length, text.length);
+}
+
+function readingCard(set) {
+  const records = recordList(set);
+  const latest = records[0]?.[1];
+  const scored = records
+    .map(([, attempt]) => attempt)
+    .filter((a) => a.completed && Number.isInteger(a.correct))
+    .sort((a, b) =>
+      String(b.completedAt || b.startedAt).localeCompare(a.completedAt || a.startedAt),
+    )[0];
+  const total = allQuestions(set).length;
+  const state = latest?.completed ? "completed" : latest ? "active" : "new";
+  const [status, action] = {
+    completed: ["已完成", "看解析"],
+    active: ["进行中", "继续作答"],
+    new: ["未开始", "开始练习"],
+  }[state];
+  return `<a class="panel paperCard readingCard" href="#/reading/${esc(set.id)}">
+    <div class="sectionRow"><span class="roundNum">${set.track === "general" ? "GENERAL TRAINING" : "ACADEMIC READING"}</span>
+      <span class="practiceStatus" data-state="${state}">${status}</span></div>
+    <h2 lang="en">${esc(set.title)}</h2><p>${esc(set.subtitle)}</p>
+    <div class="readingTypes">${readingFormatTags(set).map((tag) => `<span>${esc(tag)}</span>`).join("")}</div>
+    <div class="readingCardFoot"><span class="mutedRow">${set.minutes} 分钟 · ${total} 题</span>
+      ${scored ? `<span class="readingScore">最近得分 <b>${scored.correct} / ${scored.total ?? total}</b></span>` : ""}
+      <b class="readingAction">${action} →</b></div></a>`;
+}
+
+function mountReadingCatalogue(container) {
+  const filters = { all: "全部", academic: "Academic A 类", general: "General G 类" };
+  container.innerHTML = `<header class="pageHead"><div><span class="eyebrow">IELTS READING</span>
+    <h1>阅读训练</h1><p>整篇限时作答。交卷后可逐题对照同义替换与原文证据。</p></div></header>
+    <div class="filters" role="group" aria-label="阅读方向">${Object.entries(filters)
+      .map(([key, label]) => `<button class="pill" data-filter="${key}">${label}</button>`)
+      .join("")}</div><div class="weeksGrid" data-reading-cards></div>`;
+  const cards = container.querySelector("[data-reading-cards]");
+  function show(track) {
+    for (const button of container.querySelectorAll("[data-filter]")) {
+      const selected = button.dataset.filter === track;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+    cards.innerHTML = readingsForTrack(track).map(readingCard).join("");
   }
-  return html + esc(text.slice(cursor));
+  function filter(event) {
+    const button = event.target.closest("[data-filter]");
+    if (button) show(button.dataset.filter);
+  }
+  show("all");
+  container.addEventListener("click", filter);
+  return () => container.removeEventListener("click", filter);
 }
-function stageTags(set) {
-  return set.groups.map((g) => g.title).join(" / ");
-}
+
 export function firstReading(track) {
-  const filtered = readingSets.filter(
-    (s) => s.track === (track === "general" ? "general" : "academic"),
-  );
+  const filtered = readingsForTrack(track === "general" ? "general" : "academic");
   return (
     filtered.find((s) => !recordList(s).some(([, r]) => r.completed)) ||
     filtered[0] ||
     readingSets[0]
   );
 }
-export function mountReadingRoom(
-  container,
-  { setId, question, attemptId, track, onNavigate },
-) {
-  let set = readingSets.find((s) => s.id === setId);
-  if (!set) {
-    let filter = track === "general" ? "general" : "academic";
-    const render = () => {
-      container.innerHTML =
-        '<header class="pageHead"><div><span class="eyebrow">IELTS READING</span><h1>阅读训练</h1><p>整篇限时作答。交卷后按题型复盘，可直接跳回证据段。</p></div></header><div class="filters">' +
-        ["academic", "general"]
-          .map(
-            (k) =>
-              '<button class="pill ' +
-              (k === filter ? "active" : "") +
-              '" data-filter="' +
-              k +
-              '">' +
-              (k === "general" ? "G 类培训" : "A 类学术") +
-              "</button>",
-          )
-          .join("") +
-        '</div><div class="weeksGrid">' +
-        readingSets
-          .filter((s) => s.track === filter)
-          .map((s) => {
-            const n = allQuestions(s).length,
-              h = recordList(s)[0]?.[1];
-            return (
-              '<a class="panel paperCard" href="#/reading/' +
-              esc(s.id) +
-              '"><span class="roundNum">' +
-              (s.track === "general"
-                ? "GENERAL TRAINING"
-                : "ACADEMIC READING") +
-              "</span><h2>" +
-              esc(s.title) +
-              "</h2><p>" +
-              esc(s.subtitle || stageTags(s)) +
-              '</p><div class="sectionRow"><span class="mutedRow">' +
-              s.minutes +
-              " 分钟 · " +
-              n +
-              " 题</span><b>" +
-              esc(h ? (h.completed ? "看解析" : "继续作答") : "开始练习") +
-              " →</b></div></a>"
-            );
-          })
-          .join("") +
-        "</div>";
-    };
-    const click = (e) => {
-      const k = e.target.closest("[data-filter]")?.dataset.filter;
-      if (k) {
-        filter = k;
-        render();
-      }
-    };
-    container.addEventListener("click", click);
-    render();
-    return () => container.removeEventListener("click", click);
-  }
+export function mountReadingRoom(container, { setId, question, attemptId }) {
+  const set = readingSets.find((s) => s.id === setId);
+  if (!set) return mountReadingCatalogue(container);
   const qs = allQuestions(set),
     total = qs.length,
     route = "reading/" + set.id;
@@ -158,7 +158,6 @@ export function mountReadingRoom(
     index = Math.min(total - 1, a.itemIndex || 0),
     paused = !!a.completed,
     tab = "questions",
-    selectedEvidence = "",
     lastTick = Date.now(),
     remainder = 0,
     elapsed = a.elapsedSeconds || 0,
@@ -166,7 +165,6 @@ export function mountReadingRoom(
     confirmSubmit = false;
   if (/^q\d+$/.test(question || ""))
     index = Math.min(total - 1, Math.max(0, Number(question.slice(1)) - 1));
-  if (a.completed) selectedEvidence = qs[index].evidence;
   const by = (sel) => container.querySelector(sel);
   function save(patch = {}) {
     a = saveAttempt(key, {
@@ -246,8 +244,7 @@ export function mountReadingRoom(
       0,
       checks.findIndex((r) => !r.correct),
     );
-    selectedEvidence = qs[index].evidence;
-    render();
+    render(true);
   }
   function passage() {
     return (
@@ -266,16 +263,17 @@ export function mountReadingRoom(
             '"><b>' +
             esc(p.label) +
             '</b><p lang="en">' +
-            marked(p.text, [
-              ...(a.marks?.[p.label] || []),
-              ...(a.completed && p.label === qs[index].paragraph
-                ? [selectedEvidence]
-                : []),
-            ]) +
+            marked(
+              p.text,
+              a.marks?.[p.label] || [],
+              a.completed && p.label === qs[index].paragraph ? qs[index].evidence : "",
+            ) +
             "</p></div>",
         )
         .join("") +
-      '</div><div class="readActions"><button class="pill" data-act="highlight">标记所选文字</button><button class="pill" data-act="clear">清除标记</button></div></section>'
+      '</div><div class="readActions"><button class="pill" data-act="highlight">标记所选文字</button><button class="pill" data-act="clear">清除标记</button>' +
+      (a.completed ? `<button class="pill backToFeedback" data-act="feedback">返回第 ${index + 1} 题解析</button>` : "") +
+      '</div></section>'
     );
   }
   function reviewSummary() {
@@ -340,18 +338,15 @@ export function mountReadingRoom(
         esc(value(index) || "未作答") +
         "</b><br>参考答案　<b>" +
         esc(q.answer) +
-        '</b></p><blockquote lang="en">' +
+        '</b></p><div class="evidencePair"><h4>同义替换定位</h4><p class="translationPair">' +
+        esc(q.paraphrase) +
+        '</p><blockquote lang="en">' +
         esc(q.evidence) +
-        '</blockquote><button class="miniAction" data-act="locate">定位原文 · ' +
+        '</blockquote><button class="miniAction" data-act="locate" aria-controls="reading-evidence">定位原文 · ' +
         esc(q.paragraph) +
-        " 段 →</button><p>" +
+        " 段 →</button></div><p>" +
         esc(q.explanation) +
         "</p>" +
-        (q.paraphrase
-          ? '<p class="translationPair"><b>同义替换</b> ' +
-            esc(q.paraphrase) +
-            "</p>"
-          : "") +
         '<button data-act="ask-coach" class="pill">向 AI 追问这道题</button><p class="formStatus" data-coach></p></div>'
       : "";
     return (
@@ -385,7 +380,7 @@ export function mountReadingRoom(
       "</textarea></details></div></section>"
     );
   }
-  function render() {
+  function render(followEvidence = false) {
     if (disposed) return;
     const panel = by("[data-passage]"),
       scroll = panel?.scrollTop || 0;
@@ -454,13 +449,21 @@ export function mountReadingRoom(
         ? '<button class="miniAction" data-act="wrong">下一道错题 →</button>'
         : "") +
       '</section></div></div><p class="pageNote">原创练习 · <a target="_blank" rel="noreferrer" href="https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-reading">官方题型说明 ↗</a></p>';
-    if (by("[data-passage]")) by("[data-passage]").scrollTop = scroll;
+    const article = by("[data-passage]");
+    article.scrollTop = scroll;
+    if (followEvidence && article.clientHeight) {
+      const evidence = by("#reading-evidence");
+      if (evidence) {
+        const rect = evidence.getBoundingClientRect();
+        article.scrollTop += rect.top - article.getBoundingClientRect().top -
+          Math.max(0, (article.clientHeight - rect.height) / 2);
+      }
+    }
   }
   function select(i) {
     index = Math.max(0, Math.min(total - 1, i));
-    selectedEvidence = a.completed ? qs[index].evidence : "";
     save();
-    render();
+    render(true);
   }
   async function click(e) {
     const el = e.target.closest("button");
@@ -471,7 +474,7 @@ export function mountReadingRoom(
     }
     if (el.dataset.tab) {
       tab = el.dataset.tab;
-      render();
+      render(true);
       return;
     }
     switch (el.dataset.act) {
@@ -505,14 +508,17 @@ export function mountReadingRoom(
         break;
       case "locate": {
         tab = "passage";
-        selectedEvidence = qs[index].evidence;
         render();
-        const p = [...container.querySelectorAll("[data-par]")].find(
-          (el) => el.dataset.par === qs[index].paragraph,
-        );
-        p?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        const evidence = by("#reading-evidence");
+        evidence?.focus({ preventScroll: true });
+        evidence?.scrollIntoView({ block: "center" });
         break;
       }
+      case "feedback":
+        tab = "questions";
+        render();
+        by('[data-act="locate"]')?.focus();
+        break;
       case "highlight": {
         const sel = window.getSelection();
         const para = sel?.anchorNode?.parentElement?.closest("[data-par]"),
@@ -555,7 +561,6 @@ export function mountReadingRoom(
         elapsed = 0;
         remainder = 0;
         paused = false;
-        selectedEvidence = "";
         lastTick = Date.now();
         save();
         render();
@@ -617,7 +622,7 @@ export function mountReadingRoom(
   container.addEventListener("click", click);
   container.addEventListener("input", input);
   if (!a.startedAt) save();
-  render();
+  render(true);
   return () => {
     away();
     disposed = true;
