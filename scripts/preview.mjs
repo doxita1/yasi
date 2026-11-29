@@ -43,25 +43,30 @@ const root = fileURLToPath(new URL("../", import.meta.url)),
   pub = path.join(root, "public");
 await mkdir(data, { recursive: true });
 const sql = new DatabaseSync(path.join(data, "preview.sqlite"));
+sql.exec("PRAGMA busy_timeout = 5000");
 sql.exec("CREATE TABLE IF NOT EXISTS local_migrations (name TEXT PRIMARY KEY)");
 const journal = JSON.parse(
   await readFile(path.join(root, "drizzle/meta/_journal.json"), "utf8"),
 );
 for (const entry of journal.entries) {
-  if (
-    !sql.prepare("SELECT 1 FROM local_migrations WHERE name=?").get(entry.tag)
-  ) {
-    sql.exec("BEGIN");
-    try {
-      sql.exec(
-        await readFile(path.join(root, "drizzle", entry.tag + ".sql"), "utf8"),
-      );
+  sql.exec("BEGIN IMMEDIATE");
+  try {
+    if (!sql.prepare("SELECT 1 FROM local_migrations WHERE name=?").get(entry.tag)) {
+      let migration = await readFile(path.join(root, "drizzle", entry.tag + ".sql"), "utf8");
+      // Imported previews can have application tables before the local journal.
+      if (entry.tag === "0000_learning")
+        migration = migration.replace(/^CREATE TABLE /gm, "CREATE TABLE IF NOT EXISTS ");
+      if (entry.tag === "0001_deep_model" &&
+          sql.prepare("SELECT 1 FROM pragma_table_info('ai_config') WHERE name='deep_model'").get())
+        migration = "";
+      // 0003 handles existing option columns itself, just as it does on D1.
+      if (migration) sql.exec(migration);
       sql.prepare("INSERT INTO local_migrations VALUES (?)").run(entry.tag);
-      sql.exec("COMMIT");
-    } catch (e) {
-      sql.exec("ROLLBACK");
-      throw e;
     }
+    sql.exec("COMMIT");
+  } catch (e) {
+    sql.exec("ROLLBACK");
+    throw e;
   }
 }
 const keyFile = path.join(data, "vault-key");

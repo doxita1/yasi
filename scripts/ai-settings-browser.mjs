@@ -39,6 +39,11 @@ export async function verifyAiSettings(page, base) {
   ];
   const pattern = "**/api/ai/**";
   const output = page.locator("#aiForm output");
+  const aiForm = page.locator("#aiForm");
+  const modelPreset = aiForm.locator("[name=modelPreset]");
+  const deepPreset = aiForm.locator("[name=deepPreset]");
+  const effort = aiForm.locator("[name=reasoningEffort]");
+  const fast = aiForm.getByRole("switch", { name: "优先启用 Fast 极速通道" });
   await page.route(pattern, async (route) => {
     const req = route.request(),
       path = new URL(req.url()).pathname;
@@ -53,16 +58,22 @@ export async function verifyAiSettings(page, base) {
     } else if (req.method() !== "GET") {
       const data = req.postDataJSON(),
         provider = data.provider;
-      calls.push({ path, provider, depth: data.depth });
+      calls.push({ path, provider, depth: data.depth, hasKey: Object.hasOwn(data, "apiKey") });
       if (path === "/api/ai/settings") {
         settings.provider = provider;
         settings.providers[provider] = {
           model: data.model,
           deepModel: data.deepModel,
-          configured: true,
+          reasoningEffort: data.reasoningEffort,
+          fastMode: data.fastMode,
+          configured: Boolean(data.apiKey) || settings.providers[provider].configured,
         };
       } else if (path === "/api/ai/test") {
-        if (data.depth === "deep") {
+        const saved = settings.providers[provider];
+        assert.ok(["daily", "deep"].includes(data.depth));
+        assert.equal(data.reasoningEffort, saved.reasoningEffort);
+        assert.equal(data.fastMode, saved.fastMode);
+        if (data.depth === "deep" && saved.deepModel === "openai-deep-fixture") {
           status = 502;
           body = {
             error: "upstream_quota",
@@ -72,7 +83,12 @@ export async function verifyAiSettings(page, base) {
           };
         } else
           body = {
-            model: settings.providers[provider].model,
+            provider, model: data.depth === "deep" ? saved.deepModel : saved.model,
+            servedModel: data.depth === "deep" ? saved.deepModel + "-snapshot" : undefined,
+            reasoningEffort: provider === "ark" && ["xhigh", "max"].includes(saved.reasoningEffort)
+              ? "high" : saved.reasoningEffort,
+            fastMode: saved.fastMode,
+            serviceTier: provider === "ark" ? null : saved.fastMode ? "priority" : "default",
             text: "She goes to work on Monday. 第三人称单数。",
           };
       } else throw Error("unexpected AI request path");
@@ -127,14 +143,22 @@ export async function verifyAiSettings(page, base) {
     assert.equal(calls.length, 0);
     await page.locator("[data-action=switch-openai]").click();
     assert.equal(await page.locator("[name=provider]").inputValue(), "openai");
+    assert.equal(await modelPreset.inputValue(), "custom");
+    assert.equal(await modelPreset.locator("option").last().innerText(), "自定义模型 ID");
+    assert.equal(await deepPreset.inputValue(), "custom");
+    await modelPreset.selectOption("gpt-6-luna");
+    assert.equal(await page.locator("[name=model]").isVisible(), false);
+    await modelPreset.selectOption("custom");
     await page.locator("[name=model]").fill("chosen-test-model");
+    await effort.selectOption("xhigh");
+    await fast.check();
     await page.locator("[data-action=test]").click();
     await page.waitForFunction(() =>
       document
         .querySelector("#aiForm output")
         ?.textContent.includes("纠错测试成功"),
     );
-    assert.match(await output.innerText(), /chosen-test-model/);
+    assert.match(await output.innerText(), /chosen-test-model.*推理强度 xhigh.*已命中 Fast/);
     assert.equal(await field.inputValue(), "");
     assert.deepEqual(
       calls.map((c) => c.provider),
@@ -150,6 +174,64 @@ export async function verifyAiSettings(page, base) {
     assert.equal(calls.at(-1).depth, "deep");
     await field.fill("fictional-invalid-key\\");
     assert.match(await output.innerText(), /反斜线/);
+    await field.fill("");
+    await modelPreset.selectOption("gpt-5.4-mini");
+    await deepPreset.selectOption("gpt-6.1-terra");
+    await effort.selectOption("high");
+    await fast.uncheck();
+    await page.locator("[data-action=test-deep]").click();
+    await output.filter({ hasText: "纠错测试成功" }).waitFor();
+    assert.match(await output.innerText(), /gpt-6\.1-terra-snapshot（所选 gpt-6\.1-terra）.*推理强度 high.*Fast 已关闭/);
+    assert.equal(calls.at(-2).hasKey, false, "changing the models keeps the encrypted key");
+    assert.equal(settings.providers.openai.model, "gpt-5.4-mini");
+    await deepPreset.selectOption("custom");
+    await aiForm.locator("[name=deep]").fill("my-deep-endpoint");
+    await effort.selectOption("max");
+    await fast.check();
+    await aiForm.getByRole("button", { name: "保存 AI 配置" }).click();
+    await output.filter({ hasText: "已保存" }).waitFor();
+    await page.reload();
+    await aiForm.getByPlaceholder("已配置 · 留空可保留原密钥").waitFor();
+    assert.equal(await field.inputValue(), "");
+    assert.equal(await modelPreset.inputValue(), "gpt-5.4-mini");
+    assert.equal(await deepPreset.inputValue(), "custom");
+    assert.equal(await aiForm.locator("[name=deep]").inputValue(), "my-deep-endpoint");
+    assert.equal(await effort.inputValue(), "max");
+    assert.equal(await fast.isChecked(), true);
+
+    const previousViewport = page.viewportSize();
+    const previousTheme = await page.locator("html").getAttribute("data-theme") || "paper";
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const theme of ["paper", "mint", "night"]) {
+        await page.locator(`.themeChoice[data-value="${theme}"]`).click();
+        assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+        const overflow = await page.evaluate(() => {
+          const controls = document.querySelectorAll("#aiForm select, #aiForm input, #aiForm .aiFastCard");
+          return document.documentElement.scrollWidth > innerWidth + 1 || [...controls].some((control) => {
+            const bounds = control.getBoundingClientRect();
+            return bounds.width > 0 && (bounds.left < 0 || bounds.right > innerWidth + 1);
+          });
+        });
+        assert.equal(overflow, false, `AI settings overflow at 390px in ${theme}`);
+      }
+    } finally {
+      await page.locator(`.themeChoice[data-value="${previousTheme}"]`).click();
+      if (previousViewport) await page.setViewportSize(previousViewport);
+    }
+    await page.goto(base + "/#/settings/ai");
+    // Hash navigation refreshes account state before mounting the new form.
+    await page.locator('#main[data-route="settings/ai"] #aiForm fieldset:not(:disabled)').waitFor();
+    await aiForm.locator("[name=provider]").selectOption("ark");
+    await modelPreset.selectOption("doubao-seed-2-0-lite");
+    await deepPreset.selectOption("doubao-1-5-thinking-pro-250415");
+    assert.match(await aiForm.innerText(), /实际使用 high/);
+    await effort.selectOption("max");
+    await fast.check();
+    await field.fill("ark-fixture-key");
+    await aiForm.locator("[data-action=test]").click();
+    await output.filter({ hasText: "纠错测试成功" }).waitFor();
+    assert.match(await output.innerText(), /doubao-seed-2-0-lite.*推理强度 high（所选 max）.*Fast 未启用/);
   } finally {
     await page.unroute(pattern);
   }

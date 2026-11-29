@@ -1,16 +1,32 @@
 import assert from "node:assert/strict";
 
 async function verifyCoach(page, base) {
-  let configured = false;
+  const settings = { provider: "openai", providers: { openai: {
+    configured: false, model: "gpt-6-luna", deepModel: "my-deep-model",
+    reasoningEffort: "medium", fastMode: true,
+  } } };
+  const savedSettings = [];
   const requests = [];
-  await page.route("**/api/ai/settings", (route) => route.fulfill({
-    json: { provider: "openai", providers: { openai: { configured } } },
-  }));
+  await page.route("**/api/ai/settings", (route) => {
+    if (route.request().method() === "PUT") {
+      const data = route.request().postDataJSON();
+      savedSettings.push(data);
+      settings.depth = data.depth;
+      Object.assign(settings.providers[data.provider], {
+        reasoningEffort: data.reasoningEffort, fastMode: data.fastMode,
+      });
+    }
+    return route.fulfill({ json: settings });
+  });
   await page.route("**/api/ai", (route) => {
-    requests.push(route.request().postDataJSON());
+    const data = route.request().postDataJSON();
+    requests.push(data);
     return route.fulfill({ json: {
-      text: JSON.stringify({ sections: [{ title: "主句", quote: "The survey found a change.", text: "found 是主句谓语。" }] }),
-      provider: "openai", model: "test-model",
+      text: data.task === "conversation"
+        ? JSON.stringify({ reply: "How did you do that?", hint: "We cut the wait in half." })
+        : JSON.stringify({ sections: [{ title: "主句", quote: "The survey found a change.", text: "found 是主句谓语。" }] }),
+      provider: data.provider, model: data.depth === "deep" ? "my-deep-model" : "gpt-6-luna",
+      reasoningEffort: data.reasoningEffort, fastMode: data.fastMode, serviceTier: data.fastMode ? "priority" : null,
     } });
   });
   try {
@@ -18,13 +34,25 @@ async function verifyCoach(page, base) {
     const mode = (name) => page.locator(`[data-coach-mode="${name}"]`);
     const run = page.locator("[data-coach-submit]");
     const input = page.locator("[data-coach-input]");
+    const bar = page.locator("[data-coach-quick]");
+    const depth = bar.getByLabel("模型档位");
+    const effort = bar.getByLabel("推理强度");
+    const fast = bar.getByRole("switch", { name: "Fast 极速" });
+    const sync = bar.getByLabel("存为默认");
     await input.waitFor();
+    const localLink = bar.getByRole("link", { name: /OpenAI 未配置.*本地分析可用/ });
+    await localLink.waitFor();
+    assert.equal(await localLink.getAttribute("href"), "#/settings/ai");
+    assert.equal(await depth.inputValue(), "daily");
+    assert.equal(await effort.inputValue(), "medium");
+    assert.ok(await fast.isChecked());
     assert.equal(await page.locator("[data-coach-example]").count(), 6);
     await page.locator('[data-coach-example="1"]').click();
     await run.click();
     await page.locator("[data-coach-status]").filter({ hasText: "已更新" }).waitFor();
     assert.match(await page.locator("[data-coach-result]").innerText(), /survey/i);
     await mode("polish").click();
+    assert.equal(await depth.inputValue(), "deep");
     await page.locator("[data-coach-genre]").selectOption("email");
     await page.locator("[data-coach-sample]").click();
     await run.click();
@@ -45,9 +73,14 @@ async function verifyCoach(page, base) {
     await mode("diagnose").click();
     await page.locator("[data-coach-result] a").first().waitFor();
     assert.equal(requests.length, 0);
-    configured = true;
+    settings.providers.openai.configured = true;
     await page.reload();
-    await page.locator("[data-coach-example]").first().waitFor();
+    await bar.getByRole("link", { name: /OpenAI 已配置/ }).waitFor();
+    await depth.selectOption("deep");
+    await effort.selectOption("max");
+    await fast.uncheck();
+    await bar.getByRole("button", { name: "应用" }).click();
+    assert.equal(await bar.locator("[data-coach-model]").innerText(), "my-deep-model");
     await input.fill("The survey, which lasted ten years, found a change.");
     await run.click();
     await page.getByText("found 是主句谓语。").waitFor();
@@ -55,6 +88,51 @@ async function verifyCoach(page, base) {
     assert.equal(requests[0].task, "sentence");
     assert.match(requests[0].input, /ten years/);
     assert.equal(requests[0].provider, "openai");
+    assert.equal(savedSettings.length, 0);
+    for (const task of ["polish", "conversation", "diagnose"]) {
+      await mode(task).click();
+      if (task !== "diagnose") {
+        await input.fill("We improved the service by listening to our customers.");
+        await run.click();
+      }
+      await page.locator("[data-coach-result]").getByText(/OpenAI 私教反馈/).waitFor();
+    }
+    assert.deepEqual(requests.map(({ task, depth, reasoningEffort, fastMode }) =>
+      [task, depth, reasoningEffort, fastMode]),
+    ["sentence", "polish", "conversation", "diagnose"].map(task => [task, "deep", "max", false]));
+    await page.reload();
+    await bar.getByRole("link", { name: /OpenAI 已配置/ }).waitFor();
+    assert.equal(await depth.inputValue(), "daily");
+    assert.equal(await effort.inputValue(), "medium");
+    assert.ok(await fast.isChecked());
+
+    await depth.selectOption("deep");
+    await effort.selectOption("high");
+    await sync.check();
+    await bar.getByRole("button", { name: "应用" }).click();
+    await bar.getByRole("status").filter({ hasText: "已保存默认偏好" }).waitFor();
+    assert.deepEqual(savedSettings, [{ provider: "openai", depth: "deep", reasoningEffort: "high", fastMode: true }]);
+    await bar.getByRole("link").click();
+    await page.waitForFunction(() => document.querySelector("#aiForm [name=reasoningEffort]")?.value === "high");
+    assert.ok(await page.locator("#aiForm [name=fastMode]").isChecked());
+    await page.goto(base + "/#/coach");
+    await bar.getByRole("link", { name: /OpenAI 已配置/ }).waitFor();
+    assert.equal(await depth.inputValue(), "deep");
+    assert.equal(await effort.inputValue(), "high");
+    assert.ok(await fast.isChecked());
+    await run.click();
+    await page.locator("[data-coach-result]").getByText(/my-deep-model.*high.*Fast 优先通道/).waitFor();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const theme of ["paper", "mint", "night"]) {
+      await page.evaluate(async theme => (await import("/theme.js")).setAppearance({ theme }), theme);
+      assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), theme + " 工坊页面溢出");
+      for (const control of [depth, effort, fast, sync, bar.getByRole("button", { name: "应用" })]) {
+        const rect = await control.boundingBox();
+        assert.ok(rect && rect.width > 0 && rect.x >= 0 && rect.x + rect.width <= 390, theme + " 工坊控件超出屏幕");
+      }
+    }
   } finally {
     await page.unroute("**/api/ai/settings");
     await page.unroute("**/api/ai");

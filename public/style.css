@@ -1036,7 +1036,105 @@ input:focus-visible {
 }
 .settingGrid .panel {
   align-self: start;
+  min-width: 0;
 }
+.aiSettingsForm, .aiSettingsForm fieldset, .aiSettingsForm label, .aiModelField {
+  min-width: 0;
+}
+.aiSettingsForm fieldset {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.aiProviderStatus, .aiResourceLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.aiProviderStatus {
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .8rem;
+}
+.aiProviderStatus strong { display: inline-flex; align-items: center; gap: 6px; }
+.aiProviderStatus strong::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.aiProviderStatus strong.configured { color: var(--green); }
+.aiModelGroup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.aiModelField { display: grid; gap: 8px; }
+.aiModelField select, .aiCustomModel input {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, Consolas, var(--letter);
+}
+.aiCustomModel {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line-strong);
+  animation: revealAiModel .16s ease-out;
+}
+@keyframes revealAiModel {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.aiCustomModel label, .aiFieldHelp, .aiFastCard small {
+  font-size: .76rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+.aiSettingsForm label.aiFastCard {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  padding: 12px 14px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.aiSettingsForm .aiFastCard:has(:checked) { border-color: var(--green); background: var(--green-soft); }
+.aiFastCard span { display: grid; }
+.aiFastCard > small { grid-column: 1 / -1; }
+.aiFastCard input[type="checkbox"] {
+  appearance: none;
+  width: 2.65rem;
+  height: 1.55rem;
+  border: 1px solid var(--muted);
+  border-radius: 1rem;
+  margin: 0;
+  padding: 0;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.aiFastCard input::before {
+  content: "";
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: calc(.25rem - 1px);
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform .16s;
+}
+.aiFastCard input:checked { background: var(--green); border-color: var(--green); }
+.aiFastCard input:checked::before { transform: translateX(1.1rem); background: var(--on-green); }
+.aiConnection { display: grid; gap: 7px; }
+.aiSettingsForm .formStatus, .aiConnection { overflow-wrap: anywhere; }
+.aiSettingsForm .pageNote { margin: 0; }
+.aiResourceLinks a { color: var(--green); text-decoration: underline; text-underline-offset: .15em; }
 .appearanceCard {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(204px, .85fr);

@@ -1,17 +1,16 @@
 import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, requireMethod, digest, seal, unseal } from "./api-shared.js";
 import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
+import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
 
 // The hosted Sites gateway establishes the identity header. Never forward client-supplied
 // identity headers to this worker from a public proxy or an unauthenticated local preview.
 const providerConfig = {
   ark: {
-    model: "doubao-seed-2-1-lite-260915",
-    deepModel: "doubao-seed-2-1-pro-260915",
+    ...AI_MODEL_OPTIONS.ark,
     url: "https://ark.cn-beijing.volces.com/api/v3/responses",
   },
   openai: {
-    model: "gpt-6-luna",
-    deepModel: "gpt-6.2-sol",
+    ...AI_MODEL_OPTIONS.openai,
     url: "https://api.openai.com/v1/responses",
   },
 };
@@ -56,37 +55,68 @@ function verifyOrigin(request, url) {
     fail(403, "cross_origin");
 }
 function selectProvider(name) {
-  if (!Object.hasOwn(providerConfig, name)) fail(400, "unknown_provider");
+  if (typeof name !== "string" || !Object.hasOwn(providerConfig, name))
+    fail(400, "unknown_provider");
   return name;
+}
+const modelDepths = ["daily", "deep"];
+const modelIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/;
+function validateDepth(depth) {
+  if (depth !== undefined && !modelDepths.includes(depth)) fail(400, "invalid_depth");
+}
+function validateModelOptions(data) {
+  validateDepth(data.depth);
+  if (data.reasoningEffort !== undefined &&
+      !AI_MODEL_OPTIONS.openai.reasoningEfforts.includes(data.reasoningEffort))
+    fail(400, "invalid_reasoning_effort");
+  if (data.fastMode !== undefined && typeof data.fastMode !== "boolean")
+    fail(400, "invalid_fast_mode");
+}
+async function accountModelSelection(db, user) {
+  const selection = await one(db, `SELECT
+    (SELECT provider FROM ai_selection WHERE owner=?1) AS provider,
+    (SELECT json_extract(value,'$.coachDepth') FROM progress WHERE owner=?1 AND k='profile') AS depth`, user);
+  return {
+    provider: selection?.provider || "ark",
+    depth: modelDepths.includes(selection?.depth) ? selection.depth : null,
+  };
 }
 async function settings(db, user) {
   const [preferences, selected] = await Promise.all([
     rows(
       db,
-      "SELECT provider, model, deep_model, (secret IS NOT NULL) AS configured FROM ai_config WHERE owner = ?",
+      "SELECT provider, model, deep_model, reasoning_effort, fast_mode, (secret IS NOT NULL) AS configured FROM ai_config WHERE owner = ?",
       user,
     ),
-    one(db, "SELECT provider FROM ai_selection WHERE owner = ?", user),
+    accountModelSelection(db, user),
   ]);
   const providers = Object.fromEntries(
     Object.entries(providerConfig).map(([name, defaults]) => [
       name,
       {
         configured: false,
-        model: defaults.model,
-        deepModel: defaults.deepModel,
+        model: defaults.presets.daily[0],
+        deepModel: defaults.presets.deep[0],
+        reasoningEffort: "auto",
+        fastMode: false,
+        presets: defaults.presets,
+        reasoningEfforts: defaults.reasoningEfforts,
+        supportsFastMode: defaults.supportsFastMode,
       },
     ]),
   );
   for (const pref of preferences) {
     if (Object.hasOwn(providers, pref.provider))
       providers[pref.provider] = {
+        ...providers[pref.provider],
         model: pref.model,
-        deepModel: pref.deep_model || providerConfig[pref.provider].deepModel,
+        deepModel: pref.deep_model || providers[pref.provider].deepModel,
+        reasoningEffort: pref.reasoning_effort,
+        fastMode: !!pref.fast_mode,
         configured: !!pref.configured,
       };
   }
-  return { provider: selected?.provider || "ark", providers };
+  return { ...selected, providers };
 }
 async function getState(db, user) {
   const [progress, attempts, drafts, conflicts, audio, config] =
@@ -281,6 +311,7 @@ async function mergeProgress(db, user, key, value) {
 function validateProfile(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     fail(400, "invalid_profile");
+  validateDepth(value.coachDepth);
   if (Object.hasOwn(value, "dailyMinutes")) {
     const minutes = value.dailyMinutes;
     if (!Number.isInteger(minutes) || minutes < 5 || minutes > 180)
@@ -304,6 +335,13 @@ function validateProfile(value) {
       fail(400, "invalid_focus_skills");
   }
 }
+function profileUpdate(db, user, value, patch = value) {
+  // Older clients write smaller profiles. Merge only the fields edited on this device.
+  return stmt(db,
+    "INSERT INTO progress(owner,k,value) VALUES(?,'profile',?) ON CONFLICT(owner,k) DO UPDATE SET value=json_patch(progress.value,?)",
+    user, JSON.stringify(value), JSON.stringify(patch),
+  );
+}
 async function progress(request, db, user, key) {
   const data = await body(request);
   if (!Object.hasOwn(data, "value")) fail(400, "missing_value");
@@ -316,12 +354,7 @@ async function progress(request, db, user, key) {
         fail(400, "invalid_profile_fields");
       patch = Object.fromEntries(data.fields.map(field => [field, data.value[field]]));
     }
-    // Keep plan preferences when an older client writes its smaller profile.
-    // On concurrent updates, change only the fields edited on this device.
-    await stmt(db,
-      "INSERT INTO progress(owner,k,value) VALUES(?,?,?) ON CONFLICT(owner,k) DO UPDATE SET value=json_patch(progress.value,?)",
-      user, key, JSON.stringify(data.value), JSON.stringify(patch),
-    ).run();
+    await profileUpdate(db, user, data.value, patch).run();
     return json({ key, value: data.value });
   }
   if (key.startsWith("focus.")) {
@@ -423,11 +456,12 @@ async function saveDraft(request, db, user, key) {
 async function updateSettings(request, env, user) {
   const data = await body(request);
   const provider = selectProvider(data.provider);
+  validateModelOptions(data);
   for (const model of [data.model, data.deepModel]) {
     if (
       model !== undefined &&
       (typeof model !== "string" ||
-        !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(model))
+        !modelIdPattern.test(model))
     )
       fail(400, "invalid_model");
   }
@@ -438,17 +472,26 @@ async function updateSettings(request, env, user) {
     validateProviderKey(provider, data.apiKey);
     secret = await seal(env, user, provider, data.apiKey);
   }
-  await env.DB.batch([
+  const fastMode = data.fastMode === undefined ? null : Number(data.fastMode);
+  const changes = [
     stmt(
       env.DB,
-      "INSERT INTO ai_config(owner,provider,model,deep_model,secret) VALUES(?,?,?,?,?) ON CONFLICT(owner,provider) DO UPDATE SET model=COALESCE(?,ai_config.model),deep_model=COALESCE(?,ai_config.deep_model),secret=CASE WHEN ? THEN excluded.secret ELSE ai_config.secret END",
+      `INSERT INTO ai_config(owner,provider,model,deep_model,secret,reasoning_effort,fast_mode)
+       VALUES(?1,?2,COALESCE(?3,?4),?5,?6,COALESCE(?7,'auto'),COALESCE(?8,0))
+       ON CONFLICT(owner,provider) DO UPDATE SET
+         model=COALESCE(?3,ai_config.model),
+         deep_model=COALESCE(?5,ai_config.deep_model),
+         secret=CASE WHEN ?9 THEN excluded.secret ELSE ai_config.secret END,
+         reasoning_effort=COALESCE(?7,ai_config.reasoning_effort),
+         fast_mode=COALESCE(?8,ai_config.fast_mode)`,
       user,
       provider,
-      data.model || providerConfig[provider].model,
+      data.model ?? null,
+      providerConfig[provider].presets.daily[0],
       data.deepModel || null,
       secret,
-      data.model || null,
-      data.deepModel || null,
+      data.reasoningEffort ?? null,
+      fastMode,
       Number(updateKey),
     ),
     stmt(
@@ -457,7 +500,10 @@ async function updateSettings(request, env, user) {
       user,
       provider,
     ),
-  ]);
+  ];
+  if (data.depth !== undefined)
+    changes.push(profileUpdate(env.DB, user, { coachDepth: data.depth }));
+  await env.DB.batch(changes);
   return json(await settings(env.DB, user));
 }
 function validateProviderKey(provider, key) {
@@ -472,11 +518,24 @@ function validateProviderKey(provider, key) {
 }
 
 function rejectProvider(status, error, provider, model, details = {}) {
-  // Upstream message strings can contain fragments of credentials. Return only our codes.
+  // Upstream errors can echo credentials. Only use them to select our own diagnostics.
   const signature = [error?.code, error?.type]
     .filter((part) => typeof part === "string")
     .join(" ")
     .toLowerCase();
+  if (status === 400) {
+    const parameters = [error?.param, signature, error?.message, error]
+      .filter((part) => typeof part === "string").join(" ");
+    const info = { providerStatus: status, provider, model, ...details };
+    if (error?.param === "reasoning" || /reasoning[\W_]*effort|['"]reasoning['"]/i.test(parameters))
+      fail(502, "upstream_reasoning_effort", {
+        ...info, message: "当前模型拒绝了推理强度参数。请将推理强度切回自动（auto）后重试。",
+      });
+    if (/service[\s_-]*tier/i.test(parameters))
+      fail(502, "upstream_service_tier", {
+        ...info, message: "当前模型或账号不支持此服务档位。请关闭 Fast 极速通道后重试。",
+      });
+  }
   let code;
   if (
     /unsupported_country|country.*not_supported|region.*not_supported/.test(
@@ -591,7 +650,7 @@ async function postToProvider(url, headers, payload, timeoutMs, details) {
   } catch {
     // Non-JSON gateway responses are classified by the caller using the HTTP status.
   }
-  return { response, content };
+  return { response, content, plainError: response.status === 400 && !content ? text : undefined };
 }
 export async function checkOpenAINetwork() {
   const provider = "openai";
@@ -638,6 +697,9 @@ export async function checkOpenAINetwork() {
 async function coach(request, env, user, path) {
   const testing = path === "/api/ai/test";
   const data = await body(request);
+  // The original settings page and workshop used "fast" for the daily model.
+  if (data.depth === "fast") data.depth = "daily";
+  validateModelOptions(data);
   let task = data.task,
     input = data.input;
   if (testing) {
@@ -651,21 +713,27 @@ async function coach(request, env, user, path) {
   const context = data.context ?? "";
   if (typeof context !== "string" || context.length > 18000)
     fail(400, "invalid_context");
-  const pref = data.provider || (await settings(env.DB, user)).provider;
-  const provider = selectProvider(pref);
+  const selected = data.provider === undefined || data.depth === undefined
+    ? await accountModelSelection(env.DB, user) : null;
+  const provider = selectProvider(data.provider ?? selected?.provider);
+  const depth = data.depth ?? selected?.depth ?? "daily";
   const stored = await one(
     env.DB,
-    "SELECT model,deep_model,secret FROM ai_config WHERE owner=? AND provider=?",
+    "SELECT model,deep_model,secret,reasoning_effort,fast_mode FROM ai_config WHERE owner=? AND provider=?",
     user,
     provider,
   );
   if (!stored?.secret) fail(409, "provider_not_configured");
   const apiKey = await unseal(env, user, provider, stored.secret);
   validateProviderKey(provider, apiKey);
+  const config = providerConfig[provider];
   const model =
-    data.depth === "deep"
-      ? stored.deep_model || providerConfig[provider].deepModel
+    depth === "deep"
+      ? stored.deep_model || config.presets.deep[0]
       : stored.model;
+  const requestedEffort = data.reasoningEffort ?? stored.reasoning_effort;
+  const reasoningEffort = config.reasoningEfforts.includes(requestedEffort) ? requestedEffort : "high";
+  const fastMode = data.fastMode ?? Boolean(stored.fast_mode);
   const instruction = path === "/api/ai" && task === "conversation"
     ? "按练习背景给出的场景和角色陪练。延续此前对话，根据学习者最新一句的具体内容，用简短自然的英文回应并追问。只返回 JSON 对象，reply 是这一轮角色的英文回应，hint 是保留学习者本意的地道英文改说。"
     : instructions[task];
@@ -683,8 +751,8 @@ async function coach(request, env, user, path) {
       content: "练习背景或此前对话：\n" + context,
     });
   messages.push({ role: "user", content: input });
-  const { response, content: result } = await postToProvider(
-    providerConfig[provider].url,
+  const { response, content: result, plainError } = await postToProvider(
+    config.url,
     {
       "Content-Type": "application/json",
       Authorization: "Bearer " + apiKey,
@@ -694,12 +762,14 @@ async function coach(request, env, user, path) {
       input: messages,
       store: false,
       max_output_tokens: testing ? 1800 : 3500,
+      ...(reasoningEffort === "auto" ? {} : { reasoning: { effort: reasoningEffort } }),
+      ...(config.supportsFastMode && fastMode ? { service_tier: "priority" } : {}),
     },
     55000,
     { provider, model },
   );
   if (!response.ok)
-    rejectProvider(response.status, result?.error, provider, model);
+    rejectProvider(response.status, result?.error ?? result ?? plainError, provider, model);
   if (!result || typeof result !== "object")
     fail(502, "invalid_provider_response", {
       provider,
@@ -729,7 +799,14 @@ async function coach(request, env, user, path) {
     )
   )
     fail(502, "unexpected_test_response", { provider, model });
-  return json({ text, provider, model });
+  const serviceTier = config.supportsFastMode &&
+    ["auto", "default", "priority", "flex", "scale", "ultrafast"].includes(result.service_tier)
+    ? result.service_tier : null;
+  // Keep the requested model ID for existing clients. A provider may resolve
+  // an alias or an Ark endpoint to a more specific model version.
+  const servedModel = typeof result.model === "string" && result.model !== model &&
+    modelIdPattern.test(result.model) && !result.model.includes(apiKey) ? result.model : undefined;
+  return json({ text, provider, model, servedModel, reasoningEffort, fastMode, serviceTier });
 }
 async function recording(request, env, user, id) {
   if (!env.BUCKET) fail(503, "audio_storage_unavailable");
@@ -808,7 +885,7 @@ export async function handleApi(request, env) {
       requireMethod(method, ["GET"]);
       if (!env.DB || !env.BUCKET || !env.AI_VAULT_KEY)
         fail(503, "service_unavailable");
-      await env.DB.prepare("SELECT model,deep_model FROM ai_config LIMIT 0")
+      await env.DB.prepare("SELECT model,deep_model,reasoning_effort,fast_mode FROM ai_config LIMIT 0")
         .bind()
         .all();
       await env.BUCKET.head("_health/empty");

@@ -47,7 +47,11 @@ CREATE TABLE ai_config (
   model TEXT NOT NULL,
   deep_model TEXT,
   secret TEXT,
-  PRIMARY KEY (owner, provider)
+  reasoning_effort TEXT NOT NULL DEFAULT 'auto',
+  fast_mode INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (owner, provider),
+  CONSTRAINT ai_config_reasoning_effort_check CHECK (reasoning_effort IN ('auto', 'low', 'medium', 'high', 'xhigh', 'max')),
+  CONSTRAINT ai_config_fast_mode_check CHECK (fast_mode IN (0, 1))
 );
 CREATE TABLE IF NOT EXISTS notification_config (
   owner TEXT PRIMARY KEY NOT NULL,

@@ -973,7 +973,7 @@ export function mountPlayer(
           depth:
             context.length + input.length > 2000 || task === "writing"
               ? "deep"
-              : "fast",
+              : "daily",
         }),
       });
       const result = await aiResponse(r);

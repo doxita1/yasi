@@ -3,6 +3,7 @@ import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance, THEME_LABELS } from "./theme.js";
 import { mountNotifications } from "./settings-notifications.js";
+import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
 import {
   aiResponse,
   aiErrorText,
@@ -12,22 +13,24 @@ import {
 const providers = {
   ark: {
     name: "火山方舟 · 豆包",
-    short: "豆包 Seed 2.1 Lite",
-    model: "doubao-seed-2-1-lite-260915",
-    deepModel: "doubao-seed-2-1-pro-260915",
     url: "https://ark.cn-beijing.volces.com/api/v3/responses",
     pricing: "https://docs.volcengine.com/docs/ark/model-pricing?lang=zh",
     guide: "https://console.volcengine.com/ark/region:cn-beijing/apiKey",
   },
   openai: {
     name: "OpenAI 官方 GPT",
-    short: "GPT-6 Luna",
-    model: "gpt-6-luna",
-    deepModel: "gpt-6.2-sol",
     url: "https://api.openai.com/v1/responses",
     pricing: "https://developers.openai.com/api/docs/pricing",
     guide: "https://platform.openai.com/api-keys",
   },
+};
+const effortLabels = {
+  auto: "自动（由模型默认决定）",
+  low: "轻量快速（适合查词、短句）",
+  medium: "均衡思考（日常练习推荐）",
+  high: "深度推理（作文、长难句精批推荐）",
+  xhigh: "超深推理（复杂写作、疑难长句）",
+  max: "极限推理（仅高阶推理模型）",
 };
 const opt = (value, label, sel) =>
   '<option value="' +
@@ -37,6 +40,36 @@ const opt = (value, label, sel) =>
   ">" +
   esc(label) +
   "</option>";
+
+function modelField(name, label, presets, saved = presets[0]) {
+  const selected = presets.includes(saved) ? saved : "custom";
+  return `<div class="aiModelField">
+    <label>${label}<select name="${name}Preset" aria-controls="aiCustom-${name}">
+      ${presets.map((id) => opt(id, id, selected)).join("")}
+      ${opt("custom", "自定义模型 ID", selected)}
+    </select></label>
+    <div class="aiCustomModel" id="aiCustom-${name}"${selected === "custom" ? "" : " hidden"}>
+      <label>自定义${label} ID<input name="${name}" maxlength="160" required
+        spellcheck="false" autocapitalize="none" autocomplete="off"
+        placeholder="填写服务商提供的完整模型 ID"
+        value="${esc(saved)}"></label>
+    </div>
+  </div>`;
+}
+
+function testResult(result, requestedEffort) {
+  const effort = result.reasoningEffort;
+  const adjusted = effort && effort !== requestedEffort ? `（所选 ${requestedEffort}）` : "";
+  let fast = "服务商未回报通道";
+  if (result.serviceTier === "priority") fast = "已命中 Fast 极速通道（Priority）";
+  else if (result.provider === "ark") fast = "Fast 未启用（速度由豆包模型决定）";
+  else if (result.fastMode === false) fast = "Fast 已关闭";
+  else if (result.serviceTier) fast = `未命中 Fast 通道（${result.serviceTier}）`;
+  else if (result.fastMode === true) fast = "已请求 Fast，服务商未回报通道";
+  const model = result.servedModel ? `${result.servedModel}（所选 ${result.model}）` : result.model;
+  return `纠错测试成功 · ${model} · 推理强度 ${effort || "未回报"}${adjusted} · ${fast}\n${result.text}`;
+}
+
 async function request(path, method = "GET", data) {
   const response = await fetch("/api/" + path, {
     method,
@@ -192,61 +225,72 @@ export function mountSettings(container, { section } = {}) {
     form.querySelector("output").textContent = "学习目标已保存。";
   };
   const node = container.querySelector("#aiForm");
-  function paint(note = "") {
+  function paint(note = "", loading = false) {
     if (!active) return;
     const v = providers[provider],
       stored = cfg?.providers?.[provider];
+    const presets = stored?.presets ?? AI_MODEL_OPTIONS[provider].presets;
     const local = isLocalPreview();
     const host = local ? "本机预览" : "云端学习室";
-    node.innerHTML =
-      '<form class="goalForm"><p class="pageNote">' +
-      (local
-        ? "本机预览 · 配置保存在这台电脑的本地学习账号中。使用云端学习室时须在云端账号内配置。"
-        : "云端学习室 · 配置保存在当前登录账号，可跨设备使用。") +
-      "</p><p>当前所选服务商　<b>" +
-      esc(v.name) +
-      "</b>　" +
-      (stored?.configured ? "已保存密钥" : "尚未保存密钥") +
-      '</p><label>服务商<select name="provider">' +
-      Object.entries(providers)
-        .map(([k, v]) => opt(k, v.name, provider))
-        .join("") +
-      '</select></label><div class="pageNote">日常释义、语法和短对话推荐 ' +
-      v.short +
-      "。整篇作文和长对话复盘可用" +
-      (provider === "ark" ? "豆包 Seed 2.1 Pro" : " GPT-6.2 Sol") +
-      '。</div><label>官方接口<input readonly value="' +
-      esc(v.url) +
-      '"></label><label>日常模型<input name="model" required maxlength="160" value="' +
-      esc(stored?.model || v.model) +
-      '"></label><label>深度批改模型<input name="deep" required maxlength="160" value="' +
-      esc(stored?.deepModel || v.deepModel) +
-      '"></label><label>个人 API 密钥<input type="password" name="key" autocomplete="new-password" placeholder="' +
-      (stored?.configured
-        ? "已配置 · 留空可保留原密钥"
-        : "输入密钥，服务端加密保存") +
-      '"></label><div hidden><button type="button" class="btn" data-action="switch-openai">改用 OpenAI 官方接口</button></div><div class="pageNote">测试会先保存当前表单，再向所选模型发送一条纠错示例。测试和 AI 练习按服务商的输入、输出用量计费。ChatGPT 订阅与 API 单独计费。<br><a target="_blank" rel="noreferrer" href="' +
-      v.guide +
-      '">管理官方密钥 ↗</a>　<a target="_blank" rel="noreferrer" href="' +
-      v.pricing +
-      '">查看价格 ↗</a>' +
-      (provider === "openai"
-        ? '　<a target="_blank" rel="noreferrer" href="https://platform.openai.com/settings/organization/billing/overview">API 账单 ↗</a>'
-        : "") +
-      (provider === "openai"
-        ? '<p><button type="button" class="btn" data-action="network">检查网络（免密钥）</button> ' +
-          host +
-          "会匿名访问纠错使用的 <code>POST /v1/responses</code> 接口。无需密钥，不产生模型费用。</p>"
-        : "") +
-      '</div><div class="inlineBtns"><button class="btn green" type="submit">保存 AI 配置</button><button class="btn" type="button" data-action="test">测试日常模型</button><button class="btn" type="button" data-action="test-deep">测试深度模型</button>' +
-      (stored?.configured
-        ? '<button class="btn" type="button" data-action="clear">删除密钥</button>'
-        : "") +
-      '</div><output class="formStatus" aria-live="polite">' +
-      esc(note) +
-      "</output></form>";
+    const keyStatus = loading ? "读取配置中…" : stored?.configured ? "已保存密钥" : "尚未保存密钥";
+    node.innerHTML = `<form class="goalForm aiSettingsForm">
+      <fieldset aria-label="AI 教练配置"${loading ? " disabled" : ""}>
+        <div class="aiProviderStatus"><span>${host}</span>
+          <strong class="${stored?.configured ? "configured" : ""}">${keyStatus}</strong></div>
+        <label>服务商<select name="provider">
+          ${Object.entries(providers).map(([id, v]) => opt(id, v.name, provider)).join("")}
+        </select></label>
+        <div class="aiModelGroup">
+          ${modelField("model", "日常模型", presets.daily, stored?.model)}
+          ${modelField("deep", "深度批改模型", presets.deep, stored?.deepModel)}
+        </div>
+        <label>模型推理强度（Reasoning Effort）<select name="reasoningEffort">
+          ${Object.entries(effortLabels).map(([id, label]) =>
+            opt(id, label + " · " + id, stored?.reasoningEffort ?? "auto")).join("")}
+        </select>
+          ${provider === "ark" ? '<small class="aiFieldHelp">方舟支持到 high。选择 xhigh 或 max 时，实际使用 high。</small>' : ""}
+        </label>
+        <label class="aiFastCard">
+          <span><strong>优先启用 Fast 极速通道</strong><small>OpenAI Priority Tier</small></span>
+          <input type="checkbox" role="switch" name="fastMode" aria-label="优先启用 Fast 极速通道"
+            aria-describedby="aiFastHelp"${stored?.fastMode ? " checked" : ""}>
+          <small id="aiFastHelp">可降低等待延迟，按服务商极速通道计费。火山方舟由模型控制速度，会忽略此选项。日常练习可选豆包 Lite。</small>
+        </label>
+        <label>个人 API 密钥<input type="password" name="key" autocomplete="new-password"
+          placeholder="${stored?.configured ? "已配置 · 留空可保留原密钥" : "输入密钥，服务端加密保存"}"></label>
+        <div hidden><button type="button" class="btn" data-action="switch-openai">改用 OpenAI 官方接口</button></div>
+        <div class="aiConnection pageNote">
+          <span>官方接口　<code>${esc(v.url)}</code></span>
+          <span>${local
+            ? "本机预览配置保存在这台电脑的本地学习账号。云端学习室使用独立配置。"
+            : "配置保存在当前登录账号，可跨设备使用。"}</span>
+          <div class="aiResourceLinks"><a target="_blank" rel="noreferrer" href="${v.guide}">管理官方密钥 ↗</a>
+            <a target="_blank" rel="noreferrer" href="${v.pricing}">查看价格 ↗</a>
+            ${provider === "openai" ? '<a target="_blank" rel="noreferrer" href="https://platform.openai.com/settings/organization/billing/overview">API 账单 ↗</a>' : ""}
+          </div>
+          ${provider === "openai" ? `<div><button type="button" class="btn" data-action="network">检查网络（免密钥）</button>
+            ${host}会匿名访问 <code>POST /v1/responses</code>，不产生模型费用。</div>` : ""}
+        </div>
+        <p class="pageNote">测试会先保存当前配置，再向所选模型发送一条纠错示例。测试和练习按 API 用量计费，ChatGPT 订阅单独计费。</p>
+        <div class="inlineBtns"><button class="btn green" type="submit">保存 AI 配置</button>
+          <button class="btn" type="button" data-action="test">测试日常模型</button>
+          <button class="btn" type="button" data-action="test-deep">测试深度模型</button>
+          ${stored?.configured ? '<button class="btn" type="button" data-action="clear">删除密钥</button>' : ""}
+        </div>
+      </fieldset><output class="formStatus" aria-live="polite">${esc(note)}</output></form>`;
     const f = node.querySelector("form"),
       out = f.querySelector("output");
+    for (const name of ["model", "deep"]) {
+      const preset = f.elements[name + "Preset"], input = f.elements[name];
+      let customId = preset.value === "custom" ? input.value : "";
+      input.oninput = () => { customId = input.value; };
+      preset.onchange = () => {
+        const custom = preset.value === "custom";
+        input.value = custom ? customId : preset.value;
+        input.closest(".aiCustomModel").hidden = !custom;
+        if (custom) input.focus();
+      };
+    }
     f.elements.provider.onchange = () => {
       provider = f.elements.provider.value;
       paint();
@@ -281,16 +325,19 @@ export function mountSettings(container, { section } = {}) {
       next.dispatchEvent(new Event("input"));
       next.focus();
     };
-    const busy = (b) =>
-      f
-        .querySelectorAll("input,button,select")
-        .forEach((x) => (x.disabled = b));
-    async function save() {
-      const data = {
+    function busy(value) {
+      f.querySelector("fieldset").disabled = value;
+    }
+    function formSettings() {
+      return {
         provider,
         model: f.elements.model.value.trim(),
         deepModel: f.elements.deep.value.trim(),
+        reasoningEffort: f.elements.reasoningEffort.value,
+        fastMode: f.elements.fastMode.checked,
       };
+    }
+    async function save(data = formSettings()) {
       if (field.value) data.apiKey = field.value;
       cfg = await request("ai/settings", "PUT", data);
       field.value = "";
@@ -323,15 +370,20 @@ export function mountSettings(container, { section } = {}) {
         "正在测试" + (depth === "deep" ? "深度" : "日常") + "模型…";
       let note;
       try {
+        const options = formSettings();
         if (
           field.value ||
           cfg?.provider !== provider ||
-          f.elements.model.value.trim() !== stored?.model ||
-          f.elements.deep.value.trim() !== stored?.deepModel
+          options.model !== stored?.model ||
+          options.deepModel !== stored?.deepModel ||
+          options.reasoningEffort !== (stored?.reasoningEffort ?? "auto") ||
+          options.fastMode !== (stored?.fastMode ?? false)
         )
-          await save();
-        const r = await request("ai/test", "POST", { provider, depth });
-        note = "纠错测试成功 · " + r.model + "。 " + r.text;
+          await save(options);
+        const r = await request("ai/test", "POST", {
+          provider, depth, reasoningEffort: options.reasoningEffort, fastMode: options.fastMode,
+        });
+        note = testResult(r, options.reasoningEffort);
       } catch (e) {
         note = aiErrorText(e);
       } finally {
@@ -340,7 +392,7 @@ export function mountSettings(container, { section } = {}) {
       if (!field.value) paint(note);
       else out.textContent = note;
     }
-    f.querySelector("[data-action=test]").onclick = () => test("fast");
+    f.querySelector("[data-action=test]").onclick = () => test("daily");
     f.querySelector("[data-action=test-deep]").onclick = () => test("deep");
     const probe = f.querySelector("[data-action=network]");
     if (probe)
@@ -392,14 +444,16 @@ export function mountSettings(container, { section } = {}) {
         }
       };
   }
-  node.textContent = "正在读取当前账号的配置…";
-  if (!node.closest("[hidden]")) request("ai/settings")
-    .then((r) => {
-      cfg = r;
-      provider = requested || r.provider || provider;
-      paint();
-    })
-    .catch((e) => paint(aiErrorText(e)));
+  if (!node.closest("[hidden]")) {
+    paint("", true);
+    request("ai/settings")
+      .then((r) => {
+        cfg = r;
+        provider = requested || r.provider || provider;
+        paint();
+      })
+      .catch((e) => paint(aiErrorText(e)));
+  }
   return () => {
     active = false;
     unbindAppearance();

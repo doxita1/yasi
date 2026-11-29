@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { fixture } from "./test-fixture.mjs";
+import { seal, unseal } from "./api-shared.js";
 
 test("anonymous session, protected data, same-origin writes, account separation", async () => {
   const { call } = fixture();
@@ -218,6 +221,207 @@ test("both AI providers use encrypted account-scoped keys, preserve settings, an
     assert.equal((await call("ai/test", "POST", { provider })).status, 409);
   }
   assert.equal(seen.length, 6);
+});
+
+test("0003 preserves legacy ciphertext, custom models and preferences on partial and repeated upgrades", async () => {
+  const migration = (name) => readFileSync(new URL("../drizzle/" + name + ".sql", import.meta.url), "utf8");
+  const wave9 = migration("0003_ai_model_options");
+  const vault = { AI_VAULT_KEY: Buffer.alloc(32, 7).toString("base64") };
+  const secret = await seal(vault, "alice", "openai", "migration-fixture-key");
+  for (const [hasEffort, hasFast] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const db = new DatabaseSync(":memory:");
+    try {
+      for (const name of ["0000_learning", "0001_deep_model", "0002_notifications"]) db.exec(migration(name));
+      db.prepare("INSERT INTO ai_config(owner,provider,model,secret,deep_model) VALUES(?,?,?,?,?)")
+        .run("alice", "openai", "my-daily", secret, "my-deep");
+      db.exec("INSERT INTO ai_selection VALUES ('alice','openai')");
+      db.exec("INSERT INTO ai_config(owner,provider,model) VALUES ('bob','ark','my-endpoint')");
+      if (hasEffort) {
+        db.exec("ALTER TABLE ai_config ADD COLUMN reasoning_effort TEXT NOT NULL DEFAULT 'auto'");
+        db.exec("UPDATE ai_config SET reasoning_effort='xhigh' WHERE owner='alice'");
+      }
+      if (hasFast) {
+        db.exec("ALTER TABLE ai_config ADD COLUMN fast_mode INTEGER NOT NULL DEFAULT 0");
+        db.exec("UPDATE ai_config SET fast_mode=1 WHERE owner='alice'");
+      }
+      for (let run = 0; run < 2; run++) {
+        db.exec(wave9);
+        const [alice, bob] = db.prepare("SELECT * FROM ai_config ORDER BY owner").all();
+        assert.equal(db.prepare("SELECT provider FROM ai_selection WHERE owner='alice'").get().provider, "openai");
+        assert.equal(alice.model, "my-daily");
+        assert.equal(alice.deep_model, "my-deep");
+        assert.equal(alice.secret, secret);
+        assert.equal(await unseal(vault, alice.owner, alice.provider, alice.secret), "migration-fixture-key");
+        assert.equal(alice.reasoning_effort, hasEffort || run === 1 ? "xhigh" : "auto");
+        assert.equal(alice.fast_mode, hasFast || run === 1 ? 1 : 0);
+        assert.equal(bob.model, "my-endpoint");
+        assert.equal(bob.secret, null);
+        assert.equal(bob.reasoning_effort, "auto");
+        assert.equal(bob.fast_mode, 0);
+        db.exec("UPDATE ai_config SET reasoning_effort='xhigh',fast_mode=1 WHERE owner='alice'");
+      }
+    } finally {
+      db.close();
+    }
+  }
+});
+
+test("settings list provider capabilities and preserve ciphertext and both old and new client preferences", async () => {
+  const { call, sql } = fixture();
+  const settings = await (await call("ai/settings")).json();
+  assert.equal(settings.depth, null);
+  const initial = settings.providers;
+  for (const pref of Object.values(initial)) {
+    assert.equal(pref.reasoningEffort, "auto");
+    assert.equal(pref.fastMode, false);
+    assert.equal(pref.model, pref.presets.daily[0]);
+    assert.equal(pref.deepModel, pref.presets.deep[0]);
+  }
+  assert.deepEqual(initial.openai.reasoningEfforts, ["auto", "low", "medium", "high", "xhigh", "max"]);
+  assert.deepEqual(initial.ark.reasoningEfforts, ["auto", "low", "medium", "high"]);
+  assert.equal(initial.openai.supportsFastMode, true);
+  assert.equal(initial.ark.supportsFastMode, false);
+  const put = async (fields) => (await (await call("ai/settings", "PUT", { provider: "openai", ...fields })).json()).providers.openai;
+  const before = await put({ apiKey: "legacy-secret-key", model: "custom-daily", deepModel: "custom-deep" });
+  assert.deepEqual([before.reasoningEffort, before.fastMode], ["auto", false]);
+  const getSecret = () => sql.prepare("SELECT secret FROM ai_config WHERE owner='alice' AND provider='openai'").get().secret;
+  const ciphertext = getSecret();
+  assert.ok(ciphertext && ciphertext !== "legacy-secret-key");
+  const changed = await put({ reasoningEffort: "max", fastMode: true });
+  assert.deepEqual([changed.model, changed.deepModel, changed.configured], ["custom-daily", "custom-deep", true]);
+  assert.deepEqual([changed.reasoningEffort, changed.fastMode], ["max", true]);
+  const legacy = await put({ model: "next-daily", apiKey: "" });
+  assert.deepEqual([legacy.reasoningEffort, legacy.fastMode, legacy.deepModel], ["max", true, "custom-deep"]);
+  const otherAccount = (await (await call("ai/settings", "GET", undefined, "bob")).json()).providers.openai;
+  assert.deepEqual([otherAccount.reasoningEffort, otherAccount.fastMode, otherAccount.configured], ["auto", false, false]);
+  const reset = await put({ reasoningEffort: "auto", fastMode: false });
+  assert.equal(reset.configured, true);
+  assert.equal(reset.reasoningEffort, "auto");
+  assert.equal(reset.fastMode, false);
+  assert.equal(getSecret(), ciphertext);
+});
+
+test("settings and all coach entry points reject invalid options before saving or calling the provider", async (t) => {
+  const { call, sql } = fixture();
+  const upstream = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected fetch"); });
+  const fields = { provider: "openai", clearKey: true, task: "grammar", input: "Test." };
+  const invalid = [
+    ["reasoningEffort", "invalid_reasoning_effort", ["urgent", "HIGH", "", null, false, 1, ["low"]]],
+    ["fastMode", "invalid_fast_mode", [0, 1, "true", "false", null, []]],
+    ["depth", "invalid_depth", ["other", "", null, 1, ["daily"]]],
+  ];
+  for (const [key, error, values] of invalid) {
+    for (const value of values) {
+      for (const path of ["ai", "coach", "ai/test", "ai/settings"]) {
+        const response = await call(path, path === "ai/settings" ? "PUT" : "POST", { ...fields, [key]: value });
+        assert.equal(response.status, 400);
+        assert.deepEqual(await response.json(), { error });
+      }
+    }
+  }
+  assert.equal(upstream.mock.callCount(), 0);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM ai_config").get().n, 0);
+  assert.equal((await call("ai/settings", "PUT", { ...fields, depth: "fast" })).status, 400);
+  assert.equal((await call("progress/profile", "PUT", { value: { coachDepth: "other" } })).status, 400);
+});
+
+test("coach sends saved and per-request OpenAI options and reports the tier actually served", async (t) => {
+  const { call } = fixture();
+  const text = "She goes to work on Monday. 第三人称单数。";
+  const daily = "my-daily", deep = "my-deep";
+  await call("ai/settings", "PUT", {
+    provider: "openai", apiKey: "fixture-key", model: daily, deepModel: deep, reasoningEffort: "max", fastMode: true,
+  });
+  const study = { task: "grammar", input: "She go to work." };
+  let sent, reportedTier, servedModel;
+  t.mock.method(globalThis, "fetch", async (req) => {
+    assert.equal(req.url, "https://api.openai.com/v1/responses");
+    sent = await req.json();
+    return Response.json({ output_text: text, model: servedModel, service_tier: reportedTier });
+  });
+  reportedTier = "priority";
+  const saved = await (await call("ai", "POST", study)).json();
+  assert.deepEqual(saved, { text, provider: "openai", model: daily, reasoningEffort: "max", fastMode: true, serviceTier: "priority" });
+  assert.deepEqual(sent.reasoning, { effort: "max" });
+  assert.equal(sent.service_tier, "priority");
+
+  reportedTier = "default";
+  servedModel = "my-deep-2026-09-15";
+  const review = await (await call("ai/test", "POST", { depth: "deep", reasoningEffort: "low" })).json();
+  assert.deepEqual(review, { ...saved, model: deep, servedModel, reasoningEffort: "low", serviceTier: "default" });
+  assert.equal(sent.model, deep);
+  assert.deepEqual(sent.reasoning, { effort: "low" });
+  assert.equal(sent.service_tier, "priority");
+
+  reportedTier = undefined;
+  servedModel = undefined;
+  const once = await (await call("coach", "POST", { ...study, depth: "daily", reasoningEffort: "auto", fastMode: false })).json();
+  assert.deepEqual(once, { ...saved, reasoningEffort: "auto", fastMode: false, serviceTier: null });
+  assert.equal(Object.hasOwn(sent, "reasoning"), false);
+  assert.equal(Object.hasOwn(sent, "service_tier"), false);
+  const again = await (await call("ai/test", "POST", { depth: "fast" })).json();
+  assert.deepEqual(again, { ...saved, serviceTier: null });
+  assert.equal(sent.service_tier, "priority");
+
+  await call("progress/profile", "PUT", { value: { dailyMinutes: 30 } });
+  const defaults = await (await call("ai/settings", "PUT", {
+    provider: "openai", depth: "deep", reasoningEffort: "medium", fastMode: false,
+  })).json();
+  assert.equal(defaults.depth, "deep");
+  assert.deepEqual((await (await call("state")).json()).progress.profile, { dailyMinutes: 30, coachDepth: "deep" });
+  await call("progress/profile", "PUT", { value: { dailyMinutes: 40 } });
+  const withDefaults = await (await call("coach", "POST", study)).json();
+  assert.deepEqual(withDefaults, { ...saved, model: deep, reasoningEffort: "medium", fastMode: false, serviceTier: null });
+  assert.equal(sent.model, deep);
+  assert.deepEqual(sent.reasoning, { effort: "medium" });
+  assert.equal(Object.hasOwn(sent, "service_tier"), false);
+  assert.equal((await (await call("ai/test", "POST", { depth: "daily" })).json()).model, daily);
+  assert.equal((await (await call("ai/settings")).json()).depth, "deep");
+});
+
+test("Ark maps unsupported effort levels to high and never sends a priority tier", async (t) => {
+  const { call } = fixture();
+  await call("ai/settings", "PUT", { provider: "ark", apiKey: "fixture-ark", reasoningEffort: "max", fastMode: true });
+  let sent;
+  t.mock.method(globalThis, "fetch", async (req) => {
+    assert.equal(req.url, "https://ark.cn-beijing.volces.com/api/v3/responses");
+    sent = await req.json();
+    return Response.json({ output_text: "She goes to work on Monday. 主谓一致。", service_tier: "priority" });
+  });
+  for (const requested of [undefined, "xhigh", "max", "high", "medium", "low", "auto"]) {
+    const checked = await (await call("ai/test", "POST", { depth: "deep", reasoningEffort: requested })).json();
+    const effective = [undefined, "xhigh", "max"].includes(requested) ? "high" : requested;
+    assert.equal(checked.model, "doubao-seed-2-1-pro-260915");
+    assert.equal(checked.reasoningEffort, effective);
+    assert.equal(checked.fastMode, true);
+    assert.equal(checked.serviceTier, null);
+    assert.equal(Object.hasOwn(sent, "service_tier"), false);
+    assert.deepEqual(sent.reasoning, effective === "auto" ? undefined : { effort: effective });
+  }
+  assert.equal((await (await call("ai/settings")).json()).providers.ark.reasoningEffort, "max");
+});
+
+test("upstream 400 errors identify rejected effort or tier with fixed, key-safe advice", async (t) => {
+  const { call } = fixture();
+  const apiKey = "fixture-private-key";
+  await call("ai/settings", "PUT", { provider: "openai", apiKey, reasoningEffort: "max", fastMode: true });
+  let reply;
+  t.mock.method(globalThis, "fetch", async () => reply);
+  for (const [path, errorBody, code, advice] of [
+    ["ai/test", { param: "reasoning.effort", message: apiKey }, "upstream_reasoning_effort", /auto/],
+    ["coach", { code: "unsupported_parameter", message: "Unsupported service_tier " + apiKey }, "upstream_service_tier", /关闭 Fast/],
+    ["ai", "Invalid parameter reasoning_effort " + apiKey, "upstream_reasoning_effort", /auto/],
+  ]) {
+    reply = typeof errorBody === "string" ? new Response(errorBody, { status: 400 })
+      : Response.json({ error: errorBody }, { status: 400 });
+    const response = await call(path, "POST", { task: "grammar", input: "Learn." });
+    assert.equal(response.status, 502);
+    const data = await response.json();
+    assert.equal(data.error, code);
+    assert.equal(data.providerStatus, 400);
+    assert.match(data.message, advice);
+    assert.ok(!JSON.stringify(data).includes(apiKey));
+  }
 });
 
 test("workshop requests reach the configured provider with their mode, model and learning context", async (t) => {

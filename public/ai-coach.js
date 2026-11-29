@@ -1,6 +1,7 @@
 import { esc, icon } from "./icons.js";
 import { getState, saveReview } from "./sync.js";
 import { accountFetch } from "./account-request.js";
+import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
 import { takeStudioCoachInput } from "./studio-tools.js";
 import {
   aiErrorText,
@@ -67,6 +68,15 @@ const reviewKey = (p) =>
   "coach-phrase:" + p.term.trim().toLowerCase().replace(/\s+/g, " ");
 const engineName = (p) => (p === "openai" ? "OpenAI" : "豆包");
 const snippet = (value) => (typeof value === "string" ? value.trim() : "");
+function cloudSource(result) {
+  const details = [engineName(result.provider) + " 私教反馈", result.servedModel || result.model];
+  if (result.reasoningEffort)
+    details.push(result.reasoningEffort === "auto" ? "自动推理" : "推理 " + result.reasoningEffort);
+  if (result.serviceTier === "priority") details.push("Fast 优先通道");
+  else if (result.fastMode && result.provider === "openai")
+    details.push(result.serviceTier ? "实际通道 " + result.serviceTier : "Fast 通道未获确认");
+  return details.filter(Boolean).join(" · ");
+}
 function readDialogue(raw, fallback) {
   try {
     const parsed = JSON.parse(
@@ -106,8 +116,9 @@ export function mountCoach(container) {
   const translationInput = () => mode === "polish" && handoff?.mode === mode && Boolean(sourceContext);
   const chats = scenes.map(() => []);
   const reports = { sentence: { local: analyzeSentence(drafts.sentence) } };
-  let provider,
-    configError = "";
+  let provider, preferences, configError = "", configLoaded = false;
+  let chosenDepth = null, reasoningEffort = "auto", fastMode = false, syncDefaults = false;
+  let savingDefaults = false, preferenceStatus = "";
   const configReady = accountFetch("/api/ai/settings", {
     credentials: "same-origin",
     cache: "no-store",
@@ -115,16 +126,22 @@ export function mountCoach(container) {
   })
     .then(aiResponse)
     .then((cfg) => {
-      provider = [cfg.provider, "ark", "openai"].find(
-        (p) =>
-          cfg.providers?.[p]?.configured && (p === "openai" || p === "ark"),
+      const candidates = [cfg.provider, "ark", "openai"].filter((p) =>
+        Object.hasOwn(AI_MODEL_OPTIONS, p),
       );
+      provider = candidates.find((p) => cfg.providers?.[p]?.configured) || candidates[0];
+      preferences = cfg.providers?.[provider] || {};
+      if (["daily", "deep"].includes(cfg.depth)) chosenDepth = cfg.depth;
+      if (AI_MODEL_OPTIONS.openai.reasoningEfforts.includes(preferences.reasoningEffort))
+        reasoningEffort = preferences.reasoningEffort;
+      fastMode = preferences.fastMode === true;
     })
     .catch((error) => {
       if (error.code !== "sign_in_required") configError = aiErrorText(error);
     })
     .finally(() => {
-      if (active) updateEngine();
+      configLoaded = true;
+      if (active) updateQuickBar();
     });
 
   function cancel() {
@@ -132,14 +149,80 @@ export function mountCoach(container) {
     currentRequest?.abort();
     busy = false;
   }
-  function updateEngine() {
-    const text = container.querySelector("[data-coach-engine]");
-    if (text)
-      text.textContent = provider
-        ? engineName(provider) + " 已配置"
-        : "本地分析可用";
-    const setup = container.querySelector("[data-coach-setup]");
-    if (setup) setup.hidden = !!provider;
+  function currentDepth() {
+    if (chosenDepth) return chosenDepth;
+    const readingHandoff = mode === "sentence" && handoff?.mode === mode && sourceContext;
+    return mode === "polish" || readingHandoff ? "deep" : "daily";
+  }
+  function quickBar() {
+    return `<form class="coach-quick" data-coach-quick aria-labelledby="coach-quick-title">
+      <div class="coach-quick-info"><h2 id="coach-quick-title">当前模型与速度档位</h2>
+        <a class="coach-engine" href="#/settings/ai"><span data-coach-engine></span>${icon("right", 13)}</a>
+        <span class="coach-model-id" data-coach-model></span></div>
+      <fieldset class="coach-quick-controls" aria-label="本次模型选项">
+        <label class="coach-option">模型档位<select data-coach-depth>${option("daily", "日常", "")}${option("deep", "深度", "")}</select></label>
+        <label class="coach-option">推理强度<select data-coach-effort>${AI_MODEL_OPTIONS.openai.reasoningEfforts.map(
+          (effort) => option(effort, effort === "auto" ? "自动" : effort, "")
+        ).join("")}</select></label>
+        <label class="coach-fast"><input data-coach-fast type="checkbox" role="switch"/><span>Fast 极速</span></label>
+        <div class="coach-quick-actions"><label><input type="checkbox" data-coach-sync/>存为默认</label>
+          <button type="submit" class="btn" data-coach-apply>应用</button></div>
+      </fieldset>
+      <span class="coach-quick-status" data-coach-preference-status role="status"></span>
+    </form>`;
+  }
+  function updateQuickBar() {
+    const bar = container.querySelector("[data-coach-quick]");
+    if (!bar) return;
+    const depth = currentDepth();
+    bar.querySelector("[data-coach-depth]").value = depth;
+    bar.querySelector("[data-coach-effort]").value = reasoningEffort;
+    bar.querySelector("[data-coach-fast]").checked = fastMode;
+    bar.querySelector("[data-coach-sync]").checked = syncDefaults;
+    bar.querySelector("fieldset").disabled = !provider || busy || savingDefaults;
+    let status = "正在读取账号配置…";
+    if (configLoaded) {
+      const name = provider ? engineName(provider) + " 未配置" : "连接 AI 教练";
+      status = preferences?.configured ? engineName(provider) + " 已配置" : name + " · 本地分析可用";
+    }
+    bar.querySelector("[data-coach-engine]").textContent = status;
+    bar.querySelector("[data-coach-model]").textContent = provider
+      ? preferences[depth === "deep" ? "deepModel" : "model"] || AI_MODEL_OPTIONS[provider].presets[depth][0]
+      : "";
+    const notes = [preferenceStatus];
+    if (provider === "ark") {
+      if (fastMode) notes.push("豆包的响应速度由模型档位决定。");
+      if (["xhigh", "max"].includes(reasoningEffort)) notes.push("当前推理强度将按 high 执行。");
+    }
+    bar.querySelector("[data-coach-preference-status]").textContent = notes.filter(Boolean).join(" ");
+  }
+  async function applyOptions(depth = currentDepth()) {
+    if (savingDefaults || !provider) return;
+    chosenDepth = depth;
+    if (!syncDefaults) {
+      preferenceStatus = "已应用到本次练习。";
+      updateQuickBar();
+      return;
+    }
+    savingDefaults = true;
+    preferenceStatus = "正在保存默认偏好…";
+    updateQuickBar();
+    try {
+      await accountFetch("/api/ai/settings", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider, depth, reasoningEffort, fastMode }),
+        signal: AbortSignal.timeout(10000),
+      }).then(aiResponse);
+      syncDefaults = false;
+      preferenceStatus = "已保存默认偏好。";
+    } catch (error) {
+      preferenceStatus = "默认偏好保存失败。" + aiErrorText(error);
+    } finally {
+      savingDefaults = false;
+      if (active) updateQuickBar();
+    }
   }
   function phraseButton(p, index) {
     const known = Object.hasOwn(getState().review, reviewKey(p));
@@ -161,7 +244,7 @@ export function mountCoach(container) {
       '<div class="coach-source">' +
       icon(note?.cloud ? "spark" : "leaf", 15) +
       esc(
-        note?.cloud ? engineName(note.provider) + " 私教反馈" : "本地学习手记",
+        note?.cloud ? cloudSource(note.cloud) : "本地学习手记",
       ) +
       "</div>"
     );
@@ -314,9 +397,8 @@ export function mountCoach(container) {
   function draw() {
     container.innerHTML =
       '<div class="coach-room"><header class="coach-head"><div><span class="eyebrow">PRIVATE TUTOR</span><h1>拾阶 AI 私教工坊</h1>' +
-      '<p>读透一个句子，练好一次表达，找到今天最值得做的练习。</p></div><span class="coach-engine">' +
-      icon("leaf", 17) +
-      '<span data-coach-engine></span></span></header><nav class="coach-modes" aria-label="私教模式">' +
+      '<p>读透一个句子，练好一次表达，找到今天最值得做的练习。</p></div></header>' +
+      quickBar() + '<nav class="coach-modes" aria-label="私教模式">' +
       Object.entries(modes)
         .map(
           ([id, m]) =>
@@ -341,13 +423,11 @@ export function mountCoach(container) {
       icon("spark", 17) +
       (busy ? "正在获取私教反馈…" : modes[mode].action) +
       '</button><span class="coach-status" data-coach-status role="status"></span>' +
-      '<p class="coach-setup" data-coach-setup>连接自己的模型，获取针对原文的反馈。<a href="#/settings">设置 AI 密钥 ' +
-      icon("right", 12) +
-      "</a></p></form>" +
+      "</form>" +
       '<div class="coach-result" data-coach-result aria-label="私教手记">' +
       (mode === "conversation" ? dialogueHTML() : reportHTML()) +
       "</div></div></div>";
-    updateEngine();
+    updateQuickBar();
   }
 
   async function run() {
@@ -393,9 +473,12 @@ export function mountCoach(container) {
     draw();
     await configReady;
     if (!active || id !== turnId) return;
+    const options = { depth: currentDepth(), reasoningEffort, fastMode };
+    if (syncDefaults) await applyOptions(options.depth);
+    if (!active || id !== turnId) return;
     let cloud, warning;
     try {
-      if (provider)
+      if (preferences?.configured)
         cloud = await accountFetch("/api/ai", {
           method: "POST",
           credentials: "same-origin",
@@ -407,7 +490,7 @@ export function mountCoach(container) {
           body: JSON.stringify({
             task: mode,
             provider,
-            depth: mode === "polish" || (mode === "sentence" && handoff?.mode === mode && sourceContext) ? "deep" : "fast",
+            ...options,
             input: mode === "diagnose" ? JSON.stringify(local.summary) : input,
             context,
           }),
@@ -425,7 +508,7 @@ export function mountCoach(container) {
       chats[sceneId].push({
         input,
         ...answer,
-        source: cloud ? engineName(provider) + " 私教" : "本地陪练",
+        source: cloud ? cloudSource(cloud) : "本地陪练",
         warning,
       });
       drafts.conversation = "";
@@ -435,8 +518,7 @@ export function mountCoach(container) {
         local,
         parsed,
         raw: cloud && !parsed ? cloud.text : "",
-        cloud: !!cloud,
-        provider,
+        cloud,
         warning,
       };
     }
@@ -515,7 +597,14 @@ export function mountCoach(container) {
         );
   }
   function change(e) {
-    if (e.target.matches("[data-coach-genre]")) {
+    if (e.target.closest("[data-coach-quick]")) {
+      if (e.target.matches("[data-coach-depth]")) chosenDepth = e.target.value;
+      if (e.target.matches("[data-coach-effort]")) reasoningEffort = e.target.value;
+      if (e.target.matches("[data-coach-fast]")) fastMode = e.target.checked;
+      if (e.target.matches("[data-coach-sync]")) syncDefaults = e.target.checked;
+      preferenceStatus = "";
+      updateQuickBar();
+    } else if (e.target.matches("[data-coach-genre]")) {
       cancel();
       genre = e.target.value;
       delete reports.polish;
@@ -533,6 +622,9 @@ export function mountCoach(container) {
     if (e.target.matches("[data-coach-form]")) {
       e.preventDefault();
       void run();
+    } else if (e.target.matches("[data-coach-quick]")) {
+      e.preventDefault();
+      void applyOptions();
     }
   }
   container.addEventListener("click", click);

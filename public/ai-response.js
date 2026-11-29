@@ -2,6 +2,9 @@ import { esc } from "./icons.js";
 
 const messages = {
   invalid_model: "请使用该服务商控制台给出的完整模型 ID。",
+  invalid_depth: "请选择日常或深度模型。",
+  invalid_reasoning_effort: "请选择列表中的推理强度。",
+  invalid_fast_mode: "Fast 极速通道需设为开启或关闭。",
   invalid_api_key:
     "请从服务商控制台重新复制一整行密钥，去掉空格、换行、引号或反斜线。",
   provider_key_mismatch:
@@ -27,6 +30,8 @@ const messages = {
   upstream_model:
     "该模型 ID 不存在或当前项目未获访问权。请填写项目可用的模型 ID 后测试该档模型。",
   upstream_request: "服务商拒绝了请求参数。请确认所选模型支持 Responses 接口。",
+  upstream_reasoning_effort: "此模型不支持所选推理强度。请切回自动（auto）后重试，或选择其他模型。",
+  upstream_service_tier: "此模型或账号不支持所选服务通道。请关闭 Fast 极速通道后重试。",
   upstream_service: "服务商暂时无法处理请求，请稍后重试。",
   provider_unreachable: "学习室服务端与服务商的连接中断。",
   upstream_redirect: "服务商接口返回了跳转，学习室已停止请求。",
