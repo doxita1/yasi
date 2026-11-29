@@ -292,6 +292,34 @@ test("both AI providers use encrypted account-scoped keys, preserve settings, an
   assert.equal(seen.length, 6);
 });
 
+test("workshop requests reach the configured provider with their mode, model and learning context", async (t) => {
+  const { call } = fixture();
+  await call("ai/settings", "PUT", {
+    provider: "openai", apiKey: "fixture-workshop", model: "daily-model", deepModel: "review-model",
+  });
+  let sent;
+  const reply = JSON.stringify({ sections: [{ title: "练习", text: "Read it aloud." }] });
+  t.mock.method(globalThis, "fetch", async (request) => {
+    sent = await request.json();
+    assert.equal(request.headers.get("authorization"), "Bearer fixture-workshop");
+    return Response.json({ output_text: reply });
+  });
+  for (const [task, prompt] of [
+    ["sentence", "句子主干"], ["polish", "scores"], ["diagnose", "错题分布"], ["conversation", "hint"],
+  ]) {
+    const context = "Current lesson context";
+    const input = task === "diagnose" ? '{"completed":3}' : "The survey found a change.";
+    const response = await call("ai", "POST", { task, context, input, depth: task === "polish" ? "deep" : "fast" });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).text, reply);
+    assert.equal(sent.model, task === "polish" ? "review-model" : "daily-model");
+    assert.ok(sent.input[0].content.includes(prompt));
+    assert.ok(sent.input[1].content.includes(context));
+    assert.equal(sent.input.at(-1).content, input);
+    assert.equal(sent.store, false);
+  }
+});
+
 test("invalid input, missing vault and upstream errors are actionable and contain no credentials", async (t) => {
   const { call, env } = fixture();
   assert.equal(

@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildStudyIndex, searchStudyIndex, restoreFocus, updateFocus } from "../public/study-toolbar.js";
+import { bank } from "../public/core-word-bank.js";
+import { readingSets } from "../public/reading-lab.js";
+import { listeningSets } from "../public/input-listening.js";
+import { lexisModules } from "../public/input-lexis.js";
+import { grammarUnits } from "../public/advanced-grammar.js";
+import { writingBank, speakingBank } from "../public/output-content.js";
+import { units } from "../public/material-lessons.js";
+import { setIndex } from "../public/input-routes.js";
+
+const index = buildStudyIndex();
+
+test("search contains every entry exactly once and uses each library's address", () => {
+  const urls = new Set(index.map((e) => e.href));
+  const catalogs = { words: bank, reading: readingSets, listening: listeningSets, lexis: lexisModules,
+    accuracy: grammarUnits, writing: writingBank("all"), speaking: speakingBank(), materials: units };
+  const counts = Object.fromEntries(Object.entries(catalogs).map(([key, rows]) => [key, rows.length]));
+  assert.deepEqual(counts, { words: 1245, reading: 14, listening: 8, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 14 });
+  assert.equal(urls.size, index.length);
+  assert.equal(index.length, Object.values(counts).reduce((total, count) => total + count, 0));
+  for (const [section, rows] of Object.entries(catalogs)) {
+    const found = index.filter((e) => e.section === section);
+    assert.equal(found.length, rows.length);
+    found.forEach(({href, title, detail}, i) => {
+      assert.ok(title && detail);
+      const [hash, route, unit, id] = href.split("/");
+      assert.equal(hash, "#");
+      assert.equal(route, section);
+      if (section === "listening" || section === "lexis") {
+        assert.equal(setIndex(section, unit, rows.length), i);
+      } else if (section === "accuracy") {
+        assert.equal(Number(unit), i + 1);
+      } else if (section === "words" || section === "writing" || section === "speaking") {
+        assert.equal(unit, section === "words" ? "card" : "0");
+        assert.equal(id, rows[i].id);
+      } else {
+        assert.equal(unit, rows[i].id);
+      }
+    });
+  }
+});
+
+test("word, Chinese definition, collocation and prompt searches return ranked real content", () => {
+  for (const query of [" Evidence ", "ＥＶＩＤＥＮＣＥ", "证据"]) {
+    assert.equal(searchStudyIndex(index, query)[0].href, "#/words/card/w-evidence");
+  }
+  assert.equal(searchStudyIndex(index, "Beyond the Visitor Counter")[0].section, "reading");
+  assert.ok(searchStudyIndex(index, lexisModules.at(-1).terms[0].term).some((e) => e.href === "#/lexis/set-12"));
+  const generalWriting = writingBank("all").find((e) => e.kind === "letter");
+  assert.ok(searchStudyIndex(index, generalWriting.title).some((e) => e.href === "#/writing/0/" + generalWriting.id));
+  const generalReading = readingSets.find((e) => e.track === "general");
+  assert.ok(searchStudyIndex(index, generalReading.subtitle).some((e) => e.href === "#/reading/" + generalReading.id));
+  assert.deepEqual(searchStudyIndex(index, "  "), []);
+  assert.deepEqual(searchStudyIndex(index, "<no such study option>"), []);
+});
+
+test("focus timer handles exact pauses, reloads, route time, and one completion after sleeping", () => {
+  let state = restoreFocus();
+  assert.equal(state.duration, 25);
+  state = updateFocus(state, "reset", 0, 15);
+  state = updateFocus(state, "start", 1000);
+  assert.equal(state.endsAt, 901000);
+  state = updateFocus(state, "pause", 1250);
+  assert.equal(state.endsAt, 0);
+  assert.equal(state.remainingMs, 899750);
+  state = updateFocus(restoreFocus(JSON.parse(JSON.stringify(state))), "start", 4000);
+  assert.equal(state.endsAt, 903750);
+  assert.equal(updateFocus(state, "tick", 903749), state);
+  state = updateFocus(restoreFocus(JSON.parse(JSON.stringify(state))), "tick", 2000000);
+  assert.equal(state.totalMinutes, 15);
+  assert.equal(state.remainingMs, 900000);
+  assert.equal(updateFocus(state, "tick", 2000000), state);
+  state = updateFocus(state, "reset", 2000000, 45);
+  state = updateFocus(state, "start", 2000000);
+  assert.equal(updateFocus(state, "reset", 2100000).totalMinutes, 15);
+  assert.equal(updateFocus(state, "tick", 4700000).totalMinutes, 60);
+});
+
+test("corrupt timer snapshots fall back to a valid, inactive session", () => {
+  assert.deepEqual(restoreFocus({ duration: 2, remainingMs: -50, totalMinutes: -1, endsAt: "future" }), restoreFocus());
+  const state = restoreFocus({duration: 15, remainingMs: 1900000, totalMinutes: 30});
+  assert.equal(state.remainingMs, 900000);
+  assert.equal(state.totalMinutes, 30);
+  assert.equal(updateFocus(state, "reset", 100, 20), state);
+});

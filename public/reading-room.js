@@ -1,4 +1,4 @@
-import { aiResponse, aiErrorText } from "./ai-response.js";
+import { aiResponse, aiErrorText, renderAIResponse, renderFeedback } from "./ai-response.js";
 import {
   readingSets,
   readingsForTrack,
@@ -347,7 +347,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
         " 段 →</button></div><p>" +
         esc(q.explanation) +
         "</p>" +
-        '<button data-act="ask-coach" class="pill">向 AI 追问这道题</button><p class="formStatus" data-coach></p></div>'
+        '<button data-act="ask-coach" class="pill">向 AI 追问这道题</button><div class="formStatus" data-coach aria-live="polite"></div></div>'
       : "";
     return (
       '<section class="panel questionCard"><div class="readTop"><b>' +
@@ -567,12 +567,11 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
         break;
       }
       case "ask-coach": {
-        const output = by("[data-coach]");
+        const output = by("[data-coach]"), q = qs[index];
         el.disabled = true;
         output.textContent = "正在获取反馈…";
         try {
-          const q = qs[index],
-            r = await accountFetch("/api/coach", {
+          const r = await accountFetch("/api/coach", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -583,9 +582,14 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
                 ),
               }),
             });
-          output.textContent = (await aiResponse(r)).text;
+          output.innerHTML = renderAIResponse((await aiResponse(r)).text);
         } catch (error) {
-          output.textContent = aiErrorText(error);
+          if (error.code === "provider_not_configured") {
+            const { analyzeSentence } = await import("./ai-coach-engine.js");
+            output.innerHTML = '<h3>本地精读 · 原文证据</h3>' +
+              renderFeedback(analyzeSentence(q.evidence)) +
+              '<a class="miniAction" href="#/settings">配置 AI 教练，继续追问 →</a>';
+          } else output.textContent = aiErrorText(error);
         } finally {
           el.disabled = false;
         }

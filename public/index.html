@@ -1,14 +1,29 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="paper" data-font="normal" data-density="normal">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f8f9f4" />
+    <meta name="theme-color" content="#F2EDE3" />
+    <script>
+      try {
+        const saved = JSON.parse(localStorage.getItem("ielts.appearance") || "{}");
+        const root = document.documentElement.dataset;
+        if (["paper", "mint", "night"].includes(saved.theme)) root.theme = saved.theme;
+        if (saved.font === "large") root.font = "large";
+        if (saved.density === "relaxed") root.density = "relaxed";
+      } catch {}
+    </script>
     <title>拾阶英语 · 学习工作台</title>
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/exam-room.css" />
     <link rel="stylesheet" href="/player.css" />
+    <link rel="stylesheet" href="/core-words.css" data-core-words />
+    <link rel="stylesheet" href="/input-lab.css" data-input-lab="1" />
+    <link rel="stylesheet" href="/output-lab.css" />
+    <link rel="stylesheet" href="/mock.css" />
+    <link rel="stylesheet" href="/study-toolbar.css" />
+    <link rel="stylesheet" href="/ai-coach.css" />
   </head>
   <body>
     <a class="skip" href="#main">跳到课程</a>

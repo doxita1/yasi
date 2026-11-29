@@ -4,17 +4,17 @@
   gap: 16px;
 }
 .cw-feature {
-  background: #e9eedc;
+  background: var(--green-soft);
 }
 .cw-feature h2,
 .cw-result h2 {
   margin: 12px 0;
-  font-size: clamp(24px, 4vw, 32px);
+  font-size: clamp(1.5rem, 4vw, 2rem);
 }
 .cw-feature p,
 .cw-question p,
 .cw-entry p {
-  line-height: 1.65;
+  line-height: var(--reading-leading);
 }
 .cw-shortcuts {
   display: grid;
@@ -54,11 +54,11 @@
 }
 .cw-group h3 {
   margin: 14px 0 10px;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .cw-group h3 small {
   margin-left: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: normal;
   color: var(--muted);
 }
@@ -88,7 +88,7 @@
 }
 .cw-topic span {
   font:
-    15px/1.45 Georgia,
+    0.9375rem/1.45 Georgia,
     serif;
 }
 .cw-entry {
@@ -107,14 +107,14 @@
 }
 .cw-entry strong {
   font:
-    600 19px/1.4 Georgia,
+    600 1.1875rem/1.4 Georgia,
     serif;
 }
 .cw-entry p {
   grid-column: 1/-1;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .cw-entry .miniAction {
   justify-self: start;
@@ -122,17 +122,17 @@
 .cw-search {
   display: grid;
   gap: 7px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   max-width: 540px;
   margin: 12px 0;
 }
 .cw-search input {
   min-width: 0;
   padding: 11px 14px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .cw-question,
 .cw-result {
@@ -140,13 +140,12 @@
 }
 .cw-example {
   font:
-    20px/1.65 Georgia,
-    serif !important;
+    1.25rem/var(--reading-leading) var(--serif) !important;
   border-left: 3px solid var(--green);
   padding-left: 14px;
 }
 .cw-gloss {
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 600;
 }
 .cw-choices {
@@ -157,7 +156,7 @@
 .cw-choices button {
   padding: 12px 16px;
   text-align: left;
-  background: #fafbf7;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
   font: inherit;

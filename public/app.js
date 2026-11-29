@@ -24,6 +24,8 @@ import {
 import { trainingCounts } from "./training-catalog.js";
 import { bindPacing, minutesFor } from "./pacing.js";
 import { skillsPanel, bindEvidence } from "./progress.js";
+import { cycleTheme, getAppearance, syncAppearance, THEME_LABELS } from "./theme.js";
+import { mountStudyToolbar } from "./study-toolbar.js";
 
 const BASE = {
   vocab: ["单词", "words", "vocab"],
@@ -36,6 +38,7 @@ const TABS = [
     "学习空间",
     [
       ["home", "home", "学习工作台"],
+      ["coach", "spark", "AI 私教工坊"],
       ["words", "words", "雅思核心词汇"],
       ["courses", "layers", "全部课程"],
       ["quickreview", "review", "每日复习"],
@@ -391,7 +394,7 @@ function shell() {
       "</div>",
   ).join("");
   document.querySelector("#shell").innerHTML =
-    '<div class="shell"><button class="shade" aria-label="关闭导航"></button><aside class="sidebar">' +
+    '<div class="shell"><button class="shade" aria-label="关闭导航" tabindex="-1"></button><aside class="sidebar" id="study-nav">' +
     link(
       "home",
       '<img src="/assets/mark.svg" alt=""><span><strong>拾阶英语</strong><small>IELTS STUDIO</small></span>',
@@ -401,23 +404,50 @@ function shell() {
     items +
     '</nav><div class="sideFoot"><a class="navLink" data-nav="settings" href="#/settings">' +
     icon("settings", 18) +
-    '学习设置</a><div class="mini">' +
+    '学习设置</a><button type="button" class="sideTheme" disabled>' +
     icon("leaf", 15) +
-    '我的学习空间</div></div></aside><div class="mainarea"><header class="topbar"><button class="menuToggle" aria-label="展开导航">' +
+    '<span></span><small>切换</small></button></div></aside><div class="mainarea"><header class="topbar"><button class="menuToggle" aria-label="展开导航" aria-controls="study-nav" aria-expanded="false">' +
     icon("menu") +
     '</button><span class="mobileBrand">拾阶英语</span><div class="crumb">' +
     icon("book", 15) +
     " 学习空间 " +
     icon("right", 11) +
-    '<b id="crumb"></b></div><div class="timebar"><span class="calendarDate">' +
+    '<b id="crumb"></b></div><div class="timebar"><div data-study-toolbar></div><span class="calendarDate">' +
     monthDay(new Date(), true) +
     "</span>" +
-    link("settings", icon("user", 16), "avatar") +
+    '<a href="#/settings" class="avatar" aria-label="账号与学习设置">' + icon("user", 16) + '</a>' +
     '</div></header><main class="content" id="main" tabindex="-1"></main></div></div>';
-  document.querySelector(".menuToggle").onclick = () =>
-    document.querySelector(".shell").classList.toggle("open");
-  document.querySelector(".shade").onclick = () =>
-    document.querySelector(".shell").classList.remove("open");
+  const sideTheme = document.querySelector(".sideTheme");
+  function updateThemeLabel() {
+    const label = THEME_LABELS[getAppearance().theme];
+    sideTheme.querySelector("span").textContent = label;
+    sideTheme.setAttribute("aria-label", "切换护眼主题，当前为" + label);
+  }
+  updateThemeLabel();
+  window.addEventListener("appearancechange", updateThemeLabel);
+  sideTheme.onclick = () => cycleTheme();
+  const toggle = document.querySelector(".menuToggle");
+  const narrow = matchMedia("(max-width: 680px)");
+  function setDrawer(open, restoreFocus = false) {
+    document.querySelector(".shell").classList.toggle("open", open);
+    document.querySelector(".sidebar").inert = narrow.matches && !open;
+    document.querySelector(".mainarea").inert = open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) (document.querySelector(".sidebar [aria-current]") || document.querySelector(".sidebar .brand")).focus();
+    else if (restoreFocus) toggle.focus();
+  }
+  toggle.onclick = () => setDrawer(true);
+  document.querySelector(".shade").onclick = () => setDrawer(false, true);
+  document.querySelector(".sidebar").addEventListener("click", (event) => {
+    if (narrow.matches && event.target.closest("a")) setDrawer(false, true);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true")
+      setDrawer(false, true);
+  });
+  narrow.addEventListener("change", () => setDrawer(false));
+  window.addEventListener("hashchange", () => setDrawer(false));
+  setDrawer(false);
 }
 let dispose = () => {},
   version = 0;
@@ -437,6 +467,7 @@ async function render() {
   const name =
     {
       home: "学习工作台",
+      coach: "AI 私教工坊",
       courses: "全部课程",
       review: "复习本",
       report: "学习报告",
@@ -459,7 +490,6 @@ async function render() {
     }[page] || "学习工作台";
   document.title = name + " · 拾阶英语";
   document.querySelector("#crumb").textContent = name;
-  document.querySelector(".shell").classList.remove("open");
   const selected =
     page === "subject"
       ? "subject/" + a
@@ -478,6 +508,11 @@ async function render() {
   main.dataset.route = route().join("/") || "home";
   try {
     const week = Number(a) || undefined;
+    if (page === "coach") {
+      const { mountCoach } = await import("./ai-coach.js");
+      if (run === version) dispose = mountCoach(main);
+      return;
+    }
     if (page === "reading") {
       const { mountReadingRoom } = await import("./reading-room.js");
       if (run === version)
@@ -608,8 +643,12 @@ shell();
 document.querySelector("#main").innerHTML =
   '<p class="pageNote">正在打开学习工作台…</p>';
 await initSync();
+syncAppearance(state().profile);
+document.querySelector(".sideTheme").disabled = false;
+mountStudyToolbar(document.querySelector("[data-study-toolbar]"));
 window.addEventListener("hashchange", render);
 subscribe(() => {
+  syncAppearance(state().profile);
   const tag = document.getElementById("syncStatus");
   if (tag) tag.innerHTML = barStatus();
 });

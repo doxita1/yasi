@@ -26,6 +26,12 @@ const instructions = {
     "根据提供的英文转写用中文点评表达清晰度、语法和用词。引用一句原话并给出改说任务。纯文字不反映发音和声学表现。",
   conversation:
     "扮演职场同事，用自然简短的英语回应最新一句并据其中的具体细节提出一个追问，控制在三句以内。",
+  sentence:
+    '作为中英双语精读导师，准确保留原句语义、时态和限定条件。只返回 JSON 对象 {"sections":[{"title":"句子主干","quote":"原句中的主干","text":"中文说明"},{"title":"修饰与从句","quote":"原词","text":"解释指代、修饰范围或逻辑"},{"title":"核心词汇","quote":"词或搭配","text":"语境义与用法"},{"title":"地道改写","quote":"完整英文改写","text":"说明改写取舍"}]}。没有从句时说明实际结构。',
+  polish:
+    '按背景中的文体诊断学习者原文。只返回 JSON 对象。scores 数组依次含任务完成、连贯衔接、词汇表达、语法准确四项，每项是 {label,value,reason}，value 为 0 到 100 的训练参考指标，reason 引用依据，禁止声称官方评分。题干缺失时指出限制。rewrites 数组含 1 到 3 项 {before,after,reason}，before 逐字引自学习者，after 保留原意，不新增事实。phrases 数组含 2 到 3 项 {term,meaning,example}，term 是适合本篇的英文搭配，meaning 用中文，example 是包含该搭配的自创完整句。长度不足时明确指出应补哪种内容。',
+  diagnose:
+    '依据传入的本账号学习汇总与真实错题分布给出今日可执行练习。只返回 JSON 对象 {"sections":[{"title":"观察","text":"引用汇总中的实际数量"},{"title":"今日行动","text":"给出训练步骤与适宜时长"},{"title":"如何复核","text":"具体自检标准"}]}。样本不足时直接说明，从最短的基线练习开始。勿杜撰历史、分数或用户信息。',
 };
 
 class RequestError extends Error {
@@ -702,7 +708,8 @@ export async function checkOpenAINetwork() {
     });
   }
 }
-async function coach(request, env, user, testing) {
+async function coach(request, env, user, path) {
+  const testing = path === "/api/ai/test";
   const data = await body(request);
   let task = data.task,
     input = data.input;
@@ -732,12 +739,15 @@ async function coach(request, env, user, testing) {
     data.depth === "deep"
       ? stored.deep_model || providerConfig[provider].deepModel
       : stored.model;
+  const instruction = path === "/api/ai" && task === "conversation"
+    ? "按练习背景给出的场景和角色陪练。延续此前对话，根据学习者最新一句的具体内容，用简短自然的英文回应并追问。只返回 JSON 对象，reply 是这一轮角色的英文回应，hint 是保留学习者本意的地道英文改说。"
+    : instructions[task];
   const messages = [
     {
       role: "system",
       content:
         "You are a personal IELTS and workplace English tutor. " +
-        instructions[task],
+        instruction,
     },
   ];
   if (context)
@@ -906,9 +916,9 @@ export async function handleApi(request, env) {
         ? json(await settings(env.DB, user))
         : await updateSettings(request, env, user);
     }
-    if (path === "/api/coach" || path === "/api/ai/test") {
+    if (path === "/api/ai" || path === "/api/coach" || path === "/api/ai/test") {
       requireMethod(method, ["POST"]);
-      return await coach(request, env, user, path === "/api/ai/test");
+      return await coach(request, env, user, path);
     }
     const match = /^\/api\/(progress|drafts|audio)\/([^/]+)$/.exec(path);
     if (!match) fail(404, "not_found");

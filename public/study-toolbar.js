@@ -1,0 +1,310 @@
+import { esc, icon } from "./icons.js";
+import { bank } from "./core-word-bank.js";
+import { readingSets } from "./reading-lab.js";
+import { listeningSets } from "./input-listening.js";
+import { lexisModules } from "./input-lexis.js";
+import { canonicalInputUnit } from "./input-routes.js";
+import { grammarUnits } from "./advanced-grammar.js";
+import { writingBank, speakingBank } from "./output-content.js";
+import { units } from "./material-lessons.js";
+import { getAccountScope } from "./sync.js";
+import { cycleTheme, getAppearance, THEME_LABELS } from "./theme.js";
+
+const sections = {
+  words: ["核心词库", "words"],
+  reading: ["限时阅读", "book"],
+  listening: ["听力精练", "headphones"],
+  lexis: ["学术搭配", "layers"],
+  accuracy: ["语法与改写", "grammar"],
+  writing: ["独立写作", "pen"],
+  speaking: ["口语话题", "mic"],
+  materials: ["资料精练", "stack"],
+};
+const kindLabels = { chart: "图表", map: "地图", process: "流程", letter: "书信", essay: "大作文" };
+const normalize = (value) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+
+export function buildStudyIndex() {
+  const index = [];
+  function add(section, unit, title, detail, extra = "") {
+    index.push({
+      section, title, detail, href: "#/" + section + "/" + unit,
+      name: normalize(title),
+      terms: normalize([title, detail, extra, sections[section][0], section].join(" ")),
+    });
+  }
+  for (const w of bank) add("words", "card/" + w.id, w.term, w.gloss, w.collocation);
+  for (const r of readingSets) add("reading", r.id, r.title, r.subtitle, r.track);
+  listeningSets.forEach((s, i) => add("listening", canonicalInputUnit("listening", i), s.title, s.subtitle, "Part " + s.part + " " + s.id));
+  lexisModules.forEach((s, i) => add("lexis", canonicalInputUnit("lexis", i), s.title, s.focus,
+    s.terms.map((t) => t.term + " " + t.gloss).join(" ")));
+  grammarUnits.forEach(([cn, en], i) => add("accuracy", i + 1, cn, en));
+  for (const w of writingBank("all")) add("writing", "0/" + w.id, w.title, w.prompt, kindLabels[w.kind]);
+  for (const s of speakingBank()) add("speaking", "0/" + s.id, s.title, s.cue, s.topic + " " + s.category);
+  for (const u of units) add("materials", u.id, u.name, u.words, u.category + " " + u.transfer);
+  return index;
+}
+
+export function searchStudyIndex(index, query) {
+  const q = normalize(query);
+  if (!q) return [];
+  const words = q.split(" ");
+  const matches = [];
+  for (const entry of index) {
+    if (!words.every((w) => entry.terms.includes(w))) continue;
+    let rank = 4;
+    if (entry.name === q || normalize(entry.detail) === q) rank = 0;
+    else if (entry.name.startsWith(q)) rank = 1;
+    else if (entry.name.includes(q)) rank = 2;
+    else if (normalize(entry.detail).includes(q)) rank = 3;
+    matches.push({ entry, rank });
+  }
+  return matches.sort((a, b) => a.rank - b.rank).map((m) => m.entry);
+}
+
+const durations = [15, 25, 45];
+const minute = 60000;
+export function restoreFocus(saved) {
+  const duration = durations.includes(saved?.duration) ? saved.duration : 25;
+  const remainingMs = Number.isFinite(saved?.remainingMs) && saved.remainingMs > 0
+    ? Math.min(saved.remainingMs, duration * minute) : duration * minute;
+  return {
+    duration, remainingMs,
+    endsAt: Number.isSafeInteger(saved?.endsAt) && saved.endsAt > 0 ? saved.endsAt : 0,
+    totalMinutes: Number.isSafeInteger(saved?.totalMinutes) && saved.totalMinutes >= 0 ? saved.totalMinutes : 0,
+  };
+}
+
+export function updateFocus(state, action, now, duration = state.duration) {
+  if (state.endsAt && now >= state.endsAt) {
+    state = { ...state, endsAt: 0, remainingMs: state.duration * minute, totalMinutes: state.totalMinutes + state.duration };
+  }
+  if (action === "start" && !state.endsAt) return { ...state, endsAt: now + state.remainingMs };
+  if (action === "pause" && state.endsAt) return { ...state, endsAt: 0, remainingMs: state.endsAt - now };
+  if (action === "reset" && durations.includes(duration)) return { ...state, duration, endsAt: 0, remainingMs: duration * minute };
+  return state;
+}
+function clockText(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+const searchMarkup = `<dialog class="st-search" aria-labelledby="study-search-heading">
+  <div class="st-dialog-inner">
+    <header class="st-dialog-head"><h2 id="study-search-heading">搜索学习内容</h2>
+      <button type="button" class="st-icon-button" data-search-close aria-label="关闭搜索">${icon("close", 17)}</button></header>
+    <div class="st-query">${icon("search", 21)}<input data-study-query role="combobox" aria-autocomplete="list"
+      aria-expanded="true" aria-controls="study-search-list" aria-label="搜索词条和练习" autocomplete="off" spellcheck="false"
+      placeholder="输入英文、中文释义或练习标题…"></div>
+    <p class="st-count" data-search-count role="status"></p>
+    <div class="st-scroll"><div id="study-search-list" role="listbox" aria-label="搜索结果"></div>
+      <button class="st-more" type="button" data-search-more hidden>显示更多结果</button></div>
+    <footer class="st-search-keys"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></footer>
+  </div></dialog>`;
+
+function bindSearch(root, dialog) {
+  const input = dialog.querySelector("[data-study-query]");
+  const list = dialog.querySelector("[role=listbox]");
+  const more = dialog.querySelector("[data-search-more]");
+  const count = dialog.querySelector("[data-search-count]");
+  const trigger = root.querySelector("[data-study-search]");
+  const batch = 30;
+  let index, shortcuts, results = [], active = 0, limit = batch, returnFocus;
+
+  function markActive(scroll = false) {
+    list.querySelector('[aria-selected="true"]')?.setAttribute("aria-selected", "false");
+    const chosen = list.children[active];
+    if (chosen) {
+      input.setAttribute("aria-activedescendant", chosen.id);
+      chosen.setAttribute("aria-selected", "true");
+      if (scroll) chosen.scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  }
+  function renderList() {
+    list.innerHTML = results.slice(0, limit).map((r, i) => `<a id="study-option-${i}" role="option" tabindex="-1"
+      aria-selected="false" href="${esc(r.href)}" class="st-result">
+      <span class="st-result-icon">${icon(sections[r.section][1], 18)}</span>
+      <span class="st-result-copy"><strong>${esc(r.title)}</strong><small>${esc(r.detail)}</small></span>
+      <span class="st-result-type">${input.value.trim() ? esc(sections[r.section][0]) : icon("right", 15)}</span></a>`).join("");
+    more.hidden = results.length <= limit;
+    markActive();
+  }
+  function filter() {
+    const searching = !!input.value.trim();
+    results = searching ? searchStudyIndex(index, input.value) : shortcuts;
+    active = 0;
+    limit = batch;
+    list.parentElement.scrollTop = 0;
+    count.textContent = searching
+      ? (results.length ? "找到 " + results.length + " 项内容" : "没有找到匹配的内容，试试更短的词或中文释义。")
+      : "浏览学习模块";
+    renderList();
+  }
+  function open() {
+    if (dialog.open) { input.focus(); return; }
+    index ??= buildStudyIndex();
+    shortcuts ??= Object.entries(sections).map(([section, [title]]) => ({
+      section, title, href: "#/" + section, detail: index.filter((e) => e.section === section).length + " 项内容",
+    }));
+    input.value = "";
+    filter();
+    returnFocus = document.activeElement;
+    dialog.showModal();
+    input.focus();
+  }
+  function keydown(e) {
+    if (e.isComposing) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      open();
+    }
+    if (e.target !== input) return;
+    const direction = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (direction && results.length) {
+      e.preventDefault();
+      active = Math.max(0, Math.min(results.length - 1, active + direction));
+      if (active >= limit) { limit += batch; renderList(); }
+      markActive(true);
+    } else if (e.key === "Enter" && results[active]) {
+      e.preventDefault();
+      list.children[active]?.click();
+    }
+  }
+  trigger.addEventListener("click", open);
+  document.addEventListener("keydown", keydown);
+  input.addEventListener("input", filter);
+  more.onclick = () => { limit += batch; renderList(); input.focus({ preventScroll: true }); };
+  list.onclick = (e) => { if (e.target.closest("a")) dialog.close(); };
+  dialog.querySelector("[data-search-close]").onclick = () => dialog.close();
+  dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
+  dialog.addEventListener("close", () => {
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+  });
+  return () => document.removeEventListener("keydown", keydown);
+}
+
+export function mountStudyToolbar(root) {
+  const key = "yasi-focus-v1:" + getAccountScope();
+  root.classList.add("st-toolbar");
+  const shortcut = /Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+  root.innerHTML = `<button type="button" class="st-search-button" data-study-search aria-label="全局搜索" aria-haspopup="dialog"
+    title="搜索词条和练习（${shortcut}）">${icon("search", 17)}<span>搜索</span><kbd>${shortcut}</kbd></button>
+    <button type="button" class="st-timer-button" data-study-focus aria-expanded="false" aria-controls="study-focus-panel">
+    ${icon("clock", 17)}<span data-focus-badge>专注</span></button>
+    <button class="st-theme-button" type="button" data-study-theme></button>
+    <section id="study-focus-panel" class="st-focus-panel" aria-label="番茄专注钟" hidden>
+      <header><h2>番茄专注钟</h2><button class="st-icon-button" type="button" data-focus-close aria-label="收起番茄钟">${icon("close", 16)}</button></header>
+      <div class="st-focus-clock" data-focus-clock role="timer"></div>
+      <div class="st-durations" role="group" aria-label="专注时长">${durations.map(n =>
+        `<button type="button" data-focus-duration="${n}">${n} 分钟</button>`).join("")}</div>
+      <div class="st-focus-actions"><button type="button" data-focus-toggle></button><button type="button" data-focus-reset>重置</button></div>
+      <p class="st-focus-stats" data-focus-stats></p>
+    </section>
+    <div class="st-toast" role="status" data-focus-notice></div>`;
+  root.insertAdjacentHTML("beforeend", searchMarkup);
+  const q = (s) => root.querySelector(s);
+  const panel = q("[data-focus-clock]").closest("section");
+  const trigger = q("[data-study-focus]");
+  const themeButton = q("[data-study-theme]");
+  const dialog = q("dialog");
+  const unbindSearch = bindSearch(root, dialog);
+  let state = restoreFocus(), timer, clearNotice;
+  let storageAvailable = true;
+  function read() {
+    if (!storageAvailable) return state;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return restoreFocus(JSON.parse(saved));
+    } catch { storageAvailable = false; }
+    return state;
+  }
+  function renderTheme() {
+    const { theme } = getAppearance();
+    themeButton.innerHTML = icon(({ paper: "sun", mint: "leaf", night: "moon" })[theme], 18);
+    themeButton.title = "切换护眼主题（当前：" + THEME_LABELS[theme] + "）";
+    themeButton.setAttribute("aria-label", themeButton.title);
+  }
+  function setPanel(open, focusButton = false) {
+    panel.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const rect = trigger.getBoundingClientRect();
+      panel.style.setProperty("--focus-top", Math.max(8, rect.bottom + 9) + "px");
+      q("[data-focus-toggle]").focus({ preventScroll: true });
+    } else if (focusButton) trigger.focus({ preventScroll: true });
+  }
+  function draw(now) {
+    const remaining = state.endsAt ? state.endsAt - now : state.remainingMs;
+    const clock = clockText(remaining);
+    const active = !!state.endsAt || remaining < state.duration * minute;
+    q("[data-focus-clock]").textContent = clock;
+    q("[data-focus-badge]").textContent = active ? clock : "专注";
+    trigger.dataset.active = String(active);
+    const paused = active && !state.endsAt;
+    trigger.dataset.paused = String(paused);
+    trigger.title = active ? (paused ? "番茄钟已暂停，剩余 " : "正在专注，剩余 ") + clock : "打开番茄专注钟";
+    trigger.setAttribute("aria-label", trigger.title);
+    q("[data-focus-toggle]").textContent = state.endsAt ? "暂停" : (active ? "继续专注" : "开始专注");
+    q("[data-focus-stats]").textContent = "累计专注 " + state.totalMinutes + " 分钟";
+    panel.querySelectorAll("[data-focus-duration]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.focusDuration) === state.duration));
+      button.disabled = active;
+    });
+  }
+  function update(action = "tick", duration) {
+    const now = Date.now();
+    const lastDisplayed = state;
+    const previous = read();
+    state = updateFocus(previous, action, now, duration);
+    if (state !== previous && storageAvailable) {
+      try { localStorage.setItem(key, JSON.stringify(state)); } catch { storageAvailable = false; }
+    }
+    if (state.totalMinutes > previous.totalMinutes || (lastDisplayed.endsAt && state.totalMinutes > lastDisplayed.totalMinutes)) {
+      const completed = previous.endsAt ? previous : lastDisplayed;
+      q("[data-focus-notice]").textContent = "完成了 " + completed.duration + " 分钟专注，起身休息一下吧。";
+      clearTimeout(clearNotice);
+      clearNotice = setTimeout(() => q("[data-focus-notice]").textContent = "", 6500);
+    }
+    draw(now);
+    if (state.endsAt && !timer) timer = setInterval(update, 500);
+    if (!state.endsAt && timer) { clearInterval(timer); timer = undefined; }
+  }
+  function outside(e) {
+    if (!panel.hidden && !panel.contains(e.target) && !trigger.contains(e.target)) setPanel(false);
+  }
+  function escape(e) {
+    if (e.key === "Escape" && !panel.hidden && !dialog.open) { e.preventDefault(); setPanel(false, true); }
+  }
+  function onStorage(e) { if (e.key === key) update(); }
+  function refreshClock() { update(); }
+  function onRoute() {
+    setPanel(false);
+    if (dialog.open) dialog.close();
+  }
+  trigger.onclick = () => setPanel(panel.hidden);
+  themeButton.onclick = () => cycleTheme();
+  q("[data-focus-close]").onclick = () => setPanel(false, true);
+  q("[data-focus-toggle]").onclick = () => update(state.endsAt ? "pause" : "start");
+  q("[data-focus-reset]").onclick = () => update("reset");
+  panel.querySelectorAll("[data-focus-duration]").forEach((b) => b.onclick = () => update("reset", Number(b.dataset.focusDuration)));
+  document.addEventListener("pointerdown", outside);
+  document.addEventListener("keydown", escape);
+  document.addEventListener("visibilitychange", refreshClock);
+  window.addEventListener("appearancechange", renderTheme);
+  window.addEventListener("hashchange", onRoute);
+  window.addEventListener("storage", onStorage);
+  renderTheme();
+  update();
+  return () => {
+    clearInterval(timer);
+    clearTimeout(clearNotice);
+    unbindSearch();
+    document.removeEventListener("pointerdown", outside);
+    document.removeEventListener("keydown", escape);
+    document.removeEventListener("visibilitychange", refreshClock);
+    window.removeEventListener("appearancechange", renderTheme);
+    window.removeEventListener("hashchange", onRoute);
+    window.removeEventListener("storage", onStorage);
+    if (dialog.open) dialog.close();
+    root.replaceChildren();
+  };
+}

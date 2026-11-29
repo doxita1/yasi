@@ -861,10 +861,6 @@ export function mountMocks(container, { onNavigate, track } = {}) {
   const hidden = () => {
     if (document.hidden) flushInputs();
   };
-  const style = document.createElement("link");
-  style.rel = "stylesheet";
-  style.href = "/mock.css";
-  document.head.append(style);
   container.addEventListener("click", click);
   container.addEventListener("input", input);
   container.addEventListener("change", change);
@@ -881,6 +877,5 @@ export function mountMocks(container, { onNavigate, track } = {}) {
     container.removeEventListener("change", change);
     window.removeEventListener("pagehide", flushInputs);
     document.removeEventListener("visibilitychange", hidden);
-    style.remove();
   };
 }

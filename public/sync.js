@@ -280,6 +280,9 @@ async function reconnect() {
 export function getState() {
   return store || (store = readScope("guest"));
 }
+export function getAccountScope() {
+  return scope;
+}
 export function subscribe(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);

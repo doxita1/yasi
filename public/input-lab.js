@@ -9,6 +9,7 @@ import {
 } from "./sync.js";
 import { esc } from "./icons.js";
 import { mountDictation } from "./input-dictation.js";
+import { canonicalInputUnit, setIndex } from "./input-routes.js";
 
 const isAudio = (mode) => mode === "listening";
 const button = (id, text, primary = false) =>
@@ -89,19 +90,6 @@ function dueDate(days) {
   d.setDate(d.getDate() + days);
   d.setHours(0, 0, 0, 0);
   return d.toISOString();
-}
-// Numeric URLs belong to the original rotating weekly curriculum, including saved attempts.
-const weeklySetCount = { listening: 4, lexis: 6 };
-function setIndex(mode, route, length) {
-  const numberedSet = /^set-([1-9]\d*)$/.exec(route);
-  if (numberedSet) {
-    const index = Number(numberedSet[1]) - 1;
-    return index >= weeklySetCount[mode] && index < length ? index : null;
-  }
-  const week = Number(route);
-  return Number.isSafeInteger(week) && week > 0
-    ? (week - 1) % weeklySetCount[mode]
-    : null;
 }
 const radio = (q, i, value, readonly) =>
   '<div class="il-options' + (q.plan ? " il-map-options" : "") + '">' +
@@ -808,7 +796,7 @@ export function mountInputLab(
     if (b.dataset.set !== undefined) {
       const index = Number(b.dataset.set),
         recent = activeRecords(mode, index)[0]?.[1],
-        unit = index < weeklySetCount[mode] ? index + 1 : "set-" + (index + 1);
+        unit = canonicalInputUnit(mode, index);
       path("/" + (recent?.labRoute || mode + "/" + unit));
       return;
     }

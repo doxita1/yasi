@@ -1,4 +1,4 @@
-import { aiResponse, aiErrorText } from "./ai-response.js";
+import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { getDay } from "./curriculum.js";
 import { accountFetch as fetch } from "./account-request.js";
 import {
@@ -500,9 +500,9 @@ export function mountPlayer(
         (t) =>
           '<div class="ep-turn"><b>' +
           (t.role === "user" ? "我" : "同事") +
-          "</b><p>" +
-          lines(t.text) +
-          "</p></div>",
+          "</b>" +
+          (t.role === "user" ? "<p>" + lines(t.text) + "</p>" : renderAIResponse(t.text)) +
+          "</div>",
       )
       .join("");
     return (
@@ -701,7 +701,7 @@ export function mountPlayer(
       '</div><section class="ep-coach" data-coach ' +
       (ans.coach ? "" : "hidden") +
       ">" +
-      lines(ans.coach || "") +
+      (ans.coach ? renderAIResponse(ans.coach) : "") +
       '</section></article><div class="ep-bottom"><span>第 ' +
       safe(day) +
       " 天 · " +

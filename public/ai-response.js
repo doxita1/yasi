@@ -1,3 +1,5 @@
+import { esc } from "./icons.js";
+
 const messages = {
   invalid_model: "请使用该服务商控制台给出的完整模型 ID。",
   invalid_api_key:
@@ -133,5 +135,181 @@ export async function aiResponse(response) {
     (context ? context + "。 " : "") +
     (connectionMessage(body) ||
       (Object.hasOwn(messages, body?.error) ? messages[body.error] : fallback));
-  throw Object.assign(new Error(text), { aiMessage: text });
+  throw Object.assign(new Error(text), { aiMessage: text, code: body?.error });
+}
+
+// AI output is untrusted text. Support the workshop schema and a small, escaped
+// subset of Markdown for older feedback, provider variations and saved drafts.
+const field = (value) => (typeof value === "string" ? value.trim() : "");
+const objects = (value) =>
+  Array.isArray(value)
+    ? value.filter((entry) => entry && typeof entry === "object").slice(0, 16)
+    : [];
+
+export function parseCoachResponse(text) {
+  let parsed;
+  try {
+    const fenced = /^\s*\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}\s*$/i.exec(
+      text,
+    );
+    parsed = JSON.parse(fenced ? fenced[1] : text);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const sections = objects(parsed.sections)
+    .map((s) => ({
+      title: field(s.title),
+      text: field(s.text),
+      quote: field(s.quote),
+    }))
+    .filter((s) => s.text || s.quote);
+  const scores = objects(parsed.scores)
+    .filter((s) => field(s.label) && Number.isFinite(s.value))
+    .map((s) => ({
+      label: field(s.label),
+      value: Math.max(0, Math.min(100, Math.round(s.value))),
+      reason: field(s.reason),
+    }));
+  const rewrites = objects(parsed.rewrites)
+    .map((r) => ({
+      before: field(r.before),
+      after: field(r.after),
+      reason: field(r.reason),
+    }))
+    .filter((r) => r.before && r.after);
+  const phrases = objects(parsed.phrases)
+    .map((p) => ({
+      term: field(p.term).slice(0, 120),
+      meaning: field(p.meaning),
+      example: field(p.example),
+    }))
+    .filter((p) => p.term && p.meaning && p.example);
+  return sections.length || scores.length || rewrites.length || phrases.length
+    ? { sections, scores, rewrites, phrases }
+    : null;
+}
+
+export function renderFeedback(report, { phraseButton } = {}) {
+  const sections = (report.sections || []).map(
+    (s) =>
+      '<section class="ai-note">' +
+      (s.title ? "<h3>" + esc(s.title) + "</h3>" : "") +
+      (s.quote ? "<blockquote>" + esc(s.quote) + "</blockquote>" : "") +
+      (s.text ? "<p>" + esc(s.text) + "</p>" : "") +
+      "</section>",
+  );
+  if (report.scores?.length)
+    sections.unshift(
+      '<section class="ai-note"><h3>四维训练指标</h3><div class="ai-scores">' +
+        report.scores
+          .map(
+            (s) =>
+              '<div><div class="ai-score-head"><strong>' +
+              esc(s.label) +
+              "</strong><span>" +
+              esc(s.value) +
+              ' / 100</span></div><progress max="100" value="' +
+              esc(s.value) +
+              '" aria-label="' +
+              esc(s.label) +
+              '"></progress><p>' +
+              esc(s.reason) +
+              "</p></div>",
+          )
+          .join("") +
+        "</div></section>",
+    );
+  if (report.rewrites?.length)
+    sections.push(
+      '<section class="ai-note"><h3>逐句改写</h3>' +
+        report.rewrites
+          .map(
+            (r) =>
+              '<div class="ai-rewrite"><small>原句</small><p lang="en">' +
+              esc(r.before) +
+              '</p><small>改写参考</small><blockquote lang="en">' +
+              esc(r.after) +
+              "</blockquote><p>" +
+              esc(r.reason) +
+              "</p></div>",
+          )
+          .join("") +
+        "</section>",
+    );
+  if (report.phrases?.length)
+    sections.push(
+      '<section class="ai-note"><h3>可升级词伙</h3>' +
+        report.phrases
+          .map(
+            (p, index) =>
+              '<div class="ai-phrase"><div><strong lang="en">' +
+              esc(p.term) +
+              "</strong><p>" +
+              esc(p.meaning) +
+              '</p><blockquote lang="en">' +
+              esc(p.example) +
+              "</blockquote></div>" +
+              (phraseButton?.(p, index) || "") +
+              "</div>",
+          )
+          .join("") +
+        "</section>",
+    );
+  return '<div class="ai-notes">' + sections.join("") + "</div>";
+}
+
+export function renderAIResponse(text) {
+  const raw = field(text);
+  const report = parseCoachResponse(raw);
+  if (report) return renderFeedback(report);
+  const sections = [];
+  let title = "",
+    parts = [],
+    inList = false;
+  const inline = (s) =>
+    esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  function closeList() {
+    if (inList) parts.push("</ul>");
+    inList = false;
+  }
+  function flush() {
+    closeList();
+    if (title || parts.length)
+      sections.push(
+        '<section class="ai-note">' +
+          (title ? "<h3>" + inline(title) + "</h3>" : "") +
+          parts.join("") +
+          "</section>",
+      );
+    parts = [];
+    title = "";
+  }
+  for (const line of raw.split(/\r?\n/).map((s) => s.trim())) {
+    if (!line) {
+      closeList();
+      continue;
+    }
+    const heading = /^#{1,6}\s+(.+)$|^\*\*([^*]+)\*\*[:：]?$/.exec(line);
+    if (heading) {
+      flush();
+      title = heading[1] || heading[2];
+      continue;
+    }
+    const item = /^(?:[-*•]|\d+[.)、])\s*(.+)/.exec(line);
+    if (item) {
+      if (!inList) parts.push("<ul>");
+      inList = true;
+      parts.push("<li>" + inline(item[1]) + "</li>");
+      continue;
+    }
+    closeList();
+    parts.push(
+      line.startsWith(">")
+        ? "<blockquote>" + inline(line.slice(1).trim()) + "</blockquote>"
+        : "<p>" + inline(line) + "</p>",
+    );
+  }
+  flush();
+  return '<div class="ai-notes">' + sections.join("") + "</div>";
 }

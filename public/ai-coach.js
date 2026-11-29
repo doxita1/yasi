@@ -1,0 +1,543 @@
+import { esc, icon } from "./icons.js";
+import { getState, saveReview } from "./sync.js";
+import { accountFetch } from "./account-request.js";
+import {
+  aiErrorText,
+  aiResponse,
+  parseCoachResponse,
+  renderAIResponse,
+  renderFeedback,
+} from "./ai-response.js";
+import {
+  analyzeSentence,
+  analyzeWriting,
+  conversationTurn,
+  diagnoseLearning,
+  genres,
+  scenes,
+  sentenceExamples,
+} from "./ai-coach-engine.js";
+
+const modes = {
+  sentence: {
+    name: "长难句精读",
+    icon: "book",
+    title: "读透一个长句",
+    action: "拆解这个句子",
+  },
+  polish: {
+    name: "作文 / 邮件精修",
+    icon: "pen",
+    title: "打磨一段英文",
+    action: "诊断这篇文字",
+  },
+  conversation: {
+    name: "情景口语陪练",
+    icon: "chat",
+    title: "接住下一句",
+    action: "发送回应",
+  },
+  diagnose: {
+    name: "学习现状处方",
+    icon: "chart",
+    title: "今天先练什么",
+    action: "更新学习处方",
+  },
+};
+const samples = {
+  essay:
+    "In my personal opinion, libraries should remain open in the evening because many students have no quiet place to study. For example, my local library closes before I finish work.",
+  email:
+    "Dear Alex,\n\nCould we discuss about the revised timetable on Thursday? I look forward to hear your thoughts on the next milestone.\n\nBest wishes,\nSam",
+  letter:
+    "Dear Sir or Madam,\n\nI am writing to request more informations about the evening course. Could you confirm whether the fee includes the course books?\n\nYours faithfully,\nSam Lee",
+  report:
+    "Overall, the proportion of commuters who travelled by bus increased over the period. In 2010, a large number of passengers still relied on private cars.",
+};
+const option = (value, label, current) =>
+  '<option value="' +
+  esc(value) +
+  '"' +
+  (String(value) === String(current) ? " selected" : "") +
+  ">" +
+  esc(label) +
+  "</option>";
+const reviewKey = (p) =>
+  "coach-phrase:" + p.term.trim().toLowerCase().replace(/\s+/g, " ");
+const engineName = (p) => (p === "openai" ? "OpenAI" : "豆包");
+const snippet = (value) => (typeof value === "string" ? value.trim() : "");
+function readDialogue(raw, fallback) {
+  try {
+    const parsed = JSON.parse(
+      raw.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, ""),
+    );
+    if (snippet(parsed?.reply) && snippet(parsed?.hint))
+      return { reply: parsed.reply, hint: parsed.hint };
+  } catch {
+    /* Older models may answer in plain English. */
+  }
+  const parts = raw.split(
+    /(?:更地道的说法|表达提示|Natural phrasing)\s*[:：]?\s*/i,
+  );
+  return {
+    reply: parts[0].trim() || fallback.reply,
+    hint: parts[1]?.trim() || fallback.hint,
+  };
+}
+
+export function mountCoach(container) {
+  const configAbort = new AbortController();
+  let mode = "sentence",
+    genre = "essay",
+    scene = 0,
+    active = true,
+    busy = false,
+    turnId = 0,
+    currentRequest;
+  const drafts = {
+    sentence: sentenceExamples[0].text,
+    polish: "",
+    conversation: "",
+  };
+  const chats = scenes.map(() => []);
+  const reports = { sentence: { local: analyzeSentence(drafts.sentence) } };
+  let provider,
+    configError = "";
+  const configReady = accountFetch("/api/ai/settings", {
+    credentials: "same-origin",
+    cache: "no-store",
+    signal: AbortSignal.any([configAbort.signal, AbortSignal.timeout(4000)]),
+  })
+    .then(aiResponse)
+    .then((cfg) => {
+      provider = [cfg.provider, "ark", "openai"].find(
+        (p) =>
+          cfg.providers?.[p]?.configured && (p === "openai" || p === "ark"),
+      );
+    })
+    .catch((error) => {
+      if (error.code !== "sign_in_required") configError = aiErrorText(error);
+    })
+    .finally(() => {
+      if (active) updateEngine();
+    });
+
+  function cancel() {
+    turnId++;
+    currentRequest?.abort();
+    busy = false;
+  }
+  function updateEngine() {
+    const text = container.querySelector("[data-coach-engine]");
+    if (text)
+      text.textContent = provider
+        ? engineName(provider) + " 已配置"
+        : "本地分析可用";
+    const setup = container.querySelector("[data-coach-setup]");
+    if (setup) setup.hidden = !!provider;
+  }
+  function phraseButton(p, index) {
+    const known = Object.hasOwn(getState().review, reviewKey(p));
+    return (
+      '<button class="coach-save" type="button" data-coach-save="' +
+      index +
+      '" ' +
+      (known ? "disabled" : "") +
+      ' aria-label="' +
+      esc((known ? "已收藏 " : "收藏 ") + p.term) +
+      '">' +
+      icon(known ? "check" : "book", 15) +
+      (known ? "已收藏" : "收藏词伙") +
+      "</button>"
+    );
+  }
+  function engineLine(note) {
+    return (
+      '<div class="coach-source">' +
+      icon(note?.cloud ? "spark" : "leaf", 15) +
+      esc(
+        note?.cloud ? engineName(note.provider) + " 私教反馈" : "本地学习手记",
+      ) +
+      "</div>"
+    );
+  }
+  function reportHTML() {
+    const note = reports[mode];
+    if (!note)
+      return (
+        '<div class="coach-blank">' +
+        icon("pen", 28) +
+        "<h3>逐句诊断</h3><p>提交文字后，在这里对照四维指标、改写建议和可收藏的词伙。</p></div>"
+      );
+    // Keep training controls available even when a provider returns prose or an incomplete schema.
+    let report = note.local;
+    if (note.parsed) {
+      report = { ...report };
+      for (const [key, values] of Object.entries(note.parsed)) {
+        if (values.length && (key !== "scores" || values.length === 4))
+          report[key] = values;
+      }
+    }
+    note.shown = report;
+    const links = note.local.routes || [];
+    return (
+      engineLine(note) +
+      (note.warning
+        ? '<p class="coach-warning" role="status">' + esc(note.warning) + "</p>"
+        : "") +
+      (note.raw
+        ? renderAIResponse(note.raw) +
+          '<h3 class="coach-local-title">本地对照</h3>'
+        : "") +
+      renderFeedback(report, { phraseButton }) +
+      (links.length
+        ? '<div class="coach-actions">' +
+          links
+            .map(
+              (r) =>
+                '<a class="btn" href="' +
+                esc(r.href) +
+                '">' +
+                esc(r.label) +
+                icon("right", 14) +
+                "</a>",
+            )
+            .join("") +
+          "</div>"
+        : "")
+    );
+  }
+  function dialogueHTML() {
+    const turns = chats[scene];
+    return (
+      '<div class="coach-dialogue"><h3>' +
+      esc(scenes[scene].role) +
+      '</h3><blockquote lang="en">' +
+      esc(scenes[scene].opener) +
+      "</blockquote>" +
+      turns
+        .map(
+          (r) =>
+            '<div class="coach-turn"><small>我的回应</small><p lang="en">' +
+            esc(r.input) +
+            "</p><small>" +
+            esc(r.source) +
+            '</small><blockquote lang="en">' +
+            esc(r.reply) +
+            "</blockquote><aside><strong>更地道的说法</strong><p>" +
+            esc(r.hint) +
+            "</p></aside>" +
+            (r.warning
+              ? '<p class="coach-warning">' + esc(r.warning) + "</p>"
+              : "") +
+            "</div>",
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  function editor() {
+    if (mode === "diagnose") {
+      const stats = reports.diagnose.local.summary;
+      return (
+        '<div class="coach-figures"><div><strong>' +
+        stats.completed +
+        "</strong><span>项已完成训练</span></div><div><strong>" +
+        stats.graded +
+        "</strong><span>道客观作答</span></div><div><strong>" +
+        stats.due +
+        "</strong><span>项到期复习</span></div></div>" +
+        '<p class="coach-help">处方使用当前账号的答题统计、已记录的错题和学习时长。</p>'
+      );
+    }
+    const titles = {
+      sentence: "英文原句",
+      polish: "英文原稿",
+      conversation: "我的英文回应",
+    };
+    let controls = "";
+    if (mode === "sentence")
+      controls =
+        '<fieldset class="coach-examples"><legend>精选例句</legend>' +
+        sentenceExamples
+          .map(
+            (s, i) =>
+              '<button type="button" data-coach-example="' +
+              i +
+              '" aria-pressed="' +
+              (s.text === drafts.sentence) +
+              '">' +
+              esc(s.label) +
+              "</button>",
+          )
+          .join("") +
+        "</fieldset>";
+    if (mode === "polish")
+      controls =
+        '<div class="coach-select"><label for="coach-genre">写作文体</label><select id="coach-genre" data-coach-genre>' +
+        Object.entries(genres)
+          .map(([v, l]) => option(v, l, genre))
+          .join("") +
+        '</select><button type="button" class="coach-link" data-coach-sample>填入示例</button></div>';
+    if (mode === "conversation")
+      controls =
+        '<div class="coach-select"><label for="coach-scene">对话场景</label><select id="coach-scene" data-coach-scene>' +
+        scenes.map((s, i) => option(i, s.label, scene)).join("") +
+        "</select></div>";
+    return (
+      controls +
+      '<label class="coach-input-label" for="coach-input">' +
+      titles[mode] +
+      '</label><textarea id="coach-input" data-coach-input lang="en" required ' +
+      (busy ? "readonly " : "") +
+      'maxlength="' +
+      (mode === "conversation" ? 2000 : mode === "sentence" ? 3000 : 30000) +
+      '" rows="' +
+      (mode === "polish" ? 9 : 5) +
+      '" placeholder="' +
+      (mode === "polish"
+        ? "Paste your draft here…"
+        : mode === "conversation"
+          ? "Write your reply…"
+          : "Paste one English sentence…") +
+      '">' +
+      esc(drafts[mode]) +
+      "</textarea>"
+    );
+  }
+  function draw() {
+    container.innerHTML =
+      '<div class="coach-room"><header class="coach-head"><div><span class="eyebrow">PRIVATE TUTOR</span><h1>拾阶 AI 私教工坊</h1>' +
+      '<p>读透一个句子，练好一次表达，找到今天最值得做的练习。</p></div><span class="coach-engine">' +
+      icon("leaf", 17) +
+      '<span data-coach-engine></span></span></header><nav class="coach-modes" aria-label="私教模式">' +
+      Object.entries(modes)
+        .map(
+          ([id, m]) =>
+            '<button type="button" data-coach-mode="' +
+            id +
+            '" aria-pressed="' +
+            (mode === id) +
+            '">' +
+            icon(m.icon, 20) +
+            "<span>" +
+            esc(m.name) +
+            "</span></button>",
+        )
+        .join("") +
+      '</nav><div class="coach-grid"><form class="coach-editor" data-coach-form><h2>' +
+      modes[mode].title +
+      "</h2>" +
+      editor() +
+      '<button class="btn green coach-submit" type="submit" data-coach-submit' +
+      (busy ? " disabled" : "") +
+      ">" +
+      icon("spark", 17) +
+      (busy ? "正在获取私教反馈…" : modes[mode].action) +
+      '</button><span class="coach-status" data-coach-status role="status"></span>' +
+      '<p class="coach-setup" data-coach-setup>连接自己的模型，获取针对原文的反馈。<a href="#/settings">设置 AI 密钥 ' +
+      icon("right", 12) +
+      "</a></p></form>" +
+      '<div class="coach-result" data-coach-result aria-label="私教手记">' +
+      (mode === "conversation" ? dialogueHTML() : reportHTML()) +
+      "</div></div></div>";
+    updateEngine();
+  }
+
+  async function run() {
+    if (busy) return;
+    const current = mode,
+      input = drafts[mode]?.trim() || "";
+    if (current !== "diagnose" && !/[A-Za-z]/.test(input)) {
+      const out = container.querySelector("[data-coach-status]");
+      out.textContent = "先写下一句英文，再继续。";
+      container.querySelector("textarea")?.focus();
+      return;
+    }
+    const id = ++turnId;
+    busy = true;
+    currentRequest = new AbortController();
+    const sceneId = scene,
+      turns = chats[scene];
+    let local,
+      context = "";
+    if (mode === "sentence") local = analyzeSentence(input);
+    if (mode === "polish") {
+      local = analyzeWriting(input, genre);
+      context = "写作文体：" + genres[genre];
+    }
+    if (mode === "diagnose") local = diagnoseLearning(getState());
+    if (mode === "conversation") {
+      local = conversationTurn(scene, input, turns);
+      context =
+        "角色：" +
+        scenes[scene].role +
+        "；场景：" +
+        scenes[scene].label +
+        "。根据已有对话回复，只返回 JSON 对象，reply 是角色的英文追问，hint 是保留用户原意的更地道英文说法。开场：" +
+        scenes[scene].opener +
+        "\n" +
+        turns
+          .slice(-6)
+          .map((r) => "Learner: " + r.input + "\nTutor: " + r.reply)
+          .join("\n")
+          .slice(-12000);
+    } else reports[mode] = { local };
+    draw();
+    await configReady;
+    if (!active || id !== turnId) return;
+    let cloud, warning;
+    try {
+      if (provider)
+        cloud = await accountFetch("/api/ai", {
+          method: "POST",
+          credentials: "same-origin",
+          signal: AbortSignal.any([
+            currentRequest.signal,
+            AbortSignal.timeout(60000),
+          ]),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            task: mode,
+            provider,
+            depth: mode === "polish" ? "deep" : "fast",
+            input: mode === "diagnose" ? JSON.stringify(local.summary) : input,
+            context,
+          }),
+        }).then(aiResponse);
+      if (cloud && !snippet(cloud.text)) throw Error("empty_response");
+      if (!provider && configError)
+        warning = "暂时无法确认模型配置，已使用本地分析。";
+    } catch (error) {
+      cloud = null;
+      warning = aiErrorText(error) + " 已显示本地反馈。";
+    }
+    if (!active || id !== turnId) return;
+    if (current === "conversation") {
+      const answer = cloud ? readDialogue(cloud.text, local) : local;
+      chats[sceneId].push({
+        input,
+        ...answer,
+        source: cloud ? engineName(provider) + " 私教" : "本地陪练",
+        warning,
+      });
+      drafts.conversation = "";
+    } else {
+      const parsed = cloud ? parseCoachResponse(cloud.text) : null;
+      reports[mode] = {
+        local,
+        parsed,
+        raw: cloud && !parsed ? cloud.text : "",
+        cloud: !!cloud,
+        provider,
+        warning,
+      };
+    }
+    busy = false;
+    draw();
+    if (mode === "conversation")
+      container.querySelector("textarea")?.focus({ preventScroll: true });
+    container.querySelector("[data-coach-status]").textContent =
+      mode === "conversation" ? "收到新回应。" : "手记已更新。";
+  }
+
+  function click(e) {
+    const button = e.target.closest("button");
+    if (!button || !container.contains(button)) return;
+    if (button.hasAttribute("data-coach-mode")) {
+      if (mode === button.dataset.coachMode) return;
+      cancel();
+      mode = button.dataset.coachMode;
+      if (mode === "diagnose") {
+        reports.diagnose = { local: diagnoseLearning(getState()) };
+        void run();
+      } else draw();
+      container
+        .querySelector('[data-coach-mode="' + mode + '"]')
+        ?.focus({ preventScroll: true });
+    } else if (button.hasAttribute("data-coach-example")) {
+      cancel();
+      drafts.sentence =
+        sentenceExamples[Number(button.dataset.coachExample)].text;
+      reports.sentence = { local: analyzeSentence(drafts.sentence) };
+      draw();
+      container.querySelector("textarea")?.focus();
+    } else if (button.hasAttribute("data-coach-sample")) {
+      cancel();
+      drafts.polish = samples[genre];
+      delete reports.polish;
+      draw();
+      container.querySelector("textarea")?.focus();
+    } else if (button.hasAttribute("data-coach-save")) {
+      const phrase =
+        reports[mode]?.shown?.phrases?.[Number(button.dataset.coachSave)];
+      if (!phrase) return;
+      const key = reviewKey(phrase);
+      if (!Object.hasOwn(getState().review, key))
+        saveReview(key, {
+          word: phrase.term,
+          meaning: phrase.meaning,
+          example: phrase.example,
+          blockId: "vocab",
+          topic: "私教工坊",
+          due: new Date().toISOString(),
+        });
+      button.disabled = true;
+      button.innerHTML = icon("check", 15) + "已收藏";
+      button.setAttribute("aria-label", "已收藏 " + phrase.term);
+      container.querySelector("[data-coach-status]").textContent =
+        "已加入复习本。";
+    }
+  }
+  function input(e) {
+    if (!e.target.matches("[data-coach-input]")) return;
+    drafts[mode] = e.target.value;
+    if (mode === "sentence")
+      container
+        .querySelectorAll("[data-coach-example]")
+        .forEach((button) =>
+          button.setAttribute(
+            "aria-pressed",
+            String(
+              sentenceExamples[Number(button.dataset.coachExample)].text ===
+                drafts.sentence,
+            ),
+          ),
+        );
+  }
+  function change(e) {
+    if (e.target.matches("[data-coach-genre]")) {
+      cancel();
+      genre = e.target.value;
+      delete reports.polish;
+      draw();
+      container.querySelector("[data-coach-genre]").focus();
+    } else if (e.target.matches("[data-coach-scene]")) {
+      cancel();
+      scene = Number(e.target.value);
+      drafts.conversation = "";
+      draw();
+      container.querySelector("[data-coach-scene]").focus();
+    }
+  }
+  function submit(e) {
+    if (e.target.matches("[data-coach-form]")) {
+      e.preventDefault();
+      void run();
+    }
+  }
+  container.addEventListener("click", click);
+  container.addEventListener("input", input);
+  container.addEventListener("change", change);
+  container.addEventListener("submit", submit);
+  draw();
+  return () => {
+    active = false;
+    cancel();
+    configAbort.abort();
+    container.removeEventListener("click", click);
+    container.removeEventListener("input", input);
+    container.removeEventListener("change", change);
+    container.removeEventListener("submit", submit);
+  };
+}

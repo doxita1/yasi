@@ -1,6 +1,7 @@
 import { getState, updateProfile } from "./sync.js";
 import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
+import { getAppearance, setAppearance, THEME_LABELS } from "./theme.js";
 import {
   aiResponse,
   aiErrorText,
@@ -45,6 +46,49 @@ async function request(path, method = "GET", data) {
   });
   return aiResponse(response);
 }
+
+function appearanceCard() {
+  const themes = [
+    ["paper", "暖米色纸面"],
+    ["mint", "浅青绿色纸面"],
+    ["night", "深墨色纸面"],
+  ];
+  const choices = themes.map(([key, description]) =>
+    `<button type="button" class="themeChoice" data-value="${key}" aria-pressed="false">
+      <i class="themeSwatch" aria-hidden="true"></i><strong>${THEME_LABELS[key]}</strong><small>${description}</small>
+    </button>`
+  ).join("");
+  return `<section class="appearanceCard panel panelBody" aria-labelledby="appearance-title">
+    <h2 id="appearance-title" class="cardTitle">外观与阅读</h2>
+    <div class="themeChoices" role="group" aria-label="护眼主题">${choices}</div>
+    <div class="appearanceControls">
+      <label>阅读字号<select name="font"><option value="normal">标准字号</option><option value="large">舒适大字</option></select></label>
+      <label>阅读行距<select name="density"><option value="normal">标准行距</option><option value="relaxed">护眼宽行距</option></select></label>
+    </div>
+    <div class="appearancePreview"><small>正文预览</small><p lang="en">Each time we return to a familiar passage, we notice something new.</p></div>
+  </section>`;
+}
+
+function bindAppearance(card) {
+  function refresh() {
+    const { theme, font, density } = getAppearance();
+    for (const button of card.querySelectorAll("[data-value]"))
+      button.setAttribute("aria-pressed", String(button.dataset.value === theme));
+    card.querySelector("[name=font]").value = font;
+    card.querySelector("[name=density]").value = density;
+  }
+  card.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-value]");
+    if (button) setAppearance({ theme: button.dataset.value });
+  });
+  card.addEventListener("change", ({ target }) => {
+    if (target.matches("select")) setAppearance({ [target.name]: target.value });
+  });
+  refresh();
+  window.addEventListener("appearancechange", refresh);
+  return () => window.removeEventListener("appearancechange", refresh);
+}
+
 export function mountSettings(container, { provider: preferred } = {}) {
   const requested = Object.hasOwn(providers, preferred) ? preferred : null;
   let active = true,
@@ -55,7 +99,9 @@ export function mountSettings(container, { provider: preferred } = {}) {
     presets = [15, 20, 30, 45, 60],
     custom = !presets.includes(p.dailyMinutes);
   container.innerHTML =
-    '<header class="pageHead"><div><span class="eyebrow">PREFERENCES</span><h1>学习设置</h1><p>调整学习目标，或为当前账号添加 AI 教练。</p></div></header><div class="settingGrid"><section class="panel panelBody"><h2 class="cardTitle">我的学习目标</h2><form class="goalForm" id="profileForm" style="margin-top:18px"><label>考试方向<select name="track">' +
+    '<header class="pageHead"><div><span class="eyebrow">PREFERENCES</span><h1>学习设置</h1><p>调整书房外观、学习目标和当前账号的 AI 教练。</p></div></header>' +
+    appearanceCard() +
+    '<div class="settingGrid"><section class="panel panelBody"><h2 class="cardTitle">我的学习目标</h2><form class="goalForm" id="profileForm" style="margin-top:18px"><label>考试方向<select name="track">' +
     [
       ["undecided", "尚未确定 · 先体验两类"],
       ["academic", "A 类 · 学术雅思"],
@@ -79,6 +125,7 @@ export function mountSettings(container, { provider: preferred } = {}) {
     '></label></div><small class="pageNote" id="minutesHelp">用来安排当天的练习和复习，可随时调整。</small><button class="btn green">保存学习目标</button><output class="formStatus" aria-live="polite"></output></form><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h2 class="cardTitle">账号与访问</h2><p class="pageNote">此学习室采用邀请制，学习记录、录音和 AI 额度按账号隔离。在手机和电脑上使用同一个 ChatGPT 账号即可续练。</p><a class="btn" href="/signout-with-chatgpt?return_to=/" target="_top">退出当前账号</a></section><section class="panel panelBody"><h2 class="cardTitle">' +
     icon("spark", 17) +
     ' AI 教练</h2><p class="pageNote">基础课程随时可练。需要个性化反馈时，选择服务商并添加个人密钥。</p><div id="aiForm"></div></section></div>';
+  const unbindAppearance = bindAppearance(container.querySelector(".appearanceCard"));
   const form = container.querySelector("#profileForm");
   const minuteSelect = form.elements.dailyMinutes,
     customMinutes = form.elements.customMinutes;
@@ -327,5 +374,6 @@ export function mountSettings(container, { provider: preferred } = {}) {
     .catch((e) => paint(aiErrorText(e)));
   return () => {
     active = false;
+    unbindAppearance();
   };
 }

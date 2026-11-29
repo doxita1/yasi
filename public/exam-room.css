@@ -1,17 +1,17 @@
 .trainingHero .heroText {
-  max-width: 78%;
-  padding: 26px 30px;
+  max-width: 72%;
+  padding: clamp(22px, 3vw, 43px);
 }
 .trainingHero h2 {
-  font-size: clamp(26px, 2.65vw, 39px);
+  font-size: clamp(1.625rem, 2.65vw, 2.4375rem);
   letter-spacing: -1px;
 }
 .trainingHero .topicLine {
   font:
-    italic 550 16px Georgia,
+    italic 550 1rem Georgia,
     serif;
   margin: 6px 0 8px;
-  color: #486045;
+  color: var(--hero-detail);
 }
 .trainingHero .heroLabel {
   letter-spacing: 1.2px;
@@ -20,6 +20,7 @@
   padding: 16px 20px;
   margin-bottom: 16px;
 }
+.dashboard + .trainingInventory { margin-top: 20px; }
 .trainingInventory > div {
   display: grid;
   grid-template-columns: minmax(115px, 1.5fr) repeat(7, minmax(0, 1fr));
@@ -37,13 +38,13 @@
 }
 .trainingInventory b {
   color: var(--green);
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-variant-numeric: tabular-nums;
 }
 .trainingInventory span,
 .trainingInventory p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .trainingInventory p {
   margin: 8px 0 0;
@@ -68,8 +69,7 @@
 .materialPassage {
   white-space: pre-line;
   font:
-    19px/1.85 Georgia,
-    serif;
+    1.1875rem/var(--reading-leading) var(--serif);
 }
 .materialPrompt {
   margin: 14px 0 20px;
@@ -86,7 +86,7 @@
   font-weight: 600;
 }
 .sourceItem p {
-  line-height: 1.7;
+  line-height: var(--reading-leading);
 }
 .skillShelf {
   display: grid;
@@ -94,35 +94,35 @@
   gap: 13px;
 }
 .skillPath {
+  position: relative;
   display: grid;
   gap: 9px;
   padding: 19px 20px;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
+  transition: transform .16s, box-shadow .16s, border-color .16s;
 }
 .skillPath:hover,
 .paperCard:hover {
-  border-color: #91aa80;
-  background: #f9fbf3;
+  border-color: var(--line-strong);
+  background: var(--surface);
 }
 .skillPath .sectionRow {
   flex-wrap: nowrap;
+  color: var(--muted);
 }
 .skillPath h3 {
-  font-size: 17px;
+  font-size: 1.0625rem;
   margin: 0;
 }
 .skillPath p {
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: 0.75rem;
+  line-height: var(--reading-leading);
   margin: 0;
   color: var(--muted);
 }
 .skillPath .tileIcon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
 }
 .paperCard {
   display: block;
@@ -130,7 +130,7 @@
 }
 .paperCard h2 {
   font:
-    650 21px/1.35 Georgia,
+    650 1.3125rem/1.35 Georgia,
     "Microsoft YaHei",
     serif;
   margin: 10px 0;
@@ -138,18 +138,18 @@
 .paperCard p {
   color: var(--muted);
   line-height: 1.5;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .paperCard .sectionRow > b {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--green);
 }
 .practiceStatus {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 .practiceStatus[data-state="active"] {
-  color: #84551c;
+  color: var(--accent-ink);
 }
 .practiceStatus[data-state="completed"] {
   color: var(--green);
@@ -176,15 +176,15 @@
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 2px 7px;
-  color: #4d604b;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 .readingCardFoot {
   gap: 4px 12px;
   margin-top: 13px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .readingAction {
   margin-left: auto;
@@ -201,7 +201,7 @@
 }
 .readerHeading h1 {
   font:
-    650 clamp(24px, 2.6vw, 38px)/1.18 Georgia,
+    650 clamp(1.5rem, 2.6vw, 2.375rem)/1.18 Georgia,
     serif;
 }
 .readSplit {
@@ -217,63 +217,70 @@
   gap: 6px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
-  background: #f1f4e9;
-  font-size: 13px;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
 }
 .readTop span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .readTop .pill {
   padding: 4px 10px;
 }
 .readArticle {
-  padding: 20px 22px;
+  padding: clamp(18px, 2.45vw, 42px);
   max-height: min(65vh, 760px);
   overflow: auto;
   scrollbar-width: thin;
 }
 .readArticle h2 {
   font:
-    650 25px/1.3 Georgia,
+    650 1.5625rem/1.3 Georgia,
     serif;
   margin: 9px 0 23px;
 }
 .paragraph {
   display: grid;
-  grid-template-columns: 23px 1fr;
+  grid-template-columns: 23px minmax(0, 1fr);
   align-items: start;
-  gap: 7px;
+  gap: 11px;
   scroll-margin: 18px;
   margin-bottom: 17px;
 }
 .paragraph > b {
   font:
-    700 12px/23px "Segoe UI",
+    700 0.75rem/1.4375rem "Segoe UI",
     sans-serif;
-  background: #edf2e3;
+  background: var(--green-soft);
   text-align: center;
-  color: #486340;
+  color: var(--green);
   border-radius: 5px;
 }
 .paragraph p,
 .scenarioText {
   font:
-    17px/1.72 Georgia,
-    "Times New Roman",
-    serif;
+    1.125rem/var(--reading-leading) var(--serif);
   letter-spacing: 0.005em;
   margin: 0;
-  color: #24392d;
+  color: var(--ink);
+  overflow-wrap: break-word;
+  max-width: 72ch;
+}
+.rowSet :is(p, blockquote, h3)[lang="en"] {
+  font-family: var(--serif);
+  line-height: var(--reading-leading);
+}
+.rowSet textarea {
+  line-height: var(--reading-leading);
 }
 .paragraph mark {
-  background: #e7ec94;
+  background: var(--highlight);
   color: inherit;
   border-radius: 2px;
 }
 .paragraph #reading-evidence {
-  background: #d9ebc7;
-  box-shadow: inset 0 -2px #527842;
+  background: var(--green-soft);
+  box-shadow: inset 0 -2px var(--green);
   scroll-margin-block: 20px;
 }
 .readActions {
@@ -291,19 +298,19 @@
 }
 .questionBody .instructions {
   margin: 0 0 15px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.55;
   color: var(--muted);
 }
 .questionBody h3 {
   font:
-    600 17px/1.5 Georgia,
+    600 1.0625rem/1.5 Georgia,
     serif;
   margin: 6px 0 13px;
 }
 .questionBody details {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 .questionBody textarea {
@@ -329,11 +336,11 @@
   padding: 9px 11px;
   cursor: pointer;
   border-radius: 7px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .answerRadio:has(input:checked) {
-  border-color: #799a62;
-  background: #f0f5e5;
+  border-color: var(--green);
+  background: var(--green-soft);
 }
 .answerRadio input {
   accent-color: var(--green);
@@ -342,7 +349,7 @@
   padding: 15px;
 }
 .numberPanel b {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .numberGrid {
   display: flex;
@@ -356,19 +363,19 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   position: relative;
-  background: white;
+  background: var(--surface);
 }
 .numberGrid .answered {
-  background: #e9efdc;
+  background: var(--green-soft);
   color: var(--green);
 }
 .numberGrid .current {
-  outline: 2px solid #447651;
+  outline: 2px solid var(--green);
   outline-offset: 1px;
 }
 .numberGrid .miss {
-  background: #f7e9dc;
-  color: #7e4a26;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 .numberGrid .flagged:after {
   content: "";
@@ -377,33 +384,33 @@
   top: 1px;
   width: 7px;
   height: 7px;
-  background: #d69850;
+  background: var(--accent);
   border-radius: 50%;
 }
 .readFeedback {
-  background: #f9eee4;
+  background: var(--accent-soft);
   border-radius: 8px;
   padding: 12px;
   margin: 14px 0;
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 0.8125rem;
+  line-height: var(--reading-leading);
 }
 .readFeedback.correct {
-  background: #ecf3e7;
+  background: var(--green-soft);
 }
 .readFeedback p {
   margin: 7px 0;
 }
 .evidencePair {
-  background: #fffef8;
-  border: 1px solid #d2d9c4;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 7px;
   padding: 10px 13px;
   margin: 10px 0;
 }
 .evidencePair h4 {
   color: var(--green);
-  font-size: 14px;
+  font-size: 0.875rem;
   margin: 0;
 }
 .evidencePair .translationPair {
@@ -412,12 +419,11 @@
 }
 .readFeedback blockquote,
 .rowSet blockquote {
-  border-left: 3px solid #8b9a66;
+  border-left: 3px solid var(--line-strong);
   padding-left: 12px;
   margin: 12px 0;
   font:
-    16px/1.5 Georgia,
-    serif;
+    1rem/var(--reading-leading) var(--serif);
 }
 .sheetResult {
   padding: 15px 20px;
@@ -428,26 +434,26 @@
   margin-bottom: 14px;
 }
 .sheetResult h2 {
-  font-size: 27px;
+  font-size: 1.6875rem;
   margin: 6px 0;
 }
 .sheetResult small {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .sheetResult > div:last-child {
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.8;
 }
 .submitBanner {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #f2edcb;
-  border: 1px solid #d9d2a9;
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 15px;
   margin: 10px 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .mobileReadTabs,
 .backToFeedback {
@@ -464,7 +470,7 @@
 }
 .labStats b {
   font:
-    650 27px/1.1 Georgia,
+    650 1.6875rem/1.1 Georgia,
     serif;
   color: var(--green);
   display: block;
@@ -472,14 +478,14 @@
 .labStats small {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   margin-top: 5px;
 }
 .resumeItem {
   display: block;
   border-top: 1px solid var(--line);
   padding: 11px 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .resumeItem small {
   display: block;
@@ -490,7 +496,7 @@
   margin: 12px 0;
 }
 .taskCard h2 {
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 .planInputs {
   min-width: 0;
@@ -554,9 +560,20 @@
   padding: 20px;
   align-items: flex-start;
 }
+@media (max-width: 420px) {
+  .trainingHero .heroText { max-width: 83%; }
+  .trainingHero::after {
+    background: linear-gradient(
+      90deg, var(--hero-bg) 16%,
+      color-mix(in srgb, var(--hero-bg) 95%, transparent) 45%,
+      color-mix(in srgb, var(--hero-bg) 73%, transparent) 76%,
+      transparent 100%
+    );
+  }
+}
 .homeWords p {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.6;
   margin: 6px 0 12px;
 }
@@ -578,7 +595,7 @@
 .pacePaths a {
   display: grid;
   gap: 8px;
-  background: #f4f6ed;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 13px;
@@ -592,20 +609,20 @@
   gap: 6px;
   align-items: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .paceControl select {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 5px;
-  background: white;
+  background: var(--surface);
   color: var(--green);
 }
 .paceFooter {
   margin-top: 14px;
 }
 .pacePaths b {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 @media (max-width: 480px) {
   .paceControl {

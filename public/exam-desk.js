@@ -39,7 +39,7 @@ const button = (route, label, main = false) =>
   );
 const fmt = (v) => String(v).padStart(2, "0");
 const routeOf = (a) => String(a.labRoute || "").replace(/^#?\//, "");
-function objectiveScore(a) {
+export function objectiveScore(a) {
   if (Number.isFinite(a.correct) && Number.isFinite(a.graded))
     return { correct: a.correct, graded: a.graded };
   if (a.labArea === "grammar" && a.checked && typeof a.correct === "boolean")
@@ -241,7 +241,7 @@ export function deskHtml() {
     esc(store.profile.minBand) +
     ' · ' + weekTitles.length + ' 周学习计划</p></div><span class="syncPill" id="syncStatus"><i class="dot"></i>' +
     sync +
-    '</span></header>' + trainingOverviewHtml() +
+    '</span></header>' +
     '<div class="dashboard"><div class="column"><section class="hero trainingHero"><img class="heroArt" src="/assets/london.jpg" alt="伦敦钟楼版画"><div class="heroText"><span class="heroLabel">' +
     icon(recent ? "clock" : "book", 13) +
     " " +
@@ -275,7 +275,6 @@ export function deskHtml() {
     aLink("words/errors", "单词错题本 →", "miniAction") +
     aLink("words/all", "浏览词库 →", "miniAction") +
     "</div></div></section>" +
-    pacingHtml(day, dayPlan(day)) +
     '<div><div class="sectionRow" style="margin-bottom:12px"><h2 class="cardTitle">雅思四科训练</h2>' +
     aLink("mocks", trainingCounts.mocks + " 轮模拟考试 " + icon("right", 14), "miniAction") +
     '</div><div class="skillShelf">' +
@@ -298,7 +297,8 @@ export function deskHtml() {
         ),
       )
       .join("") +
-    '</div></div><section class="panel panelBody"><div class="sectionRow"><h2 class="cardTitle">本学习日安排</h2>' +
+    '</div></div>' + pacingHtml(day, dayPlan(day)) +
+    '<section class="panel panelBody"><div class="sectionRow"><h2 class="cardTitle">本学习日安排</h2>' +
     aLink("courses", "全部课程 " + icon("right", 13), "miniAction") +
     '</div><p class="pageNote">第 ' +
     day +
@@ -310,7 +310,11 @@ export function deskHtml() {
     button("dictation", "词汇听写") +
     button("accuracy", "语法与长难句") +
     button("materials", "资料精练工作坊") +
-    '</div></section></div><aside class="column"><section class="panel sideCard"><div class="sideCardHead"><h2 class="cardTitle">我的备考记录</h2>' +
+    '</div></section></div><aside class="column"><section class="panel sideCard coachEntry"><div class="sideCardHead"><h2 class="cardTitle">拾阶 AI 私教工坊</h2>' +
+    icon("spark", 20) +
+    '</div><p class="pageNote">带上一句难读的英文或一段草稿，在这里拆句、改写，也可以练一轮对话。</p>' +
+    aLink("coach", "进入工坊 " + icon("arrow", 15), "miniAction") +
+    '</section><section class="panel sideCard"><div class="sideCardHead"><h2 class="cardTitle">我的备考记录</h2>' +
     icon("chart", 18) +
     '</div><div class="labStats"><span><b>' +
     done.length +
@@ -352,7 +356,7 @@ export function deskHtml() {
           .join("") +
         "</section>"
       : "") +
-    "</aside></div>"
+    "</aside></div>" + trainingOverviewHtml()
   );
 }
 export function mountStudyDay(container, n) {

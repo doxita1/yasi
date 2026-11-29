@@ -37,10 +37,10 @@
 .mock-material,
 .mock-questions {
   padding: clamp(15px, 2.5vw, 28px);
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 15px;
-  line-height: 1.65;
+  line-height: var(--reading-leading);
   min-width: 0;
 }
 .mock-material li,
@@ -60,9 +60,9 @@
 .mock-q select,
 .mock-controls select {
   padding: 8px 10px;
-  background: white;
+  background: var(--surface);
   color: var(--ink);
-  border: 1px solid #aebcac;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   max-width: 100%;
 }
@@ -80,7 +80,7 @@
 }
 .mock-feedback,
 .mock-result {
-  background: #f0f5e6;
+  background: var(--green-soft);
   border-radius: 8px;
   padding: 9px 12px;
   font-size: 0.92rem;

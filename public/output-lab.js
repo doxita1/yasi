@@ -1,4 +1,4 @@
-import { aiResponse, aiErrorText } from "./ai-response.js";
+import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { esc } from "./icons.js";
 import {
   getState,
@@ -543,12 +543,12 @@ export function mountOutputLab(
   function feedback() {
     const data = record.feedback?.[draftId()];
     return data
-      ? '<section class="ol-panel"><h3>AI 参考反馈</h3><div class="ol-copy">' +
-          para(data.text) +
+      ? '<section class="ol-panel"><h3>' + (data.local ? '本地写作诊断' : 'AI 参考反馈') + '</h3><div class="ol-copy">' +
+          renderAIResponse(data.text) +
           "</div><small>" +
-          esc(data.provider || "") +
-          " · " +
-          esc(data.model || "") +
+          (data.local
+            ? '按本次文本的语言特征估算练习指标。<a class="miniAction" href="#/settings">配置 AI 教练 →</a>'
+            : esc(data.provider || "") + " · " + esc(data.model || "")) +
           "</small></section>"
       : "";
   }
@@ -847,7 +847,15 @@ export function mountOutputLab(
         }),
         signal: controller.signal,
       });
-      const data = await aiResponse(r);
+      let data;
+      try {
+        data = await aiResponse(r);
+      } catch (error) {
+        if (speaking || error.code !== "provider_not_configured") throw error;
+        const { analyzeWriting } = await import("./ai-coach-engine.js");
+        const genre = ["essay", "letter"].includes(item.kind) ? item.kind : "report";
+        data = { text: JSON.stringify(analyzeWriting(txt, genre)), local: true };
+      }
       if (disposed || epoch !== serial) return;
       if (!data.text) throw Error();
       persist({
@@ -857,6 +865,7 @@ export function mountOutputLab(
             text: data.text,
             model: data.model,
             provider: data.provider,
+            local: !!data.local,
             at: iso(),
           },
         },
@@ -1043,10 +1052,6 @@ export function mountOutputLab(
     if (document.hidden) flushAll();
     else paintTimer();
   };
-  const style = document.createElement("link");
-  style.rel = "stylesheet";
-  style.href = "/output-lab.css";
-  document.head.append(style);
   container.addEventListener("click", click);
   container.addEventListener("change", change);
   container.addEventListener("input", input);
@@ -1070,6 +1075,5 @@ export function mountOutputLab(
     container.removeEventListener("input", input);
     window.removeEventListener("pagehide", flushAll);
     document.removeEventListener("visibilitychange", vis);
-    style.remove();
   };
 }
