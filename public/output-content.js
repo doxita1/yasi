@@ -1,7 +1,7 @@
 import { scenarios } from "./lesson-scenarios.js";
 import { cases } from "./lesson-cases.js";
-import { charts, letters, essays } from "./output-writing.js";
-import { marketMap, mapRubric } from "./output-map.js";
+import { charts, letters, essays, processes, weeklyEssaySupport } from "./output-writing.js";
+import { marketMap, harbourMap, mapRubric } from "./output-map.js";
 import { speakingThemes } from "./output-speaking.js";
 import {
   warmups,
@@ -25,6 +25,12 @@ export const sourceLinks = {
 };
 export const criteria = {
   map: mapRubric,
+  process: [
+    ["任务完成", "交代起点、产物和主要阶段，按图说明分支或循环。"],
+    ["连贯与衔接", "把有共同作用的步骤分段，用时间词写清先后与同时发生的环节。"],
+    ["词汇资源", "为原料、设备和产物选用准确的名词，用具体动词说明物质怎样变化。"],
+    ["语法多样性与准确性", "检查被动语态的助动词与过去分词，用时间从句说明两个步骤的关系。"],
+  ],
   chart: [
     [
       "任务完成",
@@ -277,6 +283,7 @@ function weekWriting(week, track) {
         }
       : buildChart(week);
   const essay = {
+    ...weeklyEssaySupport[week - 1],
     id: "week-" + week + "-essay",
     week,
     kind: "essay",
@@ -294,21 +301,22 @@ function weekWriting(week, track) {
   return [t1, essay];
 }
 export function writingBank(track, week = 0) {
-  const base = [
-    ...(track === "general" ? letters : [...charts, marketMap]),
-    ...essays,
-  ];
+  const academic = [...charts, marketMap, harbourMap, ...processes];
+  const taskOne = track === "general" ? letters : track === "all" ? [...academic, ...letters] : academic;
+  const base = [...taskOne, ...essays];
   return week >= 1 && week <= 26
     ? [...weekWriting(week, track), ...base]
     : base;
 }
 export function speakingBank() {
-  return speakingThemes.map((s, i) => ({
+  return speakingThemes.map((s) => ({
+    ...(s.week ? {
+      title: cases[s.week - 1].title,
+      warmups: warmups[s.week - 1],
+      topic: cases[s.week - 1].topic,
+    } : {}),
     ...s,
     kind: "speaking",
-    title: cases[i].title,
-    warmups: warmups[i],
-    topic: cases[i].topic,
   }));
 }
 export function countWords(text) {
@@ -322,7 +330,13 @@ export function aiContext(item, stage, first = "", revisionGoal = "") {
   return [
     "你是雅思练习教练。严格围绕下面的实际题目和所提供的学习者作品点评。",
     prompt,
-    item.table ? JSON.stringify(item.table) : "",
+    item.table ? [item.tableTitle, JSON.stringify(item.table)].filter(Boolean).join(" ") : "",
+    item.secondTable ? item.secondTableTitle + " " + JSON.stringify(item.secondTable) : "",
+    item.steps ? item.steps.map(([title, detail], index) => {
+      const from = item.branchFrom?.[index];
+      return (index + 1) + ". " + title + " — " + detail +
+        (from === undefined ? "" : " (branch from stage " + (from + 1) + ")");
+    }).join("\n") : "",
     item.maps
       ? "Each plan is a 3-by-3 grid in NW,N,NE,W,C,E,SW,S,SE order: " +
         JSON.stringify(item.maps) +

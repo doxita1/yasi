@@ -270,7 +270,7 @@ function courses(filter) {
         link("courses/" + i, x, "pill " + (idx === i ? "active" : "")),
       )
       .join("") +
-    link("mocks", "两轮模拟考试 " + icon("right", 14), "miniAction") +
+    link("mocks", "三轮模拟考试 " + icon("right", 14), "miniAction") +
     '</div><div class="weeksGrid">' +
     weekTitles
       .map((name, i) => {
@@ -354,7 +354,7 @@ function report() {
     pending.length +
     " 项</b>未完成任务</p><p><b>" +
     weeksDone +
-    ' 天</b>有活动记录</p></div></section><section class="panel sideCard"><h2 class="cardTitle">阶段模拟</h2><p class="pageNote">两轮独立试题，听、说、读、写分科作答。</p>' +
+    ' 天</b>有活动记录</p></div></section><section class="panel sideCard"><h2 class="cardTitle">阶段模拟</h2><p class="pageNote">三轮独立试题，听、说、读、写分科作答。</p>' +
     btn("mocks", "进入模拟考试", "green") +
     "</section></aside></div>"
   );

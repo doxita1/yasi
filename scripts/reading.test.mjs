@@ -56,7 +56,7 @@ function* phrases(text) {
 
 test("Practice passages meet their word limits and neither prose nor questions repeat full papers", () => {
   const mocks = ["academic", "general"].flatMap((track) =>
-    [0, 1].flatMap((round) => mockSections(round, "reading", track)),
+    [0, 1, 2].flatMap((round) => mockSections(round, "reading", track)),
   );
   const mockPhrases = new Set(mocks.flatMap((s) => [...phrases(s.text)]));
   const mockPrompts = new Set(mocks.flatMap((s) => s.questions.map((q) => normalized(q.prompt))));

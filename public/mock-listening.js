@@ -31,6 +31,96 @@ export const listeningScripts = [
     "Lecture on repairing old maps",
     "This morning I'm going to describe how a small archive prepared a collection of nineteenth-century maps for an exhibition. Most visitors would expect the first step to be cleaning. In this case, however, the conservators first produced an inventory. A damaged edge can remove the printed title, and several sheets were thought to show different places when in fact they belonged to the same map. Numbering each sheet before doing any treatment prevented a great deal of confusion later.\n\nThe maps had arrived rolled inside cardboard tubes. Unrolling a dry sheet too quickly can split it along an old fold. To relax it, the team placed it above a tray of water, with a mesh screen in between. Moisture reached the paper as vapour. At no point was the map put into the water. A small thermometer beside the tray was helpful, but the instrument the team checked most often was the humidity meter.\n\nAfter a sheet had relaxed, the conservators laid it between clean boards. The boards were weighted with bags of sand. Metal weights would have concentrated too much pressure in one place. The bags spread their load across the uneven paper surface. Every sheet remained between the boards overnight. Thick sheets sometimes needed a second night; the team did not use a fixed number of hours for every map.\n\nSome tears were then repaired with strips of thin paper. The strips were attached to the back of the map using a paste made from starch. The reason for choosing this paste was that a future conservator could remove it again. A modern adhesive might have been faster but could have left a permanent mark. The aim was not to make the repairs invisible under all conditions. If a visitor looked closely, a careful repair should still be recognisable.\n\nFor the exhibition, originals were displayed under low light. Visitors who wanted to examine particular streets could enlarge a digital copy on a screen. The archive invited local bus drivers to help identify road names that had changed. Their knowledge proved especially useful near the docks, where an entire block of warehouses had disappeared.\n\nThe team kept records of every treatment, including the ones that had little effect. That decision mattered when another archive offered a similar collection. The records showed which steps could be shortened and which needed more time. Next year the team intends to compare different storage boxes. It has not yet chosen the material for the new boxes.",
   ],
+  [
+    "Registering a tenancy at Alder Court",
+    `Good afternoon. You've reached the lettings desk at Alder Court. Are you ringing to arrange a viewing?
+
+I've already viewed a flat and signed the agreement online. The welcome letter asks me to register for the keys and tell you which facilities I'll use. My first name is Beth, and my surname is Fenwick. That's F E N W I C K. A letter from your office arrived with the last two letters the wrong way round, so I thought I'd better spell it.
+
+I've corrected that. I have two flats with new tenants on the same landing. The one overlooking the gardens is fourteen A. I take it that's yours?
+
+It's the other one, fourteen B. Mine faces the shops. The garden flat was lovely, but I decided the extra cupboard in this one would be more useful. When can I actually collect the keys? My agreement starts on the fifteenth of July.
+
+Usually you could come on the fifteenth, but the owner wants to replace a tap that afternoon. We've agreed that your key collection will be on the sixteenth of July. Your first payment will be adjusted for the day you miss. From the second month the rent will be seven hundred and forty pounds. The advert you saw said seven hundred, but that was the price of the slightly smaller flat across the landing.
+
+Right. I'm making a list of bills. The advert mentioned heating and water together. Does that mean they're both included in those seven hundred and forty pounds?
+
+You'll have your own heating account. Water is the one bill we cover for all the flats. Now, after you arrive, walk round and make a record of anything that's already scratched or broken. You'll get an inventory by email when you collect the keys. Please send us any changes within forty-eight hours of collecting them. We used to allow a week, but it was difficult to tell when a mark had appeared.
+
+I can manage that. I commute on a bicycle. On the tour I saw a little locked building next to the bins. Is that where I can keep it?
+
+That building belongs to the gardeners. Take the path past it and find the gate marked Orchard. That's the entrance to the cycle store. Your flat key opens it as well. The washing machines are in the next building. There's a prepaid card in your welcome envelope. To put money on it, take it to the kiosk. The machine inside the laundry just displays how much is left.
+
+Thanks. One more thing. My partner will be visiting occasionally. If I apply for a spare key, what identification would you like me to bring? I've got a passport, but I don't drive.
+
+A driving licence would have been fine too, but in your case I'll put passport on the form. Please bring the original. And our caretaker will ring you about the lift for your furniture. He's free early in the morning, at lunchtime or just before he leaves. Is there a time when you could take his call?
+
+Lunchtime, please. I can step outside the office then. I've written everything down, and I'll see you when I pick up the keys.`,
+  ],
+  [
+    "The visitors' trail at Estuary Museum",
+    `Welcome to Estuary Museum. Before we go through the doors, turn to the brick wall behind you. That pale line above the window is where the river reached during the great winter flood. We start every introductory tour here because you can see for yourselves how high the water came. It's tempting to think we've stopped outside to admire the new roof, but the roof only went on last summer and we've been starting in this spot for years.
+
+A few practical points before you explore. A small shoulder bag is fine indoors. If you've brought a large rucksack, leave it in a locker at the ticket desk. The numbered hooks in the entrance are for coats only, and the people in the shop can't look after anyone's belongings. Some of our exhibits are on loan. You can photograph an object if its label carries a circle. A star means the object features in the children's guide. Please don't assume that a star gives you permission to take a picture.
+
+We run a boat-builder's demonstration in the yard. It's included in your admission, but people occasionally queue throughout lunch only to find the next session is full. Call at the desk and reserve a starting time before you go round the building. A reservation covers everyone in your party. The builder gives out goggles when you arrive. You won't need to hire them or to attend a separate safety talk.
+
+Now, five rooms along our visitors' trail offer things you can do. Let me tell you about each room as we come to it. First, the Rope Room. The ropes themselves are behind glass today. At the listening post, pick up the receiver and you'll hear a recording of a rescue call made by a passenger on the ferry. The original radio is in another collection. The recording is here because one of the rope makers was in the crew that answered the call.
+
+In the Chart Loft you'll find two canvas bags by the door. Lift them in turn and compare their weight. They're filled with the equipment that a river pilot carried before and after electronic charts became available. Please put the bags back on the low shelf. Then comes the Sail Shed. A huge piece of canvas covers most of the wall. Use the mirror on its stand to examine a repair on the back. We can't turn the canvas round without taking down the whole frame.
+
+Our fourth stop is the Net Gallery. Each visitor gets a wooden token to drop into one of three boxes. You're voting for the object you'd most like us to display here next season. You'll see the result on the website. The final room is the Ferry Cabin. At the small table by the doorway a guide will show you how to tie a knot. It's the one the crew used to secure the luggage.
+
+I'll leave you to try these activities at your own pace. For the return walk, the courtyard we usually meet in is full of scaffolding. Gather under the archway instead. You can get there from any gallery by following the white arrows; I'll have my red umbrella so you can pick me out.`,
+  ],
+  [
+    "A research proposal on station announcements",
+    `Come in, both of you. Lena, Amir, I had a chance to read your research proposal. Your title mentions announcements at railway stations. Are you trying to measure how clearly people can repeat the words they hear?
+
+We started there, but we realised that someone might remember the words and still catch the wrong train. So our question now is whether listeners know what action to take. For instance, if a train is going to leave from a different platform, will they wait where they are or look for another platform?
+
+That's a much sharper focus, Amir. How will you get recordings? The station manager offered to let you record on a busy Friday, didn't she?
+
+She did, but on that particular day three different staff members will be on duty. Voices vary quite a lot. Instead, we've asked one member of staff to record all the short announcements for us. We can add the same background noise to each one. That way a difference between two clips can't simply be explained by a change of speaker.
+
+I see, Lena. And you intend to recruit people who've just moved to the town?
+
+Yes. We tried one clip on a regular commuter. He recognised the incident it referred to and knew how it had ended, even before he'd heard the whole message. New residents are much less likely to have that advance knowledge. We're going to check hearing comfort separately with a practice clip.
+
+Tell me about the pilot you ran last week. One of the comments on your questionnaire caught my eye.
+
+That's right. Our original question began, what's the correct response? A volunteer said the word correct made it sound like a school test. She spent ages trying to write a perfect sentence. We'll simply ask what she'd do next. Also, for half the listeners we'll reverse the sequence of the clips. People can get quicker as they get used to a task; that would give the later clips an unfair advantage if we always used the same sequence.
+
+Good. Before you come back next week, decide who'll do the preparation. You said the housing office would put you in touch with new residents. Who will contact those potential volunteers?
+
+I'll do that. Amir, you can pass on my email address if any enquiries come to you. I already know the housing officer. I've promised to show her the invitation before it goes out.
+
+Fine. Amir, can you take responsibility for removing names from the voice files? You'll need to replace each spoken introduction with a number before someone else listens.
+
+Yes, I'll do that. When it comes to scoring the pilot responses, though, Lena and I want to do it together. Or rather, we'll each score the same answers separately first, and then sit down together and discuss any differences.
+
+That's appropriate. And do be careful in the report. Since your messages are all based on events at one station, readers shouldn't assume that your results apply to announcements across the whole railway network. That's a limit worth spelling out.
+
+For next week, would a table of our scores be helpful?
+
+I can look at numbers later. Bring me the coding guide. If I can use its descriptions to decide which actions count as sensible responses, you'll have shown that someone outside your team can follow your decisions.`,
+  ],
+  [
+    "Recovering the history of a salt meadow",
+    `Today we're going to follow a group of students who investigated the history of West Inlet, a salt meadow on the coast. The meadow looks fairly even when seen from the road, but the ground under your feet contains mud laid down at different times. The students wanted to know how often seawater had reached the fields behind a low ridge before the present sea wall was built. They hoped to read the answer in the ground itself.
+
+Choosing where to collect material was the first difficulty. A footpath ran along the ridge and would have made it easy to carry heavy equipment. Even so, the team needed readings on both sides of the ridge. They avoided the channels that cut across the meadow. Water moving rapidly along them can carry off an old layer before a new one forms, leaving gaps that you might never notice in a sample. To find out what the land had been used for, the students consulted field maps held in the town archive. Aerial photographs would have been ideal, but the earliest local photographs were taken long after the sea wall was finished.
+
+For each sample the team pushed a hollow tube into the ground and pulled out a cylinder of mud, known as a core. A light plastic tube worked perfectly well in the laboratory. It bent when it hit buried gravel outdoors, so the actual cores were all taken with a tube made of steel. Each core went into a length of plastic wrapping. To show which end had been uppermost, someone tied a ribbon round that end immediately. Writing on wet wrapping was unreliable, and any mark made later might have recorded a guess.
+
+Once the cores were split open, the team needed a layer that could be recognised in several of them. Near the bottom of six cores they found a fine band of ash. A dated account of a fire at a riverside store suggested when that band might have formed. It gave them a working reference level. Roots were a poor choice for dating the mud beside them. They can grow down into material that was deposited long before the plant began to grow. A date obtained from a root can therefore be younger than the mud around it.
+
+There were other clues to the old landscape. Pollen had blown in from too wide an area to tell the students exactly where the edge of an old field had been. They had more success with the remains of beetles. Some belonged to species that live on relatively dry ground; finding several together suggested that dry ground had existed close to the sample.
+
+Above the band from the fire was a layer of coarse sand, probably carried in by a flood. It was thickest right at the shore, slightly less thick on the exposed slope, and thinnest behind the ridge. In a few cores it was completely absent. Did that prove the water had never reached those points? The students argued that later erosion might have removed the sand there, so a missing layer alone couldn't settle the question.
+
+Their next study will look at deposits forming today. The students plan to set flat tiles into the surface before the tides rise. After the water recedes they'll measure what has accumulated on each tile. That should help them interpret the old layers with a better understanding of what a single tide can leave behind.`,
+  ],
 ];
 export function getMockAudioTexts() {
   return listeningScripts.map(([, text]) => text);

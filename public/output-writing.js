@@ -1,3 +1,6 @@
+import { additionalEssays, essaySupport } from "./output-essay-topics.js";
+export { weeklyEssaySupport, writingBands } from "./output-writing-support.js";
+
 export const charts = [
   {
     id: "a-transport-shares",
@@ -89,10 +92,96 @@ export const charts = [
     annotation: "同时比较降幅与达标，避免把降幅最大写成最终表现最佳。",
     revision: "指出哪个服务等待变长，再用目标列核对你的概述。",
   },
+  {
+    id: "a-learning-access",
+    title: "成人夜校 · 地区与结业率",
+    kind: "chart",
+    prompt: "The table compares enrolment on evening courses and the percentage of enrolled students completing their course in three districts of Elmbury in 2015 and 2025. Summarise the main features and make comparisons where relevant.",
+    table: [
+      ["District", "2015 enrolled", "2015 completed (%)", "2025 enrolled", "2025 completed (%)"],
+      ["Centre", 800, 75, 1000, 72],
+      ["Hillside", 400, 60, 600, 80],
+      ["Lakeside", 200, 90, 300, 84],
+    ],
+    overview: "All three districts enrolled more students in 2025. Centre remained the largest provider, but Hillside alone combined a rise in enrolment with a rise in the completion rate.",
+    weak: "Centre had the most students, so it had the highest completion rate in both years.",
+    issue: "招生规模和结业率的分母不同。中心区两年招生最多，湖滨区两年的结业率都最高。",
+    strong: "Hillside added 200 students, the same absolute gain as Centre. Its completion rate climbed from 60% to 80%, however, while the corresponding figure in Centre fell by three percentage points.",
+    annotation: "先锁定招生增量相同的地区，再对照结业率的不同方向。",
+    revision: "给招生人数和结业率分别标明单位，并用一组同期数据检验你的比较。",
+  },
+  {
+    id: "a-freight-mix",
+    title: "混合双表 · 货运总量与方式占比",
+    kind: "chart",
+    prompt: "The first table shows the total weight of goods shipped from Alder Port in three years. The second gives each mode's share of that year's total weight. Summarise the main features of both tables and make comparisons where relevant.",
+    tableTitle: "Total freight shipped",
+    table: [
+      ["Year", "Freight (thousand tonnes)"],
+      [2005, 60], [2015, 80], [2025, 120],
+    ],
+    secondTableTitle: "Share of freight weight by mode",
+    secondTable: [
+      ["Mode", "2005 (%)", "2015 (%)", "2025 (%)"],
+      ["Road", 60, 50, 40], ["Rail", 25, 35, 45], ["Barge", 15, 15, 15],
+    ],
+    overview: "Total freight doubled. Rail replaced road as the leading mode by 2025, while barges carried the same proportion in all three years.",
+    weak: "Road freight fell by twenty thousand tonnes, and the weight carried by barge stayed the same.",
+    issue: "公路份额下降了 20 个百分点。总量同时翻倍，因此卡车和驳船承运的吨数都增加。",
+    strong: "Although road's share dropped from 60% to 40%, the amount sent by road rose from 36,000 to 48,000 tonnes. The constant 15% barge share likewise represented twice as much freight in 2025 as in 2005.",
+    annotation: "先按当年总吨数乘以份额，再比较 36,000 与 48,000。这个反向变化需要两表共同支持。",
+    revision: "在二稿中加入一项跨表比较，核对千吨换算及每个百分数的分母。",
+  },
+];
+export const processes = [
+  {
+    id: "a-process-glass",
+    kind: "process",
+    title: "流程图 · 废玻璃瓶再造",
+    prompt: "The diagram shows how used glass bottles are recycled into new bottles in one town. Summarise the main features, describe the stages in sequence and show how the last stage connects to the first. Write at least 150 words.",
+    steps: [
+      ["Bottle banks", "Customers place empty bottles in collection banks."],
+      ["Sorting", "At the plant, caps are removed and glass is separated by colour."],
+      ["Washing", "Each colour group is washed separately."],
+      ["Crushing", "The clean glass is broken into small pieces."],
+      ["Melting", "The pieces are mixed with fresh glass material and heated in a furnace."],
+      ["Moulding and cooling", "The molten mixture is shaped in bottle moulds and cooled."],
+      ["Filling and return", "New bottles are filled and sent to shops. After use, customers can return the empty bottles to the banks."],
+    ],
+    overview: "The process is cyclical. Used bottles are prepared in separate colour groups before the glass is melted and shaped into containers that can enter the collection system again.",
+    weak: "Next the bottles are cleaned and they are bottles and next the factory cooks the new bottles.",
+    issue: "区分旧瓶、碎玻璃和熔融混合物，标出在哪一步加入新原料。",
+    strong: "Once the caps have been removed, the bottles are sorted by colour. Each batch is then washed and crushed. Before the pieces are heated in the furnace, they are mixed with fresh glass material.",
+    annotation: "Once 和 Before 标明两个动作的先后。被动语态的主语由 bottles 变为 batch 和 pieces，读者可以跟踪材料变化。",
+    revision: "检查每一步的主语对应哪一种材料，结尾用一句话交代空瓶怎样回到起点。",
+  },
+  {
+    id: "a-process-desalination",
+    kind: "process",
+    branchFrom: { 6: 3 },
+    title: "工序图 · 海水淡化与支流",
+    prompt: "The diagram illustrates the production of drinking water at a coastal desalination plant and the disposal of the concentrated salt water. Describe the main stages and both streams leaving the membrane unit. Write at least 150 words.",
+    steps: [
+      ["Intake", "Seawater is drawn from the bay through an intake pipe."],
+      ["Screening", "A screen catches seaweed and other large debris."],
+      ["Fine filtration", "Sand filters remove smaller suspended particles."],
+      ["Membrane unit", "A pump forces the filtered seawater against a membrane under high pressure."],
+      ["Fresh-water stream", "Water that passes through the membrane flows to a tank, where minerals are added."],
+      ["Water supply", "The treated water is disinfected and piped to homes."],
+      ["Brine stream from the membrane unit", "The salty concentrate left at the membrane is diluted with seawater and released offshore through a separate pipe."],
+    ],
+    overview: "Screening and filtration prepare the intake for membrane treatment. Two streams then leave the unit: one is treated for household use and the other returns to the sea.",
+    weak: "Then people add salt to all the water and after the houses receive it, the same water flows back to the beach.",
+    issue: "膜装置之后有两条独立去向。末端排海的是浓盐水，住宅供水另行消毒。",
+    strong: "After suspended particles have been removed, the water is forced against a membrane. The water passing through it is subsequently mineralised, whereas the concentrate is diluted in a separate stream before being released offshore.",
+    annotation: "After 后用完成时被动交代预处理；whereas 把膜两侧的去向放进同一句。",
+    revision: "在膜处理这一步画出两条箭头，给每条支流写出最后一个动作。",
+  },
 ];
 export const letters = [
   {
     id: "g-refund",
+    register: "Formal",
     title: "正式投诉与补救",
     prompt:
       "You paid for a weekend course in digital photography. The advertised outdoor session was cancelled and no replacement was provided. Write a letter to the course organiser. Describe what you booked, explain how the cancellation affected you, and request a suitable remedy. Begin your letter ‘Dear Sir or Madam,’.",
@@ -108,6 +197,7 @@ export const letters = [
   },
   {
     id: "g-handover",
+    register: "Semi-formal",
     title: "向经理申请交接",
     prompt:
       "A family commitment means you cannot attend a client meeting next week. Write a letter to your manager. State which meeting you will miss, explain the effect on the team, and propose a handover plan. Begin your letter ‘Dear Ms Carter,’.",
@@ -122,6 +212,7 @@ export const letters = [
   },
   {
     id: "g-visitor",
+    register: "Informal",
     title: "写给朋友的邀请信",
     prompt:
       "A friend will stay in your city for one night before an early train. Write to your friend. Offer somewhere to stay, explain the simplest route to your home, and suggest something to do that evening. Begin your letter ‘Dear Jo,’.",
@@ -136,6 +227,7 @@ export const letters = [
   },
   {
     id: "g-facility",
+    register: "Formal",
     title: "建议改善公共设施",
     prompt:
       "Your local sports centre is changing its opening hours. Write to the centre manager. Explain how you use the centre, describe one difficulty the proposed hours would cause, and suggest a change that could suit other users too. Begin your letter ‘Dear Sir or Madam,’.",
@@ -148,6 +240,54 @@ export const letters = [
     annotation:
       "不要代所有人发言。提出可检验的折中，并说明其对其他轮班人员的用处。",
     revision: "明确你的使用习惯、实际困难及惠及其他人的替代方案。",
+  },
+  {
+    id: "g-archive-application",
+    kind: "letter",
+    register: "Formal",
+    title: "正式申请 · 档案馆志愿岗位",
+    prompt: "Your town archive has advertised for a volunteer to help catalogue photographs. Write to the volunteer coordinator. Explain why the collection interests you, describe relevant experience, and say when you could attend an introductory session. Begin your letter ‘Dear Sir or Madam,’.",
+    overview: "I would like to apply for the volunteer post advertised at the town archive. Several streets in your railway collection have since been renamed, and I would welcome the chance to help identify them.",
+    weak: "Hi there, I am perfect for this job. Call me whenever you want.",
+    strong: "While indexing photographs for a school exhibition, I recorded uncertain dates separately from confirmed ones. I would be pleased to bring a sample of that index to an introductory session on either Tuesday or Thursday afternoon.",
+    annotation: "选用一项能核实的经验说明胜任之处，给协调员可选的见面时段。",
+    revision: "把申请理由、相关经历和试岗时间分别定位到一句话，检查开头与落款是否合适。",
+  },
+  {
+    id: "g-induction-feedback",
+    kind: "letter",
+    register: "Semi-formal",
+    title: "半正式反馈 · 新同事培训",
+    prompt: "Your team leader has asked for feedback on an induction session you attended at work. Write to her. Identify one useful part, explain a difficulty you experienced, and suggest a change for the next group. Begin your letter ‘Dear Maya,’.",
+    overview: "Thank you for asking about Monday's induction. Working through a sample order helped me understand what the evening team expects to find in a handover note.",
+    weak: "It was great but confusing. Please make the next one better.",
+    strong: "I lost track when the projected screen changed before I had entered the order number. Could we give the next group a practice account and pause after each entry so that everyone can try it?",
+    annotation: "用工作现场细节解释困难，并向熟悉的负责人提出容易采纳的改动。",
+    revision: "给反馈补上一处可观察的细节，确认建议可以解决同一个困难。",
+  },
+  {
+    id: "g-ticket-apology",
+    kind: "letter",
+    register: "Informal",
+    title: "朋友间致歉 · 演出失约",
+    prompt: "You promised to go to a concert with a friend who bought both tickets, but you can no longer go. Write to your friend. Apologise, explain what has changed, and offer a way to make things easier for them. Begin your letter ‘Dear Finn,’.",
+    overview: "I'm really sorry about Friday night's concert. I know you queued for ages to get those seats together, and I was looking forward to going with you.",
+    weak: "I regret to inform you of my unavailability at the aforementioned performance.",
+    strong: "My sister's train has been moved to late Friday, so I'll need to pick up her little boy. I'll send you my share tonight. Would you like me to ask Lee if he'd like the spare seat?",
+    annotation: "先承认对方为买票付出的心力，再说明改约原因并主动分担损失。",
+    revision: "找出一句像对朋友当面说的话，检查对方能否从信中看出你会如何处理票钱。",
+  },
+  {
+    id: "g-moving-help",
+    kind: "letter",
+    register: "Informal",
+    title: "搬家求助 · 时间与分工",
+    prompt: "You are moving to a new flat and would like a friend to help. Write to your friend. Tell them where and when you are moving, explain exactly what help you need, and suggest something you could do for them in return. Begin your letter ‘Dear Sam,’.",
+    overview: "I've finally got the keys to the flat above the bakery on Elm Road. I'm moving on Saturday morning and wondered if you might be free for an hour.",
+    weak: "Your attendance is required for the transportation of my possessions.",
+    strong: "The van driver can lift the heavy stuff, but I could really use another pair of hands labelling the kitchen boxes. If Saturday suits you, I'll come over on Sunday and help put up those shelves you bought.",
+    annotation: "把求助缩小到明确的任务，以具体回礼和商量语气体现朋友关系。",
+    revision: "圈出时间、地点、所需帮助和回礼，删去像工作指令的表达。",
   },
 ];
 export const essays = [
@@ -236,4 +376,5 @@ export const essays = [
     annotation: "用反馈方式作为划分标准，例子为论点服务。",
     revision: "给一个课程能上线、另一环节仍需要线下的可验证理由。",
   },
-];
+  ...additionalEssays,
+].map((essay) => ({ ...essay, ...essaySupport[essay.id] }));

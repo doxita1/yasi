@@ -48,6 +48,23 @@ export const marketMap = {
   revision:
     "二稿用不同的谓语标记已完工项目和未来规划，保留一个没变的位置，并把一处变更准确定位。",
 };
+export const harbourMap = {
+  id: "a-map-harbour",
+  kind: "map",
+  title: "港口变迁 · 货运与客运",
+  prompt: "The two plans show Bracken Harbour in 2000 and 2024, with north at the top and the sea along the eastern edge. A separate planning note concerns a future addition. Summarise the main features, compare the two layouts, and identify the proposed change. Write at least 150 words.",
+  maps: [
+    { year: "2000", cells: ["Rail depot", "Freight shed", "Cargo quay", "West gate", "Harbour square", "Ferry berth", "Staff car park", "Net store", "Slipway"] },
+    { year: "2024", cells: ["Rail station", "Ticket hall", "Passenger quay", "West gate", "Harbour square", "Ferry berth", "Bus interchange", "Boat workshop", "Slipway"] },
+  ],
+  proposal: "2030 proposal only: a pedestrian canopy would connect the rail station and ticket hall along the northern edge. The two buildings are separate on the 2024 plan.",
+  overview: "The northern waterfront changed from handling freight to serving passengers. While the west gate, central square and ferry berth retained their positions, transport and boat maintenance took over the two inland sites in the south.",
+  weak: "The whole harbour was rebuilt and the new roof linked the station to the ferry.",
+  issue: "先在图中圈出三个中部地标。规划雨棚连接北侧两座建筑，图中没有连接渡轮泊位的已建雨棚。",
+  strong: "Along the northern edge, a passenger quay replaced the cargo quay, with a ticket hall immediately to its west. Under the 2030 proposal, this hall would be linked by a canopy to the rail station in the north-west corner.",
+  annotation: "沿码头向西依次定位售票厅与车站，先用过去时写实况，再用 would 写待建连接。",
+  revision: "任选一个方位组，对照两期图核实名词和相邻关系，再确认雨棚的时间与两端位置。",
+};
 export const mapRubric = [
   [
     "任务完成",
@@ -70,8 +87,8 @@ export const mapExample = {
   title: "完整示例 · Ash Row 市场三种时间状态",
   paras: [
     [
-      "The plans illustrate the arrangement of Ash Row Market in 2014 and 2025 and indicate one further change proposed for 2028. Overall, the covered stalls retained their central position, but a number of surrounding facilities were converted to new uses. Access from the west was also altered.",
-      "概述同时写出中央保留、周边改用和西侧通行变化。",
+      "The plans illustrate the arrangement of Ash Row Market in 2014 and 2025 and indicate one further change proposed for 2028. Overall, the covered stalls retained their central position, but a number of surrounding facilities were converted to new uses. Along the southern edge, the footpath changed while its two neighbours stayed in place.",
+      "概述同时写出中央保留、周边改用和南侧通道变化，为下文定位西入口、步道与公交站做准备。",
     ],
     [
       "In the north-west corner, a community kitchen had replaced the delivery yard by 2025. The store rooms immediately to its east were shown as a cold store on the later plan, while the east gate remained in the north-eastern corner. Farther south, the parking bays west of the central stalls had become cycle parking. On the other side of the stalls, the former office was being used as a help desk.",

@@ -1,6 +1,12 @@
 export const speakingThemes = [
   {
     id: "s-new-team",
+    category: "职场与学习",
+    idioms: [
+      ["find my feet", "逐渐熟悉新环境"],
+      ["show me the ropes", "带我熟悉工作方法"],
+      ["get the hang of it", "开始掌握窍门"],
+    ],
     week: 1,
     cue: "Describe a time you joined a group whose routines were unfamiliar.",
     bullets: [
@@ -21,6 +27,12 @@ export const speakingThemes = [
   },
   {
     id: "s-appointments",
+    category: "经历与事件",
+    idioms: [
+      ["something came up", "临时有事"],
+      ["fit someone in", "挤出时间安排见面"],
+      ["on the dot", "整点准时"],
+    ],
     week: 2,
     cue: "Describe an occasion when you had to rearrange an important meeting.",
     bullets: [
@@ -41,6 +53,12 @@ export const speakingThemes = [
   },
   {
     id: "s-directions",
+    category: "地点",
+    idioms: [
+      ["get my bearings", "辨清方向"],
+      ["take a wrong turning", "在路口转错方向"],
+      ["just round the corner", "就在拐角附近"],
+    ],
     week: 3,
     cue: "Describe a journey on which a route that looked simple became difficult.",
     bullets: [
@@ -61,6 +79,12 @@ export const speakingThemes = [
   },
   {
     id: "s-customer",
+    category: "物品与技术",
+    idioms: [
+      ["fall apart", "散架、坏掉"],
+      ["sort it out", "把问题解决好"],
+      ["get my money back", "拿到退款"],
+    ],
     week: 4,
     cue: "Describe a time when you resolved a problem with something you bought.",
     bullets: [
@@ -81,6 +105,12 @@ export const speakingThemes = [
   },
   {
     id: "s-experience",
+    category: "职场与学习",
+    idioms: [
+      ["pick it up as I go along", "边做边学"],
+      ["through trial and error", "靠反复尝试"],
+      ["come in handy", "在需要时派上用场"],
+    ],
     week: 5,
     cue: "Describe a skill you learned outside formal education.",
     bullets: [
@@ -101,6 +131,12 @@ export const speakingThemes = [
   },
   {
     id: "s-handover",
+    category: "职场与学习",
+    idioms: [
+      ["bring someone up to speed", "让接手的人了解进展"],
+      ["tie up loose ends", "处理未完成的小事"],
+      ["pick up where I left off", "从我停下的地方接着做"],
+    ],
     week: 6,
     cue: "Describe a time you handed over responsibility for an unfinished task.",
     bullets: [
@@ -121,6 +157,12 @@ export const speakingThemes = [
   },
   {
     id: "s-housing",
+    category: "地点",
+    idioms: [
+      ["within easy reach", "很方便就能到达"],
+      ["a stone’s throw from", "离某处极近"],
+      ["feel at home", "感觉自在、住得习惯"],
+    ],
     week: 7,
     cue: "Describe two places you compared before choosing where to stay.",
     bullets: [
@@ -140,6 +182,12 @@ export const speakingThemes = [
   },
   {
     id: "s-clarify",
+    category: "经历与事件",
+    idioms: [
+      ["get our wires crossed", "双方产生了误会"],
+      ["clear things up", "把误会说清楚"],
+      ["on the same page", "对事情的理解一致"],
+    ],
     week: 8,
     cue: "Describe a conversation in which two people understood the same instruction differently.",
     bullets: [
@@ -160,6 +208,12 @@ export const speakingThemes = [
   },
   {
     id: "s-locker",
+    category: "物品与技术",
+    idioms: [
+      ["walk someone through it", "一步一步演示给对方看"],
+      ["figure it out", "弄明白怎么操作"],
+      ["give it a go", "亲自试一试"],
+    ],
     week: 9,
     cue: "Describe a process you explained to someone who had never used it.",
     bullets: [
@@ -180,6 +234,12 @@ export const speakingThemes = [
   },
   {
     id: "s-complaint",
+    category: "经历与事件",
+    idioms: [
+      ["make it up to someone", "为给对方造成的麻烦作补偿"],
+      ["hear me out", "耐心听我说完"],
+      ["meet me halfway", "各让一步达成协议"],
+    ],
     week: 10,
     cue: "Describe a complaint that was handled particularly well or badly.",
     bullets: [
@@ -199,6 +259,12 @@ export const speakingThemes = [
   },
   {
     id: "s-figures",
+    category: "职场与学习",
+    idioms: [
+      ["at first glance", "乍看之下"],
+      ["tell a different story", "反映出另一种情况"],
+      ["look into it", "进一步调查"],
+    ],
     week: 11,
     cue: "Describe a time a number changed your interpretation of a situation.",
     bullets: [
@@ -219,6 +285,12 @@ export const speakingThemes = [
   },
   {
     id: "s-error",
+    category: "经历与事件",
+    idioms: [
+      ["slip through the net", "被疏漏、逃过检查"],
+      ["get to the bottom of it", "查清事情的根源"],
+      ["learn the hard way", "吃了苦头才学会"],
+    ],
     week: 12,
     cue: "Describe a mistake from which a team learned something useful.",
     bullets: [
@@ -238,6 +310,12 @@ export const speakingThemes = [
   },
   {
     id: "s-position",
+    category: "经历与事件",
+    idioms: [
+      ["see someone’s point", "理解对方的理由"],
+      ["give it some thought", "认真想一想"],
+      ["have second thoughts", "重新考虑原先的看法"],
+    ],
     week: 13,
     cue: "Describe a discussion in which a good example changed or refined your view.",
     bullets: [
@@ -258,6 +336,12 @@ export const speakingThemes = [
   },
   {
     id: "s-price",
+    category: "物品与技术",
+    idioms: [
+      ["shop around", "货比三家"],
+      ["hidden extras", "未算进标价的额外费用"],
+      ["good value for money", "花的钱很值"],
+    ],
     week: 14,
     cue: "Describe a decision in which the cheapest advertised price was not the best option.",
     bullets: [
@@ -277,6 +361,12 @@ export const speakingThemes = [
   },
   {
     id: "s-survey",
+    category: "社会与环境",
+    idioms: [
+      ["have a say", "有机会发表意见"],
+      ["leave someone out", "漏掉某个人"],
+      ["speak up", "主动说出自己的看法"],
+    ],
     week: 15,
     cue: "Describe a time someone's opinion was missing from a discussion.",
     bullets: [
@@ -296,6 +386,12 @@ export const speakingThemes = [
   },
   {
     id: "s-priority",
+    category: "社会与环境",
+    idioms: [
+      ["first things first", "先处理最要紧的事"],
+      ["put something on hold", "把某件事暂时搁置"],
+      ["deal with it on the spot", "当场处理"],
+    ],
     week: 16,
     cue: "Describe a situation in which several problems competed for attention.",
     bullets: [
@@ -315,6 +411,12 @@ export const speakingThemes = [
   },
   {
     id: "s-feedback",
+    category: "职场与学习",
+    idioms: [
+      ["put someone at ease", "让对方放松"],
+      ["get the point across", "把要点讲明白"],
+      ["take feedback on board", "听取并采纳反馈"],
+    ],
     week: 17,
     cue: "Describe feedback you changed so that another person could use it.",
     bullets: [
@@ -334,6 +436,12 @@ export const speakingThemes = [
   },
   {
     id: "s-environment",
+    category: "社会与环境",
+    idioms: [
+      ["cut down on waste", "减少浪费"],
+      ["throw things away", "把东西扔掉"],
+      ["do my bit", "尽我自己的一份力"],
+    ],
     week: 18,
     cue: "Describe a change that was intended to reduce waste.",
     bullets: [
@@ -354,6 +462,12 @@ export const speakingThemes = [
   },
   {
     id: "s-transfer",
+    category: "职场与学习",
+    idioms: [
+      ["know it inside out", "对它了如指掌"],
+      ["think on my feet", "临场迅速想办法"],
+      ["get stuck", "遇到困难进行不下去"],
+    ],
     week: 19,
     cue: "Describe something you thought you had mastered until the situation changed.",
     bullets: [
@@ -374,6 +488,12 @@ export const speakingThemes = [
   },
   {
     id: "s-pressure",
+    category: "经历与事件",
+    idioms: [
+      ["a tight spot", "左右为难的处境"],
+      ["make the call", "作出决定"],
+      ["buy some time", "争取一点时间"],
+    ],
     week: 20,
     cue: "Describe an urgent decision made with incomplete information.",
     bullets: [
@@ -394,6 +514,12 @@ export const speakingThemes = [
   },
   {
     id: "s-sources",
+    category: "物品与技术",
+    idioms: [
+      ["hear it first-hand", "亲耳听当事人讲述"],
+      ["take it with a pinch of salt", "对消息保留几分怀疑"],
+      ["check it against another source", "找另一来源交叉核实"],
+    ],
     week: 21,
     cue: "Describe a time when two sources gave you different information.",
     bullets: [
@@ -414,6 +540,12 @@ export const speakingThemes = [
   },
   {
     id: "s-evidence",
+    category: "社会与环境",
+    idioms: [
+      ["dig a little deeper", "再深入了解一些"],
+      ["jump to conclusions", "仓促下结论"],
+      ["the bigger picture", "更全面的背景"],
+    ],
     week: 22,
     cue: "Describe an apparently convincing claim that needed a closer look.",
     bullets: [
@@ -433,6 +565,12 @@ export const speakingThemes = [
   },
   {
     id: "s-interview",
+    category: "职场与学习",
+    idioms: [
+      ["put me on the spot", "让我当场回答棘手的问题"],
+      ["off the top of my head", "当下未经仔细推敲地说"],
+      ["talk it through", "把思路仔细说一遍"],
+    ],
     week: 23,
     cue: "Describe a question that made you reconsider your first answer.",
     bullets: [
@@ -453,6 +591,12 @@ export const speakingThemes = [
   },
   {
     id: "s-recommend",
+    category: "经历与事件",
+    idioms: [
+      ["weigh up the options", "权衡各个选择"],
+      ["try it out", "先试试看"],
+      ["keep an open mind", "对不同的可能性保持开放"],
+    ],
     week: 24,
     cue: "Describe a recommendation you made while some facts were still uncertain.",
     bullets: [
@@ -473,6 +617,12 @@ export const speakingThemes = [
   },
   {
     id: "s-review",
+    category: "职场与学习",
+    idioms: [
+      ["go back to the drawing board", "退回去重新构思"],
+      ["tighten it up", "把表述改得更紧凑"],
+      ["start from scratch", "从头开始"],
+    ],
     week: 25,
     cue: "Describe a piece of work that improved after revision.",
     bullets: [
@@ -493,6 +643,12 @@ export const speakingThemes = [
   },
   {
     id: "s-decision",
+    category: "社会与环境",
+    idioms: [
+      ["reach a compromise", "达成折中方案"],
+      ["make a difference", "产生实际影响"],
+      ["keep an eye on things", "继续留意事态发展"],
+    ],
     week: 26,
     cue: "Describe a group decision that changed the way a service was run.",
     bullets: [
@@ -510,4 +666,126 @@ export const speakingThemes = [
       "Hiring another repairer might shorten the queue, yet someone at the entrance could prevent three unsuitable jobs from reaching the repair table at all.",
     annotation: "Compare two mechanisms before choosing where to intervene.",
   },
+  {
+    id: "s-patient-teacher", title: "教会你一件事的人", topic: "Learning from someone", category: "人物",
+    warmups: ["Who do you usually ask when you need help?", "What do you find easy to teach other people?"],
+    cue: "Describe a person who took the time to teach you something.",
+    bullets: ["Who was this person?", "What were you trying to learn?", "How did they help when you struggled?", "Why has this lesson stayed with you?"],
+    follow: ["What makes someone a patient teacher?", "When is it helpful to let a learner make mistakes?", "How could schools recognise teaching that only shows results years later?"],
+    strong: "My aunt let me unpick the crooked seam myself. The next time the fabric bunched up, I knew exactly where to look.",
+    annotation: "用一个具体动作说明对方如何教，再说你独自做时发生了什么。",
+    idioms: [["talk me through it", "一步步讲给我听"], ["take my time", "按自己的节奏慢慢来"], ["stick with me", "让我一直记得"]],
+  },
+  {
+    id: "s-good-neighbour", title: "值得信赖的邻居", topic: "Neighbours", category: "人物",
+    warmups: ["How often do you see your neighbours?", "Where do people in your building stop to chat?"],
+    cue: "Describe a neighbour who made a difference to your everyday life.",
+    bullets: ["How did you meet?", "What did this person do?", "How did you respond?", "How has your relationship changed since then?"],
+    follow: ["What encourages neighbours to look after one another?", "How can people offer help while respecting privacy?", "Do shared spaces still matter when residents have a group chat?"],
+    strong: "He used to bring up my post when the lift broke down. We still have tea on Thursdays, even though the lift was fixed months ago.",
+    annotation: "用两个日常细节交代一次帮助怎样发展成长期关系。",
+    idioms: [["lend a hand", "搭把手"], ["pop round", "顺道到对方家坐坐"], ["look out for each other", "彼此照应"]],
+  },
+  {
+    id: "s-quiet-place", title: "可以安静坐一会儿的地方", topic: "Quiet places", category: "地点",
+    warmups: ["Is the street where you live usually quiet?", "When do you prefer to have some time alone?"],
+    cue: "Describe a quiet place you like to spend time in.",
+    bullets: ["Where is it?", "How did you discover it?", "What can you hear or see there?", "What do you enjoy doing there?"],
+    follow: ["Who needs quiet public spaces most?", "How can planners protect a quiet area that has become popular?", "Should residents expect the same level of quiet at every time of day?"],
+    strong: "At lunch I sit behind the old greenhouse. I can still hear the buses pulling away, but the brick wall takes the edge off the noise.",
+    annotation: "用听得到的声音和挡住声音的实物描写安静的程度。",
+    idioms: [["switch off", "让脑子放松下来"], ["a bit of peace and quiet", "片刻清静"], ["tucked away", "藏在不显眼的地方"]],
+  },
+  {
+    id: "s-street-stalls", title: "想再去逛的街市", topic: "Markets", category: "地点",
+    warmups: ["Where do you usually buy fresh food?", "Do you like to shop with someone else?"],
+    cue: "Describe an outdoor market that you would like to visit again.",
+    bullets: ["Where was it?", "Who did you go with?", "What did one stall sell?", "What would you do differently on another visit?"],
+    follow: ["Why do shoppers return to the same stall?", "Which kinds of local shops benefit from a busy street market?", "How could a town keep market space affordable for new traders?"],
+    strong: "The woman at the pear stall cut two varieties into slices for us. Next time I'd go a week earlier, while the smaller variety is still in season.",
+    annotation: "用摊位上的一次互动说明重访的原因和时机。",
+    idioms: [["have a browse", "随意逛逛看看"], ["catch my eye", "吸引我的目光"], ["pick up a bargain", "买到物美价廉的东西"]],
+  },
+  {
+    id: "s-handmade-gift", title: "亲手制作的礼物", topic: "Making things", category: "物品与技术",
+    warmups: ["Do you enjoy making things by hand?", "What tools do you use at home?"],
+    cue: "Describe something you made with your own hands to give to another person.",
+    bullets: ["Who was it for?", "Why did you choose to make it?", "Which part took the most work?", "How did the person use it?"],
+    follow: ["What makes a handmade gift feel personal?", "How should a craft worker decide what to charge for their time?", "Which practical skills are worth teaching even when machines can do the same work?"],
+    strong: "I sewed a row of deep pockets into a canvas roll for my sister's brushes. She showed me a photo from her first painting trip: every brush had stayed in its own pocket.",
+    annotation: "用使用者的一个具体需求说明设计选择，再讲一个收到礼物后的细节。",
+    idioms: [["make something from scratch", "从原材料动手做起"], ["put a lot of thought into it", "花了很多心思设计"], ["get it just right", "反复调整到恰到好处"]],
+  },
+  {
+    id: "s-helpful-app", title: "改变日常习惯的应用", topic: "Everyday technology", category: "物品与技术",
+    warmups: ["Which app did you use first this morning?", "How do you decide whether to keep a new app?"],
+    cue: "Describe an app that changed the way you organise part of your day.",
+    bullets: ["What did you do before?", "How did you hear about the app?", "Which feature do you actually use?", "When do you prefer to manage without it?"],
+    follow: ["Why do people give up on some time-saving apps?", "Who might be excluded when an everyday service moves to an app?", "What responsibility do designers have for users’ attention?"],
+    strong: "I pin the final bus home to my phone screen. One glance tells me whether I can stay for another song, even when the venue is too noisy to hear an announcement.",
+    annotation: "描述一个反复出现的小决定，让听者明白这个功能何时有用。",
+    idioms: [["keep track of", "持续掌握进度或动向"], ["at a glance", "一眼就能看清"], ["save me the hassle", "省去我的麻烦"]],
+  },
+  {
+    id: "s-first-performance", title: "第一次在别人面前表演", topic: "Performing", category: "经历与事件",
+    warmups: ["Do you enjoy listening to live music?", "When did you last watch someone perform?"],
+    cue: "Describe an occasion when you performed in front of other people for the first time.",
+    bullets: ["What were you performing?", "Who was there?", "What happened in the first few moments?", "How did you feel afterwards?"],
+    follow: ["Why do some people enjoy performing more than rehearsing?", "How can an audience help an inexperienced performer?", "Should schools ask every pupil to take part in a public performance?"],
+    strong: "My first line came out as a whisper. Then I spotted my brother mouthing the words from the second row, and by the chorus I could actually hear my own voice.",
+    annotation: "用声音的变化和台下的一个动作串起紧张到放松的过程。",
+    idioms: [["have butterflies in my stomach", "紧张得心里七上八下"], ["lose my place", "忘记说到或演到哪里"], ["get into the swing of it", "渐渐进入状态"]],
+  },
+  {
+    id: "s-changed-plans", title: "出行计划临时改变", topic: "Unexpected changes", category: "经历与事件",
+    warmups: ["How far ahead do you plan a day out?", "What do you usually take with you for a short trip?"],
+    cue: "Describe a day out that turned out differently from what you had planned.",
+    bullets: ["What had you planned to do?", "What caused the change?", "What did you do instead?", "How do you remember the day now?"],
+    follow: ["Who finds last-minute changes particularly difficult?", "How much flexibility should a tour organiser build into a trip?", "When does a backup plan become an unnecessary expense?"],
+    strong: "The ferry was cancelled, so we followed a hand-painted sign to a boat shed. The man inside spent an hour showing us how he bends the wood for the hull.",
+    annotation: "把原计划、改变的原因和意外所得各放在清楚的时间点。",
+    idioms: [["play it by ear", "视当时情况再决定"], ["make the most of it", "充分利用现有条件"], ["a blessing in disguise", "起初失望后来却发现是好事"]],
+  },
+  {
+    id: "s-study-partner", title: "一次有效的结伴学习", topic: "Studying together", category: "职场与学习",
+    warmups: ["Where do you study most comfortably?", "What do you usually do when an exercise is difficult?"],
+    cue: "Describe a time you learned something by studying with another person.",
+    bullets: ["What were you learning?", "How did you organise the session?", "What did the other person notice?", "How did you use that insight later?"],
+    follow: ["Which tasks suit pair work especially well?", "How should teachers group students with different levels of experience?", "When might individual assessment give a misleading picture of a group project?"],
+    strong: "We took turns explaining the same graph. My partner asked what the blue line measured, and I realised I'd been describing a percentage as if it were a headcount.",
+    annotation: "重现搭档提出的一个具体问题，说清它怎样改变了你的理解。",
+    idioms: [["bounce ideas off someone", "找人碰一碰想法"], ["take it in turns", "轮流来"], ["fill in the gaps", "补上理解中缺失的部分"]],
+  },
+  {
+    id: "s-wildlife-project", title: "让社区更适合野生动物", topic: "Urban wildlife", category: "社会与环境",
+    warmups: ["Which wild animals do you see near home?", "When are you most likely to notice birds or insects?"],
+    cue: "Describe a local project that makes it easier for wildlife to live near people.",
+    bullets: ["Where is the project?", "What change did people make?", "What have you or others observed?", "What would help the project continue?"],
+    follow: ["What makes residents willing to share space with wildlife?", "How can a town find out whether a conservation project is working?", "Who should decide how to use a small piece of public land?"],
+    strong: "The caretaker left a strip of long grass beside the playground. By June, children were stopping there on their way in to count the bees on the purple flowers.",
+    annotation: "从一处可指认的改变写到亲眼观察到的细节，保留观察范围。",
+    idioms: [["make room for", "腾出空间给……"], ["bring something back to life", "使某处恢复生机"], ["get the neighbours on board", "争取邻居的支持"]],
+  },
 ];
+
+// Learner-facing paraphrases of the public IELTS speaking band descriptors.
+export const speakingBands = {
+  6: [
+    "我能把回答讲开。回听时能标出偶尔因找词、重复或改口而断开的地方，也能指出连接自然的一处。",
+    "我有足够的词把主题说清楚，遇到不会的词通常能换一种说法，让对方明白。",
+    "我会交替使用简单句和复合句。复杂句的使用还不够灵活，即使其中错误较多，听者通常也能理解我的意思。",
+    "回听整段，意思大体清楚。我能指出重音、分组或语调起作用的一处，以及个别影响清晰度的词音。",
+  ],
+  7: [
+    "我能较轻松地持续作答，偶有找词或修正，听者仍能跟上思路；举例、转折和回扣用得自然。",
+    "我能灵活谈不同话题，换说有效。较少见的表达大多符合语境和搭配，个别选择还有偏差。",
+    "我会按意思选用几种复杂结构，完整无误的句子经常出现，也能辨认反复犯的语法错误。",
+    "整段总体清楚，多处能用重音、节奏或语调标出重点；回听较长回答时，也能发现控制尚不稳定的片段。",
+  ],
+  8: [
+    "我能连贯而充分地展开话题，偶尔重复或修正；停下来主要是为了考虑内容，很少卡在词句上。",
+    "我能迅速选词表达细微差别，灵活换说，习语和较少见的搭配用得自然，偶有偏差。",
+    "我能灵活使用多种句式，大部分句子准确，基本语法错误偶发且不呈固定模式。",
+    "从头听到尾都容易理解。我能持续用意群、重音与语调传意，即便有口音也很少影响理解。",
+  ],
+};

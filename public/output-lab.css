@@ -9,9 +9,81 @@
 .ol-map {
   margin: 16px 0;
 }
+.ol-root .ol-process {
+  list-style: none;
+  counter-reset: stage;
+  display: grid;
+  padding: 0;
+  gap: 6px;
+}
+.ol-process li {
+  counter-increment: stage;
+  position: relative;
+  padding: 10px 12px 10px 48px;
+  border-left: 3px solid #83a076;
+  background: #f0f4ea;
+}
+.ol-process li::before {
+  content: counter(stage);
+  position: absolute;
+  left: 11px;
+  top: 12px;
+  border-radius: 50%;
+  background: var(--ol-dark);
+  color: white;
+  width: 24px;
+  height: 24px;
+  text-align: center;
+  line-height: 24px;
+}
+.ol-process li > * {
+  display: block;
+}
+.ol-process li span, .ol-phrases dd {
+  color: var(--ol-muted);
+}
+.ol-table + .ol-table {
+  margin-top: 1em;
+}
+.ol-band {
+  min-width: 0;
+  margin: 1em 0 0;
+  padding: 0;
+  border: 0;
+}
+.ol-band legend {
+  color: var(--ol-dark);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.ol-phrases {
+  margin: 0;
+}
+.ol-phrases > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ol-rule);
+}
+.ol-phrases dd {
+  margin: 0;
+}
 .ol-map figcaption {
   font-size: 0.82rem;
   color: var(--ol-muted);
+}
+.ol-proposal {
+  margin-top: 12px;
+  border: 1px dashed #8fa183;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.ol-proposal h4, .ol-proposal p {
+  margin: 0;
+}
+.ol-proposal p {
+  margin-top: 4px;
 }
 .ol-plan {
   display: grid;
@@ -277,6 +349,15 @@
 @media (max-width: 900px) {
   .ol-columns {
     grid-template-columns: 1fr;
+  }
+  .ol-columns > .ol-stack {
+    display: contents;
+  }
+  .ol-columns > .ol-stack:first-child > :first-child {
+    order: -2;
+  }
+  .ol-columns > .ol-stack:nth-child(2) > :first-child {
+    order: -1;
   }
   .ol-head {
     align-items: flex-start;

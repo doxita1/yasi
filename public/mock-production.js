@@ -110,6 +110,58 @@ export const writtenTasks = [
       },
     ],
   },
+  {
+    academic: [
+      {
+        title: "Task 1 · Clothing collected in Coastbridge",
+        prompt:
+          "The table shows what happened to unwanted clothing collected by the council in Coastbridge in three years. The figures are average kilograms per household in each year. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+        table: [
+          ["Destination of collected clothing", "2008 (kg)", "2016 (kg)", "2024 (kg)"],
+          ["Sold as second-hand clothing", "2", "3", "5"],
+          ["Converted into industrial cloth", "1", "2", "4"],
+          ["Sent to landfill", "7", "6", "3"],
+        ],
+        cues: [
+          "Give an overview of the shift away from landfill and the modest rise in the total collected.",
+          "Use the first and last years to show which destination moved from first to last place.",
+          "Distinguish kilograms per household from the percentage of households taking part. Can you support the change in destinations with a pair of figures?",
+        ],
+      },
+      {
+        title: "Task 2 · Towns with a short tourist season",
+        prompt:
+          "In some towns, most tourists visit during just a few weeks each year. What difficulties can this pattern create for local people? What could towns do to attract visitors at other times of the year? Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+        cues: [
+          "Answer both questions. Identify a consequence for residents during the peak or during the rest of the year.",
+          "Explain the steps connecting concentrated demand to that consequence, for example through temporary employment or transport capacity.",
+          "Name an off-season attraction and explain who would come for it and why they could travel then.",
+        ],
+      },
+    ],
+    general: [
+      {
+        title: "Task 1 · Photographs for a club anniversary",
+        prompt:
+          "A club you used to belong to is planning an anniversary exhibition and has asked former members for material. Write a letter to the club secretary. Describe the photographs you can lend, explain what visitors could learn from them, and suggest how and when the club should return them. Begin your letter “Dear Ms Evans,”.",
+        cues: [
+          "Identify yourself as a former member and describe at least one photograph clearly enough for the secretary to recognise its subject.",
+          "Explain why a visitor might value a detail in the picture.",
+          "Specify a return method and time, keeping the request polite throughout.",
+        ],
+      },
+      {
+        title: "Task 2 · Paid time for volunteering",
+        prompt:
+          "Some employers give every employee a paid day each year to volunteer for a local organisation. Do the advantages of this policy outweigh the disadvantages? Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+        cues: [
+          "Consider the effect of a day of skilled help on a local organisation as well as on the employee.",
+          "Explain a cost such as covering a shift or training short-term volunteers.",
+          "Make a judgement about the relative importance of the effects you discuss.",
+        ],
+      },
+    ],
+  },
 ];
 export const speakingTasks = [
   [
@@ -166,6 +218,46 @@ export const speakingTasks = [
         "How important is formal training for learning a practical job?",
         "Should workplaces give experienced staff time to teach new employees?",
         "How might people check the quality of advice they find online?",
+      ],
+    },
+  ],
+  [
+    {
+      title: "Part 1 · Keeping everyday things",
+      questions: [
+        "Where do you usually keep the things you use every day?",
+        "Is there anything you often forget to take with you when you go out?",
+        "When did you last find something you thought you had lost?",
+        "Do you take many photographs of everyday life? Why or why not?",
+        "How do you decide which photographs to keep?",
+      ],
+      cues: [
+        "Did you give a direct answer before adding a reason or a small detail?",
+        "Listen again to the answer about the lost item. Could a listener follow when you lost it and when it turned up?",
+      ],
+    },
+    {
+      title: "Part 2 · An old object that matters to someone",
+      questions: [
+        "Describe an old object that is important to someone you know. You should say what it is, how that person got it, where it is kept, and explain why it still matters to the person.",
+      ],
+      follow: "Would you like to keep an object like that yourself?",
+      cues: [
+        "Can a listener picture the object from one precise detail you gave?",
+        "Did you connect its history with the owner's feelings today? Replay the transition from past to present and listen for the verb forms.",
+      ],
+    },
+    {
+      title: "Part 3 · Objects and shared memories",
+      questions: [
+        "Why might an everyday object tell us something a formal historical record leaves out?",
+        "When a museum has limited space, how should it decide what local people can donate?",
+        "How far can a digital image replace an original object for someone learning about the past?",
+        "Should the public help decide which objects a town passes on to the next generation? Why?",
+      ],
+      cues: [
+        "Did you develop a general claim with an example, a comparison or a condition?",
+        "Replay one longer explanation. Do pauses and sentence stress help a listener follow the point you wanted to emphasise?",
       ],
     },
   ],

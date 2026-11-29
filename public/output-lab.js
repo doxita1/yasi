@@ -18,16 +18,49 @@ import {
   countWords,
   aiContext,
 } from "./output-content.js";
-import { workedExamples } from "./output-examples.js";
-import { mapExample } from "./output-map.js";
+import { workedExamples, writingExamples } from "./output-examples.js";
+import { writingBands } from "./output-writing.js";
+import { speakingBands } from "./output-speaking.js";
 
 const ids = {
   map: "Academic Task 1 · 地图",
   chart: "Academic Task 1",
+  process: "Academic Task 1 · 流程",
   letter: "General Training Task 1",
   essay: "Task 2",
   speaking: "Speaking",
 };
+const writingFilters = {
+  all: "全部",
+  chart: "图表与流程",
+  map: "地图",
+  letter: "书信",
+  essay: "议论文",
+};
+const speakingCategories = ["人物", "地点", "物品与技术", "经历与事件", "职场与学习", "社会与环境"];
+const speakingFilters = {
+  all: "全部",
+  ...Object.fromEntries(speakingCategories.map((category) => [category, category])),
+};
+function selectOptions(options, selected) {
+  return Object.entries(options).map(([value, label]) =>
+    '<option value="' + esc(value) + '"' + (value === selected ? " selected" : "") + ">" + esc(label) + "</option>"
+  ).join("");
+}
+function dataTable(table, caption) {
+  if (!table) return "";
+  const rows = table.map((row, i) => "<tr>" + row.map((v, j) => {
+    const cell = esc(String(v));
+    if (!i) return '<th scope="col">' + cell + "</th>";
+    return j ? "<td>" + cell + "</td>" : '<th scope="row">' + cell + "</th>";
+  }).join("") + "</tr>").join("");
+  return '<div class="ol-table"><table><caption>' + esc(caption) + "</caption>" + rows + "</table></div>";
+}
+function phraseList(pairs) {
+  return '<dl class="ol-phrases">' + pairs.map(([en, zh]) =>
+    '<div><dt lang="en">' + esc(en) + "</dt><dd>" + esc(zh) + "</dd></div>"
+  ).join("") + "</dl>";
+}
 const time = (n) =>
   String(Math.floor(n / 60)).padStart(2, "0") +
   ":" +
@@ -75,34 +108,43 @@ export function mountOutputLab(
       Number.isInteger(Number(week)) && week >= 1 && week <= 26
         ? Number(week)
         : 0;
-  let selectedTrack = track === "general" ? "general" : "academic";
+  const preferredTrack = track === "general" ? "general" : "academic";
+  let selectedTrack = weekNo ? preferredTrack : "all";
   if (
-    !speaking &&
+    weekNo && !speaking &&
     typeof topic === "string" &&
     (topic.startsWith("g-") || topic.endsWith("-letter"))
   )
     selectedTrack = "general";
   if (
-    !speaking &&
+    weekNo && !speaking &&
     typeof topic === "string" &&
     (topic.startsWith("a-") || topic.endsWith("-chart"))
   )
     selectedTrack = "academic";
   const bank = () =>
     speaking ? speakingBank() : writingBank(selectedTrack, weekNo);
+  let selectedFilter = "all";
+  const filtered = () => bank().filter((entry) => {
+    if (selectedFilter === "all") return true;
+    if (speaking) return entry.category === selectedFilter;
+    return entry.kind === selectedFilter || (entry.kind === "process" && selectedFilter === "chart");
+  });
+  const initialBank = bank();
+  const initialIds = new Set(initialBank.map((entry) => entry.id));
   const attempts = getState().attempts;
   const latest = Object.values(attempts)
     .filter(
       (a) =>
         a.outputMode === mode &&
         a.contextWeek === weekNo &&
-        bank().some((b) => b.id === a.topicId),
+        initialIds.has(a.topicId),
     )
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
-  let item =
-    bank().find((t) => t.id === topic) ||
-    bank().find((t) => t.id === latest?.topicId) ||
-    (speaking && weekNo ? bank()[weekNo - 1] : bank()[0]);
+  const defaultItem = speaking ? initialBank[weekNo ? weekNo - 1 : 0] :
+    writingBank(selectedTrack === "all" ? preferredTrack : selectedTrack, weekNo)[0];
+  let item = initialBank.find((entry) => entry.id === topic) ||
+    initialBank.find((entry) => entry.id === latest?.topicId) || defaultItem;
   let key,
     record,
     stage,
@@ -236,11 +278,16 @@ export function mountOutputLab(
     item = value;
     load();
     epoch++;
+    const route = "#/" + mode + "/" + weekNo + "/" + item.id;
+    if (location.hash !== route) {
+      history.replaceState(history.state, "", route);
+      container.dataset.route = route.slice(2);
+    }
     render();
     persist();
   }
   function comparison() {
-    const outcome = speaking ? item.strong : item.strong;
+    const outcome = item.strong;
     const issue =
       item.issue ||
       (speaking
@@ -253,7 +300,7 @@ export function mountOutputLab(
     const overview = speaking
       ? ""
       : '<div class="ol-example"><h4>' +
-        (["chart", "map"].includes(item.kind)
+        (["chart", "map", "process"].includes(item.kind)
           ? "可核对的概述"
           : item.kind === "letter"
             ? "一种开篇"
@@ -276,10 +323,12 @@ export function mountOutputLab(
     );
   }
   function worked() {
-    const x = item.kind === "map" ? mapExample : workedExamples[item.kind];
-    return (
+    const examples = speaking ? [workedExamples.speaking] :
+      writingExamples.filter((x) => x.kind === item.kind)
+        .sort((a, b) => Number(b.id === item.id) - Number(a.id === item.id));
+    return examples.map((x) =>
       '<details class="ol-details"><summary>' +
-      esc(x.title) +
+      (!speaking && x.id !== item.id ? "同类范文 · " : "") + esc(x.title) +
       "</summary>" +
       x.paras
         .map(
@@ -292,7 +341,33 @@ export function mountOutputLab(
         )
         .join("") +
       "</details>"
-    );
+    ).join("");
+  }
+  function languageSupport() {
+    if (speaking) return '<details class="ol-details" data-ol-support><summary>本话题的口语表达</summary>' +
+      phraseList(item.idioms) + "</details>";
+    if (!item.ideas) return "";
+    return '<details class="ol-details" data-ol-support><summary>思路灵感库与高分核心词伙</summary><div class="ol-dual">' +
+      item.ideas.map(([side, idea]) => "<article><h4>" + esc(side) + "</h4><p>" + esc(idea) + "</p></article>").join("") +
+      "</div><h4>可用于本题的词伙</h4>" + phraseList(item.collocations) + "</details>";
+  }
+  function bandChecklist() {
+    const bands = speaking ? speakingBands : writingBands(item.kind);
+    const codes = speaking ? ["FC", "LR", "GRA", "P"] : [item.kind === "essay" ? "TR" : "TA", "CC", "LR", "GRA"];
+    return '<details class="ol-details" data-ol-bands><summary>官方 6 / 7 / 8 分' +
+      (speaking ? "口语自评清单" : "写作自查量表") + '</summary><p class="ol-muted">' +
+      (speaking ? "回听本部分录音，勾选能听到证据的描述。发音和停顿需要结合声音核对。" :
+        "对照当前草稿勾选有文字证据的描述。初稿和二稿各自保存勾选结果。") +
+      "以下为官方标准的中文学习提示。</p>" +
+      Object.entries(bands).map(([band, descriptions]) =>
+        '<fieldset class="ol-band"><legend>' + band + " 分</legend>" +
+        descriptions.map((d, i) => {
+          const check = draftId() + "-" + band + "-" + codes[i];
+          return '<label class="ol-check"><input type="checkbox" data-ol-band="' + check + '"' +
+            (record.bandChecks?.[check] ? " checked" : "") + "><span><b>" +
+            codes[i] + " · " + esc(criteria[item.kind][i][0]) + "</b><small>" + esc(d) + "</small></span></label>";
+        }).join("") + "</fieldset>"
+      ).join("") + "</details>";
   }
   function rubric() {
     const checks = record.checks || {};
@@ -331,7 +406,7 @@ export function mountOutputLab(
     );
   }
   function head() {
-    const list = bank(),
+    const list = filtered(),
       base = weekNo ? "第 " + weekNo + " 周 · " : "";
     const options = list
       .map(
@@ -341,17 +416,14 @@ export function mountOutputLab(
           '" ' +
           (t.id === item.id ? "selected" : "") +
           ">" +
-          esc((!speaking ? ids[t.kind] + " · " : "") + t.title) +
+          esc(t.title + (speaking ? "" : " · " + ids[t.kind])) +
           "</option>",
       )
       .join("");
-    const trackSwitch = speaking
-      ? ""
-      : '<label>Task 1 类型<select data-ol-track><option value="academic" ' +
-        (selectedTrack === "academic" ? "selected" : "") +
-        '>A 类图表</option><option value="general" ' +
-        (selectedTrack === "general" ? "selected" : "") +
-        ">G 类书信</option></select></label>";
+    const tracks = { ...(weekNo ? {} : { all: "A / G 全题库" }), academic: "A 类 Academic", general: "G 类 General Training" };
+    const trackSwitch = speaking ? "" : '<label>考试类别<select data-ol-track>' + selectOptions(tracks, selectedTrack) + "</select></label>";
+    const filter = '<label>' + (speaking ? "话题类别" : "写作题型") + '<select data-ol-filter>' +
+      selectOptions(speaking ? speakingFilters : writingFilters, selectedFilter) + "</select></label>";
     return (
       '<header class="ol-head"><div><p class="ol-label">' +
       base +
@@ -364,7 +436,8 @@ export function mountOutputLab(
         : "在一篇完整作答里练习概括、比较和论证，保留原稿，再根据证据改写。") +
       '</p></div><div class="ol-selects">' +
       trackSwitch +
-      "<label>训练题目<select data-ol-topic>" +
+      filter +
+      "<label>训练题目 · " + list.length + " 题<select data-ol-topic>" +
       options +
       "</select></label></div></header>"
     );
@@ -389,35 +462,23 @@ export function mountOutputLab(
               "</div></div>",
           )
           .join("") +
-        '</div><p lang="en">' +
+        '</div><aside class="ol-proposal"><h4>后续规划</h4><p lang="en">' +
         esc(item.proposal) +
-        "</p></figure>"
+        "</p></aside></figure>"
       : "";
-    const tbl = item.table
-      ? '<div class="ol-table"><table><caption>题目数据 · 原创示例</caption>' +
-        item.table
-          .map(
-            (r, j) =>
-              "<tr>" +
-              r
-                .map((c) =>
-                  j
-                    ? "<td>" + esc(String(c)) + "</td>"
-                    : '<th scope="col">' + esc(String(c)) + "</th>",
-                )
-                .join("") +
-              "</tr>",
-          )
-          .join("") +
-        "</table></div>"
-      : spatial;
+    const flow = item.steps ? '<ol class="ol-process" aria-label="流程图">' + item.steps.map(([title, detail], i) => {
+      const branch = item.branchFrom?.[i];
+      return '<li>' + (branch === undefined ? "" : '<small>从第 ' + (branch + 1) + " 步分出</small>") +
+        '<strong lang="en">' + esc(title) + '</strong><span lang="en">' + esc(detail) + "</span></li>";
+    }).join("") + "</ol>" : "";
     const directive =
-      kind === "chart" && !item.id.startsWith("week-")
+      kind === "chart" && !/summari[sz]e/i.test(item.prompt)
         ? "Summarise the information by selecting and reporting the main features, and make comparisons where relevant."
         : "";
     return (
       '<div class="ol-columns"><div class="ol-stack"><section class="ol-panel"><div class="ol-label">' +
       ids[kind] +
+      (item.essayType || item.register ? " · " + esc(item.essayType || item.register) : "") +
       " · " +
       min() +
       " 词起</div><h2>" +
@@ -425,10 +486,14 @@ export function mountOutputLab(
       '</h2><div class="ol-question" lang="en">' +
       para(item.prompt + " " + directive) +
       "</div>" +
-      tbl +
+      spatial + flow +
+      dataTable(item.table, item.tableTitle || "题目数据 · 原创示例") +
+      dataTable(item.secondTable, item.secondTableTitle) +
       "</section>" +
+      languageSupport() +
       comparison() +
       worked() +
+      bandChecklist() +
       rubric() +
       '</div><div class="ol-stack"><section class="ol-panel"><div class="ol-actions">' +
       btn("first", "限时初稿", draft === "first") +
@@ -505,6 +570,7 @@ export function mountOutputLab(
         .join("") +
       '</div><div class="ol-columns"><div class="ol-stack"><section class="ol-panel"><p class="ol-label">' +
       stageLabel[stage] +
+      " · " + esc(item.category) +
       "</p><h2>" +
       esc(item.title) +
       "</h2>" +
@@ -521,13 +587,15 @@ export function mountOutputLab(
           q.map((v) => "<li>" + esc(v) + "</li>").join("") +
           "</ol></div>") +
       (stage === 2
-        ? '<label for="ol-notes">准备卡 · 关键词、转折与结果</label><textarea id="ol-notes" rows="3" data-ol-aux="notes">' +
+        ? '<p class="ol-muted" id="ol-outline-hint">1 分钟提纲：前 15 秒定下要讲的具体例子，中间 30 秒按题卡记三四个关键词，最后 15 秒补一个细节或感受。陈述时沿着关键词展开。</p><label for="ol-notes">准备卡 · 关键词、转折与结果</label><textarea id="ol-notes" rows="3" data-ol-aux="notes" aria-describedby="ol-outline-hint">' +
           esc(selText("notes")) +
           "</textarea>"
         : "") +
       "</section>" +
+      languageSupport() +
       comparison() +
       worked() +
+      bandChecklist() +
       rubric() +
       '</div><div class="ol-stack"><section class="ol-panel"><h2>录下回答，再听一次</h2><div class="ol-clockrow"><span data-ol-clock></span>' +
       (stage === 2 ? btn("prep", "开始 1 分钟准备") : "") +
@@ -840,7 +908,7 @@ export function mountOutputLab(
         return;
       }
     }
-    if (Object.values(record.checks || {}).every((b) => !b)) {
+    if (![...Object.values(record.checks || {}), ...Object.values(record.bandChecks || {})].some(Boolean)) {
       msg("请先按一项或多项评分维度核对自己的作品。");
       return;
     }
@@ -922,13 +990,17 @@ export function mountOutputLab(
   }
   async function change(e) {
     const t = e.target;
+    if (t.matches("[data-ol-band]")) {
+      persist({ bandChecks: { ...record.bandChecks, [t.dataset.olBand]: t.checked } });
+      return;
+    }
     if (t.matches("[data-ol-criterion]")) {
       persist({
         checks: { ...record.checks, [t.dataset.olCriterion]: t.checked },
       });
       return;
     }
-    if (t.matches("[data-ol-topic],[data-ol-track]")) {
+    if (t.matches("[data-ol-topic],[data-ol-track],[data-ol-filter]")) {
       flushAll();
       await stopCapture();
       if (disposed) return;
@@ -936,7 +1008,16 @@ export function mountOutputLab(
       epoch++;
       if (t.matches("[data-ol-track]")) {
         selectedTrack = t.value;
+        selectedFilter = "all";
         adopt(bank()[0]);
+      } else if (t.matches("[data-ol-filter]")) {
+        selectedFilter = t.value;
+        if (!speaking && selectedTrack !== "all") {
+          if (selectedFilter === "letter") selectedTrack = "general";
+          if (["chart", "map"].includes(selectedFilter)) selectedTrack = "academic";
+        }
+        const available = filtered();
+        adopt(available.find((entry) => entry.id === item.id) || available[0]);
       } else {
         const next = bank().find((x) => x.id === t.value);
         if (next) adopt(next);
