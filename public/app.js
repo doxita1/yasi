@@ -21,7 +21,7 @@ import {
   trainingOverviewHtml,
   studyDays,
 } from "./exam-desk.js";
-import { trainingCounts } from "./training-catalog.js";
+import { trainingCounts, studioSections } from "./training-catalog.js";
 import { bindPacing, minutesFor } from "./pacing.js";
 import { skillsPanel, bindEvidence } from "./progress.js";
 import { cycleTheme, getAppearance, syncAppearance, THEME_LABELS } from "./theme.js";
@@ -60,6 +60,7 @@ const TABS = [
       ["mocks", "flag", "模拟考试"],
     ],
   ],
+  ["通识与深度精进", Object.entries(studioSections).map(([path, [label, sym]]) => [path, sym, label])],
 ];
 const DAYS = studyDays;
 const state = () => getState();
@@ -487,7 +488,7 @@ async function render() {
       lexis: "学术词汇",
       accuracy: "语法与改写",
       mistakes: "雅思错题本",
-    }[page] || "学习工作台";
+    }[page] || studioSections[page]?.[0] || "学习工作台";
   document.title = name + " · 拾阶英语";
   document.querySelector("#crumb").textContent = name;
   const selected =
@@ -508,6 +509,21 @@ async function render() {
   main.dataset.route = route().join("/") || "home";
   try {
     const week = Number(a) || undefined;
+    if (page === "sentences") {
+      const { mountSentenceStudio } = await import("./sentence-studio.js");
+      if (run === version) dispose = mountSentenceStudio(main, { section: a, item: b });
+      return;
+    }
+    if (page === "realenglish") {
+      const { mountRealEnglish } = await import("./real-english.js");
+      if (run === version) dispose = mountRealEnglish(main, { tab: a, item: b });
+      return;
+    }
+    if (page === "translation") {
+      const { mountTranslationStudio } = await import("./translation-studio.js");
+      if (run === version) dispose = mountTranslationStudio(main, { id: a });
+      return;
+    }
     if (page === "coach") {
       const { mountCoach } = await import("./ai-coach.js");
       if (run === version) dispose = mountCoach(main);
@@ -583,7 +599,7 @@ async function render() {
     if (page === "mistakes") {
       main.innerHTML =
         mistakesHtml() +
-        '<p><a class="miniAction" href="#/review">打开基础词汇与语法复习本 →</a></p>';
+        '<p><a class="miniAction" href="#/review">打开我的复习本 →</a></p>';
       return;
     }
     if (page === "learn") {

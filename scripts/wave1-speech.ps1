@@ -20,7 +20,7 @@ try {
         $role = [array]::IndexOf($roles, $turn[0])
         $voice = $voices[$role % $voices.Count].VoiceInfo
         $speaker.SelectVoice($voice.Name)
-        $speaker.Rate = if ($role -eq 0) { -1 } else { 0 }
+        $speaker.Rate = if ($null -ne $job.rate) { [int]$job.rate } elseif ($role -eq 0) { -1 } else { 0 }
         $part = [IO.MemoryStream]::new()
         try {
           $speaker.SetOutputToAudioStream($part, $format)

@@ -43,6 +43,16 @@
 
 「全部课程」底部另附官方样题、评分量表与备考工具对照说明。想核查作文是否回应了题目，或口语录音哪里影响连贯性，可以从那里打开官方评分说明。
 
+### 通识与深度精进（Wave 6）
+
+| 入口 | 练习 | 本地教研参考 |
+| --- | --- | --- |
+| `#/sentences` | 40 句精读、24 组词根。切换句法标注，遮住译文，完成挖空并仿写。 | 《100个句子记完7000个雅思单词》、Word Power Made Easy、《雅思词汇词根+联想记忆法》第二版 |
+| `#/realenglish` | 18 个双边议题、84 条情境表达、12 组对话。记录自己的立场，或遮住 B 角台词开口跟读。 | Taking Sides 系列、Simon 的 Ideas for IELTS Topics、English Conversation、Golden Idioms for Speaking |
+| `#/translation` | 48 道阶梯汉译英。先写初稿，再逐级展开词伙、骨架和参考译文，检查搭配覆盖率。 | 《100句翻译》及答案、《顾家北手把手教你雅思词伙》2.0 版 |
+
+练习、讲解和音频脚本均为站内原创。Ctrl+K 可以直接打开单句、词根、议题或对话。学习报告汇总本账号的完成进度。
+
 ## 本地运行
 
 Windows 可双击「打开学习室.cmd」启动本机版本。需要 Node.js 22.13 以上。运行 `npm ci`，然后运行 `npm run dev`，打开终端输出的回环地址。预览使用 SQLite 和本地录音目录，数据与开发用加密密钥位于已忽略的 `.local`。本地预览身份仅在本机回环服务生效。
@@ -54,6 +64,8 @@ Windows 可双击「打开学习室.cmd」启动本机版本。需要 Node.js 22
 运行 `npm test` 验证题库、排期、旧学习记录、账号隔离和同步等逻辑。`npm run test:browser` 启动独立的回环服务和临时数据库，在桌面与移动视口验证跨设备续学、资料筛选与报告、模考、阅读、听写、写作、口语、词库路由和 AI 设置。阅读流程也可单独运行 `node scripts/exam-level-browser.mjs`。浏览器测试需要本地 Chromium 内核浏览器，可用 `BROWSER_PATH` 指定可执行程序。
 
 Wave 1 音频已随站打包。维护者可在装有英语 System.Speech 桌面语音和 FFmpeg 的 Windows 上运行 `node scripts/generate-wave1-audio.mjs`，重新生成 208 个 MP3 及新增听力的逐段时间点。可用 `FFMPEG_PATH` 指定 FFmpeg 可执行文件。
+
+同一环境下运行 `node scripts/generate-wave6-audio.mjs` 可从当前题库重新合成 `public/studio-audio/` 中的 220 段音频。运行 `node scripts/generate-wave6-audio.mjs --verify` 可逐帧检查文件完整性、48 kbps 单声道编码和 15 MB 总量上限。
 
 三轮模考共含 12 段本地录音、120 道听力题和 240 道 A/G 类阅读题。更新模考听力原文后，运行 `node scripts/generate-audio.mjs` 生成缺少的 MP3 和音频清单，再用 `node scripts/generate-audio.mjs --verify` 校验。
 

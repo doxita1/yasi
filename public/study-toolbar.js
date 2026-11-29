@@ -7,6 +7,10 @@ import { canonicalInputUnit } from "./input-routes.js";
 import { grammarUnits } from "./advanced-grammar.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
+import { sentences, rootFamilies } from "./sentence-data.js";
+import { debates, idioms, dialogues } from "./real-english-data.js";
+import { translations } from "./translation-data.js";
+import { studioSections } from "./training-catalog.js";
 import { getAccountScope } from "./sync.js";
 import { cycleTheme, getAppearance, THEME_LABELS } from "./theme.js";
 
@@ -19,6 +23,7 @@ const sections = {
   writing: ["独立写作", "pen"],
   speaking: ["口语话题", "mic"],
   materials: ["资料精练", "stack"],
+  ...studioSections,
 };
 const kindLabels = { chart: "图表", map: "地图", process: "流程", letter: "书信", essay: "大作文" };
 const normalize = (value) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
@@ -27,7 +32,7 @@ export function buildStudyIndex() {
   const index = [];
   function add(section, unit, title, detail, extra = "") {
     index.push({
-      section, title, detail, href: "#/" + section + "/" + unit,
+      section, title, detail, href: "#/" + section + (unit ? "/" + unit : ""),
       name: normalize(title),
       terms: normalize([title, detail, extra, sections[section][0], section].join(" ")),
     });
@@ -41,6 +46,23 @@ export function buildStudyIndex() {
   for (const w of writingBank("all")) add("writing", "0/" + w.id, w.title, w.prompt, kindLabels[w.kind]);
   for (const s of speakingBank()) add("speaking", "0/" + s.id, s.title, s.cue, s.topic + " " + s.category);
   for (const u of units) add("materials", u.id, u.name, u.words, u.category + " " + u.transfer);
+  add("sentences", "", "长难句精读与词根词族工坊", "句法解剖、词根溯源与仿写",
+    "100个句子记完7000个雅思单词 Word Power Made Easy 词根联想记忆法");
+  add("realenglish", "", "真实英语思辨与地道表达馆", "议题对谈、习语自测与角色扮演",
+    "Taking Sides Simon Ideas for IELTS Topics Golden Idioms English Conversation");
+  add("translation", "", "顾家北式汉译英与词伙造句馆", "三级提示、词伙核对与译文润色", "100句翻译 顾家北词伙");
+  for (const s of sentences) add("sentences", "read/" + s.id, s.title, s.text,
+    [s.topic, s.translation, "长难句精读", ...s.words.map(w => w.term)].join(" "));
+  for (const r of rootFamilies) add("sentences", "roots/" + r.id, r.name, r.origin,
+    "词根词族 " + r.name.replaceAll(" ", "") + " " + r.words.map(w => w.term + " " + w.meaning).join(" "));
+  for (const d of debates) add("realenglish", "debates/" + d.id, d.title, d.question,
+    "思辨对谈 " + d.background + " " + d.collocations.map(c => c.en + " " + c.zh).join(" "));
+  for (const i of idioms) add("realenglish", "idioms/" + i.id, i.native, i.intent,
+    ["习语 动词短语", i.scene, i.meaning, i.example].join(" "));
+  for (const d of dialogues) add("realenglish", "dialogues/" + d.id, d.title, d.setting,
+    "情景对话 跟读 " + d.turns.map(t => t.en + " " + t.intent).join(" "));
+  for (const t of translations) add("translation", t.id, t.zh, t.level + " · " + t.topic,
+    "阶梯汉译英 " + t.reference + " " + t.collocations.map(c => [c.zh, c.en, ...c.alternatives].join(" ")).join(" "));
   return index;
 }
 
@@ -143,7 +165,7 @@ function bindSearch(root, dialog) {
     if (dialog.open) { input.focus(); return; }
     index ??= buildStudyIndex();
     shortcuts ??= Object.entries(sections).map(([section, [title]]) => ({
-      section, title, href: "#/" + section, detail: index.filter((e) => e.section === section).length + " 项内容",
+      section, title, href: "#/" + section, detail: index.filter((e) => e.section === section && e.href !== "#/" + section).length + " 项内容",
     }));
     input.value = "";
     filter();

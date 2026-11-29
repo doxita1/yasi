@@ -4,7 +4,7 @@ import { getDay, weekTitles } from "./curriculum.js";
 import { readingSets } from "./reading-lab.js";
 import { grammarUnits } from "./advanced-grammar.js";
 import { units } from "./material-lessons.js";
-import { trainingCounts, outputTitle } from "./training-catalog.js";
+import { trainingCounts, outputTitle, studioSections } from "./training-catalog.js";
 import { scenarios } from "./lesson-scenarios.js";
 import { getState, saveAttempt, saveDraft, getDraft } from "./sync.js";
 export const studyDays = weekTitles.length * 6;
@@ -144,6 +144,7 @@ const actualDate = () => {
 function sessionName(a) {
   return (
     a.labTitle ||
+    a.title ||
     outputTitle(a.topicId) ||
     (a.blockId
       ? "第 " +
@@ -197,6 +198,12 @@ export function trainingOverviewHtml() {
     ["speaking", "speaking", "口语话题", c.speaking],
     ["materials", "materials", "资料工作坊", c.materials],
     ["mocks", "mocks", "模考轮数", c.mocks],
+    ["sentences", "sentences", "长难句精读", c.sentences],
+    ["roots", "sentences/roots", "词根族谱", c.roots],
+    ["debates", "realenglish/debates", "思辨议题", c.debates],
+    ["idioms", "realenglish/idioms", "地道表达", c.idioms],
+    ["dialogues", "realenglish/dialogues", "情景对话", c.dialogues],
+    ["translation", "translation", "阶梯汉译英", c.translation],
   ];
   return '<section class="panel trainingInventory"><h2 class="cardTitle">站内训练资源总览</h2><div>' +
     metrics.map(([key, path, label, count]) =>
@@ -531,6 +538,13 @@ export function labReportHtml() {
   const workshopAttempts = units.map((unit) => getState().attempts["material:" + unit.id]).filter(Boolean);
   const finished = workshopAttempts.filter((a) => a.completed);
   const { correct, graded } = totalScore(finished);
+  const studioProgress = Object.entries(studioSections).map(([path, [label]]) => {
+    const entries = all.filter(([, a]) => routeOf(a).startsWith(path + "/"));
+    const completed = entries.filter(([, a]) => a.completed).length;
+    return aLink(entries.length ? routeOf(entries[0][1]) : path,
+      "<b>" + label + "</b><small>" + completed + " 项已完成 · " + (entries.length - completed) + " 项进行中</small>",
+      "resumeItem");
+  }).join("");
   return (
     '<section class="panel panelBody"><h2 class="cardTitle">最近四周 · 四科专项表现</h2><p class="pageNote">分科模考的提交记录见「阶段模拟」。</p>' +
     card +
@@ -539,7 +553,8 @@ export function labReportHtml() {
     (workshopAttempts.length - finished.length) + ' 组进行中。' +
     (graded ? '已交工作坊客观题首次答对 ' + correct + ' / ' + graded + '。' : '') +
     '</p>' + aLink("materials", "查看工作坊与改写 →", "miniAction") +
-    '</section><section class="panel panelBody"><h2 class="cardTitle">雅思专项记录</h2>' +
+    '</section><section class="panel panelBody"><h2 class="cardTitle">通识与深度精进</h2>' + studioProgress +
+    '</section><section class="panel panelBody"><h2 class="cardTitle">专项学习记录</h2>' +
     (all.length
       ? all
           .slice(0, 20)

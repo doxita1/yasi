@@ -6,6 +6,15 @@ import { grammarUnits } from "./advanced-grammar.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
 import { mockRounds } from "./mock-production.js";
+import { sentences, rootFamilies } from "./sentence-data.js";
+import { debates, idioms, dialogues } from "./real-english-data.js";
+import { translations } from "./translation-data.js";
+
+export const studioSections = {
+  sentences: ["精读与词根工坊", "book"],
+  realenglish: ["思辨与地道表达", "globe"],
+  translation: ["汉译英与词伙造句", "pen"],
+};
 
 const independentWriting = writingBank("all");
 const writingTitles = new Map(independentWriting.map((item) => [item.id, item.title]));
@@ -28,6 +37,12 @@ export const trainingCounts = {
   speaking: speakingTitles.size,
   materials: units.length,
   mocks: mockRounds.length,
+  sentences: sentences.length,
+  roots: rootFamilies.length,
+  debates: debates.length,
+  idioms: idioms.length,
+  dialogues: dialogues.length,
+  translation: translations.length,
 };
 
 export const outputTitle = (id) => writingTitles.get(id) || speakingTitles.get(id);

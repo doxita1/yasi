@@ -204,6 +204,15 @@ input:focus-visible {
 .brand img {
   width: 43px;
 }
+.sidebar > nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.sidebar > .brand, .sidebar > .sideFoot {
+  flex-shrink: 0;
+}
 .brand strong, .mobileBrand {
   color: var(--ink);
 }
@@ -1356,7 +1365,7 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
   .themeChoice small { font-size: .65rem; }
   .timebar .avatar { display: none; }
 }
-@media (max-height: 760px) and (min-width: 681px) {
+@media (max-height: 980px) and (min-width: 681px) {
   .sidebar {
     padding-top: 20px;
     overflow: auto;

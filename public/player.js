@@ -1229,6 +1229,8 @@ export function mountPlayer(
 }
 
 export function mountReview(container, { onNavigate, onUpdate } = {}) {
+  const fromStudio = w => /^(?:sentences|realenglish|translation)\/[a-z0-9/-]+$/.test(w.labRoute || "");
+  const inNotebook = w => !w.labRoute || fromStudio(w);
   let filter = "due",
     target = null,
     tier = "看得懂",
@@ -1242,9 +1244,9 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
   function entries() {
     if (filter === "deferred") return listDeferredWords();
     return filter === "due"
-      ? listDueReviews().filter((x) => !x.labRoute)
+      ? listDueReviews().filter(inNotebook)
       : Object.entries(getState().review)
-          .filter(([, x]) => !x.labRoute)
+          .filter(([, x]) => inNotebook(x))
           .map(([key, v]) => ({ ...v, key }))
           .sort((a, b) =>
             String(a.due || "").localeCompare(String(b.due || "")),
@@ -1264,15 +1266,30 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
             .includes(query.toLowerCase()),
         ),
     );
-    const total = Object.values(getState().review).filter(
-        (x) => !x.labRoute,
-      ).length,
-      due = listDueReviews().filter((x) => !x.labRoute).length;
+    const total = Object.values(getState().review).filter(inNotebook).length,
+      due = listDueReviews().filter(inNotebook).length;
     if (target) {
       const w = findTarget();
       if (!w) {
         target = null;
         draw();
+        return;
+      }
+      if (fromStudio(w)) {
+        const prompt = w.problem?.prompt || w.word;
+        const answer = w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
+        container.innerHTML = `<main class="ep-wrap">
+          <button data-act="return" class="ep-link">← 返回复习本</button>
+          <div class="ep-heading"><h1>通识与深度精进复习</h1></div><section class="ep-card">
+          <p class="ep-muted">${safe(w.topic || w.category || "表达复习")}</p><h2>${lines(prompt)}</h2>
+          <label class="ep-field">我的回答<textarea data-review-input>${safe(typed)}</textarea></label>
+          <p data-message class="ep-message" role="status"></p>
+          ${revealed ? `<div class="ep-feedback"><p>${lines(answer)}</p>
+            ${w.example ? '<p lang="en">' + safe(w.example) + '</p>' : ""}
+            ${w.problem?.explanation ? '<p>' + safe(w.problem.explanation) + '</p>' : ""}</div>
+            <div class="ep-actions">${button("remember", "独立答出", "ep-primary") + button("again", "需要再练")}</div>`
+            : button("reveal", "对照答案", "ep-primary")}
+          <p><a class="miniAction" href="#/${safe(w.labRoute)}">回到原练习 →</a></p></section></main>`;
         return;
       }
       if (w.problem) {
@@ -1496,7 +1513,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
     if (b.dataset.key) {
       target = b.dataset.key;
       const w = findTarget();
-      tier =
+      tier = fromStudio(w) ? "掌握" :
         levels.find((l) => w?.tiers?.[l] !== "practised") ||
         levels[(w.streak || 0) % 3];
       typed = "";

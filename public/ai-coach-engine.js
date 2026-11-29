@@ -662,6 +662,9 @@ const areaLabels = {
   dictation: "听写",
   accuracy: "语法",
   materials: "资料精练",
+  sentences: "精读与词根",
+  realenglish: "思辨与表达",
+  translation: "汉译英",
   mocks: "阶段模拟",
   words: "词汇",
   quickreview: "每日复习",
@@ -676,6 +679,9 @@ const skillRoutes = {
   vocab: "words",
 };
 const areaAdvice = {
+  sentences: "遮住译文找出主句的谓语，再用同一句型写一句自己的话。",
+  realenglish: "选一个现实议题，分别说出支持和反对的理由。",
+  translation: "重译上次的中文句，核对漏用的词伙，再比较参考译文。",
   reading: "圈出题干的限定词，回到文章标出支持答案的一句话。",
   listening: "先按题干预测答案词性，再重听更正或转折的位置。",
   writing: "挑一段已写草稿，给主张补上具体例证，再逐句检查衔接。",

@@ -10,7 +10,9 @@ import { trainingCounts } from "../public/training-catalog.js";
 async function verifyTrainingOverview(page) {
   const metrics = page.locator(".trainingInventory");
   const paths = { headwords: "words", listening: "listening", reading: "reading",
-    grammar: "accuracy", writing: "writing", speaking: "speaking", materials: "materials", mocks: "mocks" };
+    grammar: "accuracy", writing: "writing", speaking: "speaking", materials: "materials", mocks: "mocks",
+    sentences: "sentences", roots: "sentences/roots", debates: "realenglish/debates",
+    idioms: "realenglish/idioms", dialogues: "realenglish/dialogues", translation: "translation" };
   for (const [key, path] of Object.entries(paths)) {
     const item = metrics.locator('[data-training="' + key + '"]');
     const figures = (await item.locator("b").innerText()).replaceAll(",", "").match(/\d+/g).map(Number);
@@ -301,6 +303,7 @@ try {
   await (await import("./ai-settings-browser.mjs")).verifyAiSettings(p, base);
   await (await import("./word-routes-browser.mjs")).verifyWordRoutes(p, base);
   await (await import("./study-room-browser.mjs")).verifyStudyRoom(browser, base);
+  await (await import("./wave6-browser.mjs")).verifyStudioFlows(browser, base);
   assert.deepEqual(errors, []);
   console.log(
     "PASS · desktop/mobile resume, future day, core practice without AI, microphone upload, decoded lesson audio, two-account isolation, conflict drafts, 26-week library.",

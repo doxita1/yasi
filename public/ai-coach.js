@@ -1,6 +1,7 @@
 import { esc, icon } from "./icons.js";
 import { getState, saveReview } from "./sync.js";
 import { accountFetch } from "./account-request.js";
+import { takeStudioCoachInput } from "./studio-tools.js";
 import {
   aiErrorText,
   aiResponse,
@@ -87,7 +88,8 @@ function readDialogue(raw, fallback) {
 
 export function mountCoach(container) {
   const configAbort = new AbortController();
-  let mode = "sentence",
+  const handoff = takeStudioCoachInput();
+  let mode = handoff?.mode || "sentence",
     genre = "essay",
     scene = 0,
     active = true,
@@ -99,6 +101,9 @@ export function mountCoach(container) {
     polish: "",
     conversation: "",
   };
+  if (handoff) drafts[mode] = handoff.text;
+  let sourceContext = handoff?.context || "";
+  const translationInput = () => mode === "polish" && handoff?.mode === mode && Boolean(sourceContext);
   const chats = scenes.map(() => []);
   const reports = { sentence: { local: analyzeSentence(drafts.sentence) } };
   let provider,
@@ -284,6 +289,7 @@ export function mountCoach(container) {
         '<div class="coach-select"><label for="coach-scene">对话场景</label><select id="coach-scene" data-coach-scene>' +
         scenes.map((s, i) => option(i, s.label, scene)).join("") +
         "</select></div>";
+    if (translationInput()) controls = '<p class="coach-help">' + esc(sourceContext) + "</p>";
     return (
       controls +
       '<label class="coach-input-label" for="coach-input">' +
@@ -326,7 +332,7 @@ export function mountCoach(container) {
         )
         .join("") +
       '</nav><div class="coach-grid"><form class="coach-editor" data-coach-form><h2>' +
-      modes[mode].title +
+      (translationInput() ? "打磨这句译文" : modes[mode].title) +
       "</h2>" +
       editor() +
       '<button class="btn green coach-submit" type="submit" data-coach-submit' +
@@ -363,9 +369,10 @@ export function mountCoach(container) {
       context = "";
     if (mode === "sentence") local = analyzeSentence(input);
     if (mode === "polish") {
-      local = analyzeWriting(input, genre);
-      context = "写作文体：" + genres[genre];
+      local = translationInput() ? analyzeSentence(input) : analyzeWriting(input, genre);
+      context = translationInput() ? sourceContext : "写作文体：" + genres[genre];
     }
+    if (mode === "sentence" && handoff?.mode === "sentence") context = sourceContext;
     if (mode === "diagnose") local = diagnoseLearning(getState());
     if (mode === "conversation") {
       local = conversationTurn(scene, input, turns);
@@ -400,7 +407,7 @@ export function mountCoach(container) {
           body: JSON.stringify({
             task: mode,
             provider,
-            depth: mode === "polish" ? "deep" : "fast",
+            depth: mode === "polish" || (mode === "sentence" && handoff?.mode === mode && sourceContext) ? "deep" : "fast",
             input: mode === "diagnose" ? JSON.stringify(local.summary) : input,
             context,
           }),
@@ -456,6 +463,7 @@ export function mountCoach(container) {
         .querySelector('[data-coach-mode="' + mode + '"]')
         ?.focus({ preventScroll: true });
     } else if (button.hasAttribute("data-coach-example")) {
+      if (handoff?.mode === "sentence") sourceContext = "";
       cancel();
       drafts.sentence =
         sentenceExamples[Number(button.dataset.coachExample)].text;
@@ -463,6 +471,7 @@ export function mountCoach(container) {
       draw();
       container.querySelector("textarea")?.focus();
     } else if (button.hasAttribute("data-coach-sample")) {
+      if (handoff?.mode === "polish") sourceContext = "";
       cancel();
       drafts.polish = samples[genre];
       delete reports.polish;
