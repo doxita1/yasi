@@ -12,7 +12,7 @@ let initPromise,
   store,
   retryDelay = 5000;
 const memoryAudio = new Map();
-function localDate() {
+export function localDate() {
   const date = new Date();
   return [
     date.getFullYear(),
@@ -29,9 +29,13 @@ function fresh() {
       dailyMinutes: 30,
       startDate: localDate(),
       provider: "ark",
+      planMode: "full26w",
+      examDate: "",
+      focusSkills: [],
     },
     attempts: {},
     review: {},
+    focusSessions: {},
     drafts: {},
     conflicts: [],
     queue: {},
@@ -59,6 +63,19 @@ function restoreProfile(defaults, saved) {
   const minutes = Number(profile.dailyMinutes);
   profile.dailyMinutes =
     Number.isInteger(minutes) && minutes >= 5 && minutes <= 180 ? minutes : 30;
+  if (!["sprint30", "boost60", "steady90", "full26w", "lifelong"].includes(profile.planMode))
+    profile.planMode = "full26w";
+  for (const key of ["examDate", "planStartDate"]) {
+    const day = profile[key];
+    if (day === undefined) continue;
+    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+        !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)
+      profile[key] = "";
+  }
+  const skills = ["listening", "speaking", "reading", "writing", "vocabulary", "grammar", "realenglish"];
+  profile.focusSkills = Array.isArray(profile.focusSkills)
+    ? [...new Set(profile.focusSkills.filter(skill => skills.includes(skill)))]
+    : [];
   return profile;
 }
 function restoreState(snapshot) {
@@ -181,6 +198,7 @@ function mergeRemote(remote) {
     if (key === "profile") store.profile = restoreProfile(store.profile, val);
     else if (key.startsWith("attempt.")) store.attempts[key.slice(8)] = val;
     else if (key.startsWith("review.")) store.review[key.slice(7)] = val;
+    else if (key.startsWith("focus.")) store.focusSessions[key.slice(6)] = val;
   }
   for (const [key, draft] of Object.entries(remote.drafts || {})) {
     if (!queued("draft", key)) store.drafts[key] = { ...draft };
@@ -289,10 +307,27 @@ export function subscribe(fn) {
 }
 export function updateProfile(patch) {
   const state = getState();
-  state.profile = { ...state.profile, ...patch };
+  const previous = state.profile;
+  state.profile = restoreProfile(previous, patch);
+  const pending = state.queue["progress/profile"];
+  const changedFields = new Set(pending?.fields || Object.keys(pending?.value || {}));
+  for (const key of Object.keys(patch)) {
+    if (JSON.stringify(previous[key]) !== JSON.stringify(state.profile[key]))
+      changedFields.add(key);
+  }
   entry("progress", "profile", state.profile);
+  state.queue["progress/profile"].fields = [...changedFields];
   changed();
   return state.profile;
+}
+export function saveFocusSession(endsAt, minutes) {
+  const sessions = getState().focusSessions;
+  if (!Number.isSafeInteger(endsAt) || endsAt <= 0 || !Number.isFinite(new Date(endsAt).getTime()) ||
+      !Number.isInteger(minutes) || minutes <= 0 || minutes > 180 || Object.hasOwn(sessions, endsAt)) return;
+  const session = { endsAt, minutes };
+  sessions[endsAt] = session;
+  entry("progress", "focus." + endsAt, session);
+  changed();
 }
 export function saveAttempt(key, patch) {
   const prev = getState().attempts[key] || {};
@@ -421,7 +456,7 @@ async function flushQueueSnapshot() {
       if (op.type === "progress") {
         const saved = await req(
           "progress/" + key,
-          sendJSON("PUT", { value: op.value }),
+          sendJSON("PUT", { value: op.value, fields: op.fields }),
         );
         if (
           op.key.startsWith("attempt.") &&

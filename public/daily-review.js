@@ -57,7 +57,7 @@ function cardSnapshot(card) {
   } = card;
   return {
     key,
-    word,
+    word: word || problem?.prompt,
     meaning,
     example,
     category,
@@ -157,7 +157,7 @@ function newlyDue(cap) {
   return listDueReviews()
     .filter(
       (c) =>
-        c.key && c.word && !(c.lastQuickEvent && stateTime(c.due) > Date.now()),
+        c.key && (c.word || c.problem?.prompt) && !(c.lastQuickEvent && stateTime(c.due) > Date.now()),
     )
     .slice(0, cap)
     .map(cardSnapshot);

@@ -12,7 +12,7 @@ import { mountSettings } from "./settings.js";
 import { resourcePanel } from "./resources.js";
 import {
   deskHtml,
-  dayPlan,
+  bindDesk,
   mountStudyDay,
   mistakesHtml,
   labReportHtml,
@@ -22,8 +22,9 @@ import {
   studyDays,
 } from "./exam-desk.js";
 import { trainingCounts, studioSections } from "./training-catalog.js";
-import { bindPacing, minutesFor } from "./pacing.js";
-import { skillsPanel, bindEvidence } from "./progress.js";
+import { minutesFor } from "./pacing.js";
+import { skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart } from "./progress.js";
+import { buildSmartPlan } from "./smart-planner.js";
 import { cycleTheme, getAppearance, syncAppearance, THEME_LABELS } from "./theme.js";
 import { mountStudyToolbar } from "./study-toolbar.js";
 
@@ -38,6 +39,7 @@ const TABS = [
     "学习空间",
     [
       ["home", "home", "学习工作台"],
+      ["plan", "target", "智能计划"],
       ["coach", "spark", "AI 私教工坊"],
       ["words", "words", "雅思核心词汇"],
       ["courses", "layers", "全部课程"],
@@ -338,10 +340,10 @@ function report() {
   return (
     pageHead(
       "学习报告",
-      "实际学习日期和课程完成量分别统计。",
+      "查看各项训练的积累，找到下一步值得花时间的练习。",
       "LEARNING REPORT",
     ) +
-    trainingOverviewHtml() +
+    plannerReportHtml(buildSmartPlan(state())) +
     '<div class="dashboard"><div class="column"><section class="panel panelBody"><h2 class="cardTitle">最近七天的计时练习</h2><p class="pageNote">仅汇总练习中记录的时长。有学习记录但没有累计时长的日期标为「未计时」。</p><div class="barGrid">' +
     days
       .map(([d, seconds]) => {
@@ -361,11 +363,11 @@ function report() {
     pending.length +
     " 项</b>进行中的基础补练</p><p><b>" +
     sum.studied +
-    ' 天</b>有活动记录</p></div></section><section class="panel sideCard"><h2 class="cardTitle">阶段模拟</h2><p class="pageNote">' +
+    ' 天</b>有练习记录</p></div></section><section class="panel sideCard"><h2 class="cardTitle">阶段模拟</h2><p class="pageNote">' +
     trainingCounts.mocks + ' 轮独立试题，听、说、读、写分科作答。已交 ' + mockDone +
     ' 场，' + (mockRecords.length - mockDone) + ' 场进行中。</p>' +
     btn("mocks", "进入模拟考试", "green") +
-    "</section></aside></div>"
+    "</section></aside></div>" + trainingOverviewHtml()
   );
 }
 const route = () =>
@@ -468,6 +470,7 @@ async function render() {
   const name =
     {
       home: "学习工作台",
+      plan: "智能计划",
       coach: "AI 私教工坊",
       courses: "全部课程",
       review: "复习本",
@@ -509,6 +512,11 @@ async function render() {
   main.dataset.route = route().join("/") || "home";
   try {
     const week = Number(a) || undefined;
+    if (page === "plan") {
+      const { mountPlanView } = await import("./plan-view.js");
+      if (run === version) dispose = mountPlanView(main);
+      return;
+    }
     if (page === "sentences") {
       const { mountSentenceStudio } = await import("./sentence-studio.js");
       if (run === version) dispose = mountSentenceStudio(main, { section: a, item: b });
@@ -634,7 +642,7 @@ async function render() {
           : page === "report"
             ? report()
             : deskHtml();
-    if (page === "home") dispose = bindPacing(main, dayPlan);
+    if (page === "home") dispose = bindDesk(main);
     if (page === "report") {
       main
         .querySelector(".column")
@@ -645,7 +653,9 @@ async function render() {
             skillsPanel(state(), getDay) +
             "</details>",
         );
-      dispose = bindEvidence(main);
+      const unbindEvidence = bindEvidence(main);
+      const unbindChart = bindActivityChart(main, () => buildSmartPlan(state()));
+      dispose = () => { unbindEvidence(); unbindChart(); };
     }
   } catch (error) {
     console.error(error);

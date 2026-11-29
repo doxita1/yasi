@@ -17,7 +17,7 @@ function body(day, plan) {
     (a, b) => a - b,
   );
   return (
-    '<div class="sectionRow"><h2 class="cardTitle">今天的练习和复习</h2><label class="paceControl">每日建议 <select data-pace aria-label="每日建议时长">' +
+    '<div class="sectionRow"><h2 class="cardTitle">26 周课程的每日安排</h2><label class="paceControl">每日建议 <select data-pace aria-label="每日建议时长">' +
     options
       .map(
         (n) =>

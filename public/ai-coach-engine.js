@@ -1,6 +1,6 @@
 import { bank, wordStatus } from "./core-word-bank.js";
 import { getDay } from "./curriculum.js";
-import { objectiveScore } from "./exam-desk.js";
+import { isOpenMistake, objectiveScore } from "./smart-planner.js";
 
 export const sentenceExamples = [
   {
@@ -702,29 +702,6 @@ function areaFrom(route, fallback) {
       .split("/")[0] || fallback;
   const area = skillRoutes[key] || key;
   return Object.hasOwn(areaLabels, area) ? area : "courses";
-}
-
-function isOpenMistake(key, card, attempts = {}) {
-  if (Array.isArray(card.corePractice?.open))
-    return card.corePractice.open.length > 0;
-  if (/^accuracy-\d+$/.test(key) && card.labRoute?.startsWith("accuracy/")) {
-    const attempt = attempts?.[key.replace("accuracy-", "accuracy:")];
-    return !(attempt?.checked && attempt.correct);
-  }
-  if (card.lastQuickGrade === "again") return true;
-  if (card.lastQuickGrade === "hit" || card.lastQuickGrade === "self")
-    return false;
-  if (card.lastDictation)
-    return !["一次听准", "重听后正确"].includes(card.lastDictation);
-  if (card.problem) return card.tiers?.掌握 !== "practised";
-  if (card.blockId === "vocab")
-    return (
-      card.streak === 0 && Object.values(card.tiers || {}).includes("learning")
-    );
-  return (
-    ["reading", "materials"].includes(card.category) &&
-    Number.isInteger(card.labQuestion)
-  );
 }
 
 export function diagnoseLearning(state = {}, now = Date.now()) {

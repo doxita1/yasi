@@ -82,6 +82,111 @@
 :root[data-font="large"] {
   font-size: 116%;
 }
+
+.reportOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, .92fr);
+  align-items: stretch;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.reportCard {
+  padding: clamp(16px, 2vw, 28px);
+}
+.reportCardHead, .activitySummary, .abilityNext, .heatLegend, .abilityLegend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.reportCardHead h2 {
+  margin: 0;
+  font: 680 clamp(1.15rem, 1.5vw, 1.45rem)/1.4 var(--serif);
+}
+.reportSymbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--green-soft);
+  color: var(--green);
+}
+.abilityLegend, .heatLegend {
+  flex-wrap: wrap;
+  gap: 7px 15px;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+.abilityLegend { margin: 15px 0 8px; }
+.abilityLegend span::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 5px;
+  margin-right: 5px;
+  border-radius: 8px;
+  vertical-align: middle;
+  background: var(--green);
+}
+.abilityLegend span:nth-child(2)::before { background: var(--accent-ink); }
+.abilityLegend small { margin-left: auto; font-size: inherit; }
+.abilityChart { display: block; overflow: visible; font-variant-numeric: tabular-nums; }
+.abilityTracks rect { x: 6.25em; width: calc((100% - 11.1em) * var(--share, 1)); }
+.abilityRail { fill: var(--surface-2); }
+.abilityDone { fill: var(--green); }
+.abilityScore { fill: var(--accent-ink); }
+.abilityLabel, .abilityCount { fill: var(--ink); font-size: .875rem; }
+.abilityPercent { fill: var(--accent-ink); font-size: .75rem; }
+.abilityNext {
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.abilityNext strong { display: block; font-size: .9375rem; color: var(--green); }
+.abilityNext p { margin: 2px 0 0; color: var(--muted); font-size: .875rem; }
+.abilityNext .btn { flex-shrink: 0; }
+.activityCard { display: flex; flex-direction: column; }
+.activityCard .reportSymbol { color: var(--accent-ink); background: var(--accent-soft); }
+.activitySummary { justify-content: space-between; flex-wrap: wrap; margin: 18px 0 14px; }
+.activitySummary strong { font: 600 2.5rem/1.3 var(--serif); color: var(--green); }
+.activitySummary small, .activitySummary span { color: var(--muted); font: 500 .875rem/1.5 var(--letter); }
+.studyHeatGrid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 7px; }
+.heatWeek { display: contents; }
+.heatWeek span { text-align: center; color: var(--muted); font-size: .8125rem; }
+.studyHeat {
+  background: var(--heat-color);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--green) 20%, var(--heat-color));
+}
+.studyHeat[data-level="0"] { --heat-color: var(--surface-2); }
+.studyHeat[data-level="1"] { --heat-color: color-mix(in srgb, var(--green) 18%, var(--surface)); }
+.studyHeat[data-level="2"] { --heat-color: color-mix(in srgb, var(--green) 32%, var(--surface)); }
+.studyHeat[data-level="3"] { --heat-color: color-mix(in srgb, var(--green) 86%, var(--surface)); color: var(--on-green); }
+.studyHeat[data-level="4"] { --heat-color: var(--green); color: var(--on-green); }
+button.studyHeat {
+  min-width: 0;
+  height: clamp(36px, 4vw, 53px);
+  border-radius: 8px;
+  padding: 0;
+  font-size: .9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.studyHeat[aria-current="date"] { box-shadow: inset 0 0 0 2px var(--green); font-weight: 700; }
+button.studyHeat:hover, button.studyHeat:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.heatDetails { margin: 13px 0 16px; color: var(--muted); font-size: .875rem; }
+.heatNote { margin: 0 0 16px; color: var(--muted); font-size: .8125rem; }
+.heatLegend { border-top: 1px solid var(--line); margin-top: auto; padding-top: 13px; gap: 5px; }
+.heatLegend i { width: 13px; height: 13px; border-radius: 3px; }
+.heatLegend span { margin-inline: 3px; }
+@media (max-width: 980px) {
+  .reportOverview { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 440px) {
+  .abilityLegend { gap: 5px 9px; }
+  .studyHeatGrid { gap: 5px; }
+}
 :root[data-density="relaxed"] {
   --reading-leading: 2.06;
   --body-leading: 1.84;

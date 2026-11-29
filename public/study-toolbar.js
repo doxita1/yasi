@@ -11,7 +11,7 @@ import { sentences, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations } from "./translation-data.js";
 import { studioSections } from "./training-catalog.js";
-import { getAccountScope } from "./sync.js";
+import { getAccountScope, saveFocusSession } from "./sync.js";
 import { cycleTheme, getAppearance, THEME_LABELS } from "./theme.js";
 
 const sections = {
@@ -277,6 +277,10 @@ export function mountStudyToolbar(root) {
     const lastDisplayed = state;
     const previous = read();
     state = updateFocus(previous, action, now, duration);
+    if (state.totalMinutes > previous.totalMinutes) {
+      saveFocusSession(previous.endsAt, previous.duration);
+      window.dispatchEvent(new Event("studyfocuscomplete"));
+    }
     if (state !== previous && storageAvailable) {
       try { localStorage.setItem(key, JSON.stringify(state)); } catch { storageAvailable = false; }
     }

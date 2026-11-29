@@ -407,6 +407,82 @@ export function skillsPanel(store, getDay, now = new Date()) {
       : "")
   );
 }
+function abilityChart(abilities) {
+  const rowHeight = 37;
+  const rows = abilities.map((skill, index) => {
+    const completion = skill.completed + " / " + skill.total;
+    const performance = skill.accuracy === null ? "—" : skill.accuracy + "%";
+    const detail = skill.label + "，已完成 " + completion +
+      (skill.accuracy === null ? "，暂无客观评分" : "，客观题答对 " + skill.correct + " / " + skill.graded);
+    return `<g transform="translate(0,${index * rowHeight})">
+      <title>${esc(detail)}</title><text class="abilityLabel" x="0" y="23">${esc(skill.label)}</text>
+      <g class="abilityTracks">
+        <rect class="abilityRail" y="8" height="6" rx="3"/>
+        <rect class="abilityDone" y="8" style="--share:${skill.percent / 100}" height="6" rx="3"/>
+        <rect class="abilityRail" y="20" height="3" rx="1.5"/>
+        <rect class="abilityScore" y="20" style="--share:${(skill.accuracy ?? 0) / 100}" height="3" rx="1.5"/>
+      </g>
+      <text class="abilityCount" x="100%" y="17" text-anchor="end">${esc(completion)}</text>
+      <text class="abilityPercent" x="100%" y="31" text-anchor="end">${esc(performance)}</text>
+    </g>`;
+  }).join("");
+  return `<svg class="abilityChart" width="100%" height="${abilities.length * rowHeight}" role="img"
+    aria-labelledby="ability-chart-title ability-chart-detail"><title id="ability-chart-title">七项英语训练的完成度与客观题正确率</title>
+    <desc id="ability-chart-detail">${esc(abilities.map(s => s.label + "已完成 " + s.completed + " / " + s.total +
+      (s.accuracy === null ? "，暂无客观评分" : "，正确率 " + s.accuracy + "%")).join("。"))}</desc>${rows}</svg>`;
+}
+
+function activityChart(plan) {
+  const week = ["日", "一", "二", "三", "四", "五", "六"];
+  const weekday = (date) => week[new Date(date + "T12:00:00").getDay()];
+  const weekLabels = plan.activity.slice(0, 7).map(d => "<span>" + weekday(d.date) + "</span>").join("");
+  const activeDays = plan.activity.filter(d => d.level > 0).length;
+  const cells = plan.activity.map(d => {
+    const details = d.date + " · " + d.minutes + " 分钟 · " + d.tasks + " 项任务";
+    return `<button type="button" class="studyHeat" data-level="${d.level}" data-day-details="${esc(details)}"
+      aria-label="${esc(details)}" title="${esc(details)}"${d.date === plan.today ? ' aria-current="date"' : ''}>
+      <time datetime="${d.date}">${Number(d.date.slice(-2))}</time></button>`;
+  }).join("");
+  const last = plan.activity.at(-1);
+  return `<section class="panel reportCard activityCard" aria-labelledby="activity-title">
+    <header class="reportCardHead"><span class="reportSymbol">${icon("calendar", 21)}</span><h2 id="activity-title">近 14 天学习打卡</h2></header>
+    <div class="activitySummary"><strong>${activeDays}<small> / 14 天</small></strong><span>连续学习 ${plan.streak} 天</span></div>
+    <div class="studyHeatGrid"><div class="heatWeek" aria-hidden="true">${weekLabels}</div>${cells}</div>
+    <p class="heatDetails" data-heat-details role="status">${esc(last.date)} · ${last.minutes} 分钟 · ${last.tasks} 项任务</p>
+    <p class="heatNote">每天按参与的练习计数。练习计时和番茄专注取当日较长的一项。</p>
+    <div class="heatLegend" aria-label="颜色从浅到深表示当日学习量由少到多"><span>少</span>${[0,1,2,3,4].map(level => '<i class="studyHeat" data-level="' + level + '"></i>').join("")}<span>多</span></div>
+  </section>`;
+}
+
+export function plannerReportHtml(plan) {
+  return `<div class="reportOverview">
+    <section class="panel reportCard" aria-labelledby="ability-title">
+      <header class="reportCardHead"><span class="reportSymbol">${icon("chart", 21)}</span><h2 id="ability-title">多维英语能力画像</h2></header>
+      <div class="abilityLegend"><span title="词汇按独立回忆或听写掌握的词条计，其余按当前训练库中已完成的项目计">训练完成度</span><span>客观题正确率</span><small>— 暂无评分</small></div>
+      ${abilityChart(plan.abilities)}
+      <div class="abilityNext"><div><strong>优先突破 · ${esc(plan.weakest.label)}</strong><p>${esc(plan.weakest.reason)}</p></div>
+        <a class="btn" href="${esc(plan.weakest.href)}">进入练习</a></div>
+    </section>${activityChart(plan)}
+  </div>`;
+}
+
+export function bindActivityChart(root, getPlan) {
+  const show = (event) => {
+    const cell = event.target.closest("[data-day-details]");
+    if (cell) root.querySelector("[data-heat-details]").textContent = cell.dataset.dayDetails;
+  };
+  const refresh = () => {
+    root.querySelector(".reportOverview").outerHTML = plannerReportHtml(getPlan());
+  };
+  const events = ["pointerover", "focusin", "click"];
+  events.forEach(name => root.addEventListener(name, show));
+  window.addEventListener("studyfocuscomplete", refresh);
+  return () => {
+    events.forEach(name => root.removeEventListener(name, show));
+    window.removeEventListener("studyfocuscomplete", refresh);
+  };
+}
+
 export function bindEvidence(root) {
   let disposed = false;
   const urls = [];

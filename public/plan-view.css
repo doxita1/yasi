@@ -1,0 +1,239 @@
+.planStudio {
+  display: grid;
+  gap: 18px;
+  color: var(--ink);
+}
+.planStudio fieldset { margin: 0; min-width: 0; }
+.planVisuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.planModes, .planControls, .planRoadmap, .planRatios {
+  padding: clamp(16px, 2vw, 25px);
+}
+.planModeGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+.planMode {
+  position: relative;
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  min-height: 90px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.planMode::after {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  content: "";
+}
+.planMode:hover, .planFocus label:hover { border-color: var(--green); }
+.planMode input, .planFocus input {
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  clip-path: none;
+  cursor: pointer;
+}
+.planMode:has(:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+.planMode:has(:checked)::after {
+  border-color: var(--green);
+  background: var(--green);
+  box-shadow: inset 0 0 0 2px var(--surface);
+}
+.planMode:has(:focus-visible), .planFocus label:has(:focus-visible) {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+}
+.planMode strong {
+  font: 600 1.85rem/1.15 var(--serif);
+  color: var(--green);
+}
+.planMode strong small {
+  margin-inline-start: 3px;
+  font: 600 .83rem var(--letter);
+}
+.planMode:last-child strong { font-size: 1.52rem; }
+.planMode > span { font-size: .85rem; font-weight: 600; }
+.planLayout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.planPreview { display: grid; gap: 15px; }
+.planFieldTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 22px 0 8px;
+  color: var(--ink);
+  font-size: .94rem;
+  font-weight: 650;
+}
+.planFieldTitle > svg { color: var(--green); }
+.planFieldTitle small, .planHint, .planHours, .planNotice, .planCycle {
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 450;
+}
+.planControls input[type=date] { width: 100%; }
+.planHint { margin: 5px 0 0; }
+.planTimeHead, .planSectionHead, .planSave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+}
+.planTimeHead { margin: 23px 0 5px; }
+.planTimeHead label { margin: 0; }
+.planTimeHead output {
+  color: var(--green);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.planControls input[type=range] {
+  width: 100%;
+  margin: 4px 0 12px;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.planPresets, .planFocus > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.planPresets button, .planFocus label {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  padding: 5px 9px;
+  color: var(--muted);
+  font-size: .82rem;
+  cursor: pointer;
+}
+.planPresets button[aria-pressed=true], .planFocus label:has(:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+}
+.planFocus { border: 0; padding: 0; }
+.planStudio .planFocus { margin-top: 23px; }
+.planFocus legend { margin: 0 0 8px; padding: 0; }
+.planFocus label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 20px;
+}
+.planFocus label svg { display: none; }
+.planFocus label:has(:checked) svg { display: block; }
+.planSave {
+  justify-content: flex-start;
+  gap: 10px 16px;
+  padding-top: 20px;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.planSave .miniAction { display: inline-flex; align-items: center; gap: 3px; }
+.planNotice { margin: 6px 0 0; }
+.planNotice:empty { display: none; }
+.planRhythm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.planSteps {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+}
+.planSteps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 14px;
+}
+.planSteps li:last-child { padding-bottom: 0; }
+.planSteps li:not(:last-child)::before {
+  position: absolute;
+  inset: 12px auto -5px 8px;
+  width: 1px;
+  background: var(--line-strong);
+  content: "";
+}
+.planNode {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+.planCurrent .planNode { background: var(--green); border-color: var(--green); box-shadow: inset 0 0 0 3px var(--green-soft); }
+.planPast .planNode { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+.planStepTime { display: block; font-size: .72rem; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
+.planSteps h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; font-size: .99rem; }
+.planSteps h3 small { color: var(--green); background: var(--green-soft); border-radius: 5px; padding: 1px 6px; font-size: .68rem; }
+.planSteps p { color: var(--muted); margin: 1px 0 0; font-size: .8rem; }
+.planCycle { border-top: 1px solid var(--line); margin: 14px 0 0; padding-top: 9px; }
+.planRatios ul { display: grid; gap: 8px; margin: 14px 0 0; list-style: none; padding: 0; }
+.planRatios li {
+  --ratio-ink: var(--green);
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr) 3em;
+  gap: 8px;
+  align-items: center;
+  font-size: .81rem;
+}
+.planRatios li[data-skill=speaking], .planRatios li[data-skill=vocabulary] { --ratio-ink: var(--accent-ink); }
+.planRatios li[data-skill=reading] { --ratio-ink: var(--blue-ink); }
+.planRatios li[data-skill=writing] { --ratio-ink: var(--clay-ink); }
+.planRatios li i { height: 7px; border-radius: 5px; background: var(--surface-2); }
+.planRatios li b { display: block; height: 100%; border-radius: inherit; background: var(--ratio-ink); }
+.planRatios li strong { text-align: end; font-variant-numeric: tabular-nums; color: var(--ratio-ink); }
+@media (max-width: 880px) {
+  .planLayout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .planModeGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .planMode { padding: 10px; min-height: 79px; }
+  .planStudio { gap: 12px; }
+}
+@media (max-width: 370px) {
+  .planModeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

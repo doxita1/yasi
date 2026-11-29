@@ -286,11 +286,19 @@ function mergeAttempt(previous, incoming) {
     combined.completedAt = [previous.completedAt, incoming.completedAt]
       .filter(Boolean)
       .sort()[0];
-    combined.correct = Object.values(answers).filter(
-      (answer) =>
-        answer?.submitted && (answer.firstCorrect ?? answer.correct) === true,
-    ).length;
-    const finished = incoming.completed ? incoming : previous;
+    const finished = incoming.completed && (!previous.completed || incomingLast) ? incoming : previous;
+    const gradedAnswers = Object.values(answers).filter(
+      (answer) => answer?.submitted === true && typeof (answer.firstCorrect ?? answer.correct) === "boolean",
+    );
+    // Grammar units keep a Boolean gap verdict. Input labs and word drills save
+    // their scores with the finished run, outside the course answers map.
+    if (combined.labArea !== "grammar") {
+      if (gradedAnswers.length)
+        combined.correct = gradedAnswers.filter((answer) => answer.firstCorrect ?? answer.correct).length;
+      else if (Object.hasOwn(finished, "correct")) combined.correct = finished.correct;
+    }
+    if (finished.labAnswers && ["listening", "lexis"].includes(finished.labMode || finished.labArea))
+      combined.labAnswers = finished.labAnswers;
     combined.graded = finished.graded;
     combined.total = finished.total;
   }
@@ -336,17 +344,58 @@ async function mergeProgress(db, user, key, value) {
   }
   fail(503, "retry_sync");
 }
+function validateProfile(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    fail(400, "invalid_profile");
+  if (Object.hasOwn(value, "dailyMinutes")) {
+    const minutes = value.dailyMinutes;
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 180)
+      fail(400, "invalid_daily_minutes");
+  }
+  if (Object.hasOwn(value, "planMode") &&
+      !["sprint30", "boost60", "steady90", "full26w", "lifelong"].includes(value.planMode))
+    fail(400, "invalid_plan_mode");
+  for (const key of ["examDate", "planStartDate"]) {
+    if (!Object.hasOwn(value, key) || value[key] === "") continue;
+    const date = value[key];
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
+      fail(400, key === "examDate" ? "invalid_exam_date" : "invalid_plan_start_date");
+  }
+  if (Object.hasOwn(value, "focusSkills")) {
+    const allowed = ["listening", "speaking", "reading", "writing", "vocabulary", "grammar", "realenglish"];
+    const skills = value.focusSkills;
+    if (!Array.isArray(skills) || skills.length > allowed.length ||
+        skills.some(skill => !allowed.includes(skill)) || new Set(skills).size !== skills.length)
+      fail(400, "invalid_focus_skills");
+  }
+}
 async function progress(request, db, user, key) {
   const data = await body(request);
   if (!Object.hasOwn(data, "value")) fail(400, "missing_value");
-  if (
-    key === "profile" &&
-    data.value &&
-    Object.hasOwn(data.value, "dailyMinutes")
-  ) {
-    const minutes = data.value.dailyMinutes;
-    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 180)
-      fail(400, "invalid_daily_minutes");
+  if (key === "profile") {
+    validateProfile(data.value);
+    let patch = data.value;
+    if (data.fields !== undefined) {
+      if (!Array.isArray(data.fields) ||
+          !data.fields.every(field => typeof field === "string" && Object.hasOwn(data.value, field)))
+        fail(400, "invalid_profile_fields");
+      patch = Object.fromEntries(data.fields.map(field => [field, data.value[field]]));
+    }
+    // Keep plan preferences when an older client writes its smaller profile.
+    // On concurrent updates, change only the fields edited on this device.
+    await stmt(db,
+      "INSERT INTO progress(owner,k,value) VALUES(?,?,?) ON CONFLICT(owner,k) DO UPDATE SET value=json_patch(progress.value,?)",
+      user, key, JSON.stringify(data.value), JSON.stringify(patch),
+    ).run();
+    return json({ key, value: data.value });
+  }
+  if (key.startsWith("focus.")) {
+    const end = data.value?.endsAt;
+    const minutes = data.value?.minutes;
+    if (!Number.isSafeInteger(end) || end <= 0 || !Number.isFinite(new Date(end).getTime()) ||
+        key !== "focus." + end || !Number.isInteger(minutes) || minutes <= 0 || minutes > 180)
+      fail(400, "invalid_focus_session");
   }
   if (key.startsWith("attempt.") || key.startsWith("review."))
     return json({ key, value: await mergeProgress(db, user, key, data.value) });
