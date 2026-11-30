@@ -1,9 +1,106 @@
 import assert from "node:assert/strict";
 import path from "node:path";
-import { rootFamilies, sentences } from "../public/sentence-data.js";
+import { rootFamilies, sentencePatterns, sentences } from "../public/sentence-data.js";
 import { debates, dialogues, idioms } from "../public/real-english-data.js";
 import { translations } from "../public/translation-data.js";
 import { grammarDrills } from "../public/grammar-drills.js";
+
+async function verifyPatternStudio(page, base) {
+  await page.goto(base + "/#/sentences");
+  const chips = page.locator("[data-ss-pattern]");
+  await chips.first().waitFor();
+  assert.equal(await chips.count(), 12);
+  assert.equal(await page.locator('[data-ss-pattern][aria-current="page"]').getAttribute("data-ss-pattern"), "relative");
+  const menu = page.locator("[data-ss-item]");
+  assert.equal(await menu.inputValue(), sentences.find(s => s.pattern === "relative" && s.representativeOrder === 1).id);
+  const menuIds = () => menu.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+
+  for (const pattern of sentencePatterns) {
+    const chip = page.locator(`[data-ss-pattern="${pattern.id}"]`);
+    await chip.click();
+    await page.locator(`#main[data-route="sentences/pattern/${pattern.id}"] [data-ss-pattern-banner]`).waitFor();
+    assert.equal(await chip.getAttribute("aria-current"), "page");
+    assert.ok(await chip.evaluate(node => {
+      const box = node.getBoundingClientRect(), strip = node.parentElement.getBoundingClientRect();
+      return box.left >= strip.left - 1 && box.right <= strip.right + 1;
+    }), pattern.id + " chip visible at 390px");
+    const expected = sentences.filter(s => s.pattern === pattern.id);
+    const pinned = expected.filter(s => s.representative).sort((a, b) => a.representativeOrder - b.representativeOrder);
+    const ordered = [...pinned, ...expected.filter(s => !s.representative)];
+    assert.deepEqual(await menuIds(), ordered.map(s => s.id), pattern.id);
+    assert.equal(await menu.inputValue(), pinned[0].id);
+    assert.equal(await page.locator(".ss-list a [data-ss-representative]").count(), pinned.length);
+    assert.ok(await page.locator(".ss-sheet [data-ss-representative]").isVisible());
+    const banner = await page.locator("[data-ss-pattern-banner]").innerText();
+    for (const phrase of [pattern.name, pattern.formula, pattern.tip]) assert.ok(banner.includes(phrase), phrase);
+    const lesson = await page.locator("[data-ss-skeleton]").innerText();
+    assert.ok(lesson.includes(pinned[0].formula) && lesson.includes(pinned[0].whyRepresentative));
+  }
+
+  await page.locator('[data-ss-browse="topic"]').click();
+  const level = page.locator("[data-ss-level]"), topic = page.locator("[data-ss-topic]");
+  await level.waitFor();
+  assert.deepEqual(await menuIds(), sentences.map(s => s.id));
+  async function checkFilter(key, value, expected) {
+    await page.locator(`[data-ss-${key}]`).selectOption(value);
+    await page.waitForFunction(({ key, value }) => {
+      const fragment = location.hash.slice(2);
+      const query = new URLSearchParams(fragment.split("?")[1]);
+      return document.querySelector("#main")?.dataset.route === fragment &&
+        (query.get(key) || "") === value && document.querySelector("[data-ss-level]");
+    }, { key, value });
+    assert.deepEqual(await menuIds(), expected.map(s => s.id));
+  }
+  for (const name of ["四级衔接", "雅思 6.5", "雅思 7.5+"])
+    await checkFilter("level", name, sentences.filter(s => s.level === name));
+  const latest = sentences.at(-1);
+  await checkFilter("level", latest.level, sentences.filter(s => s.level === latest.level));
+  const combined = sentences.filter(s => s.level === latest.level && s.topic === latest.topic);
+  await checkFilter("topic", latest.topic, combined);
+  await page.reload();
+  await topic.waitFor();
+  assert.equal(await level.inputValue(), latest.level);
+  assert.equal(await topic.inputValue(), latest.topic);
+  assert.deepEqual(await menuIds(), combined.map(s => s.id));
+
+  async function searchReading(query, route) {
+    await page.keyboard.press("Control+k");
+    await page.locator("[data-study-query]").fill(query);
+    await page.keyboard.press("Enter");
+    await page.waitForURL("**/#/sentences/" + route);
+    await page.locator(`#main[data-route="sentences/${route}"] [data-ss-skeleton]`).waitFor();
+  }
+  const targetPattern = sentencePatterns.find(p => p.id === latest.pattern);
+  await searchReading(targetPattern.name, "pattern/" + targetPattern.id);
+  await searchReading(latest.title, "read/" + latest.id);
+  await page.locator('[data-ss-mode="syntax"]').click();
+  assert.equal(await page.locator("[data-ss-text]").textContent(), latest.text);
+  for (const theme of ["paper", "mint", "night"]) {
+    await page.evaluate(async value => (await import("/theme.js")).setAppearance({ theme: value }), theme);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), theme);
+    const colours = await page.locator("[data-ss-legend] li").evaluateAll(nodes => nodes.map(n => getComputedStyle(n).color));
+    assert.equal(new Set(colours).size, 4, theme + " syntax colours");
+    if (process.env.YASI_QA_SHOTS) {
+      await page.locator(".ss-browse").screenshot({ path: path.join(process.env.YASI_QA_SHOTS, "patterns-" + theme + ".png") });
+      await page.locator(".ss-passage").screenshot({ path: path.join(process.env.YASI_QA_SHOTS, "syntax-" + theme + ".png") });
+    }
+  }
+  const audio = page.locator(".ss-sheet audio");
+  assert.equal(await audio.getAttribute("src"), latest.audio);
+  await audio.evaluate(player => player.play());
+  await page.waitForFunction(() => document.querySelector(".ss-sheet audio")?.currentTime > .1);
+  await audio.evaluate(player => player.pause());
+  const count = page.locator(`[data-ss-count="${latest.pattern}"]`);
+  const before = Number(await count.textContent());
+  await page.locator('[data-ss-mode="cloze"]').click();
+  assert.ok(await page.locator("[data-ss-skeleton]").isHidden());
+  await page.locator("#ss-answer").fill(latest.cloze.answer);
+  await page.getByRole("button", { name: "核对答案" }).click();
+  for (const [i, q] of latest.quiz.entries())
+    await page.locator(`[data-ss-question="${i + 1}"][data-ss-answer="${q.answer}"]`).click();
+  assert.match(await page.locator("[data-ss-mastery]").innerText(), /3\s*\/\s*3/);
+  assert.equal(Number(await count.textContent()), before + 1);
+}
 
 async function verifyAgreementDrills(page, base) {
   const lesson = grammarDrills[6], cards = page.locator("[data-drill-question]");
@@ -204,6 +301,7 @@ export async function verifyStudioFlows(browser, base) {
       await peer.locator('[data-ss-mode="cloze"]').click();
       assert.match(await peer.locator("[data-ss-mastery]").innerText(), /3\s*\/\s*3/);
     } finally { await second.close(); }
+    await verifyPatternStudio(page, base);
     await page.setViewportSize({ width: 1366, height: 900 });
     const durations = await page.evaluate(async urls => {
       const audio = new AudioContext();
@@ -214,11 +312,11 @@ export async function verifyStudioFlows(browser, base) {
           return (await audio.decodeAudioData(await response.arrayBuffer())).duration;
         }));
       } finally { await audio.close(); }
-    }, [sentences[0].audio, debates[0].pro.audio, debates[0].con.audio, idioms[0].audio, dialogues[0].audio, translations[0].audio,
-      ...sentences.slice(40).map(s => s.audio), ...translations.slice(48).map(t => t.audio)]);
+    }, [debates[0].pro.audio, debates[0].con.audio, idioms[0].audio, dialogues[0].audio, translations[0].audio,
+      ...sentences.map(s => s.audio), ...translations.slice(48).map(t => t.audio)]);
     assert.ok(durations.every(d => d > 1));
     assert.deepEqual(errors, []);
-    console.log("PASS · studio and agreement drills at 390px in three themes, per-question and batch grading, retry and sync, 3/3 sentence quiz, four-step translation, search and all 52 new recordings decoded");
+    console.log("PASS · 12 pattern banks and topic/level filters, three themes at 390px, 3/3 sentence quizzes, playback and all 108 sentence recordings decoded, agreement drills, translation, search and sync");
   } finally {
     await context.close();
   }

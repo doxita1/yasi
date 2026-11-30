@@ -8,7 +8,7 @@ import { cet4GrammarUnits } from "./cet4-grammar.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
 import { mockRounds } from "./mock-production.js";
-import { sentences, rootFamilies } from "./sentence-data.js";
+import { sentences, sentencePatterns, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations } from "./translation-data.js";
 
@@ -43,6 +43,7 @@ export const trainingCounts = {
   materials: units.length,
   mocks: mockRounds.length,
   sentences: sentences.length,
+  sentencePatterns: sentencePatterns.length,
   roots: rootFamilies.length,
   debates: debates.length,
   idioms: idioms.length,

@@ -1,27 +1,98 @@
-// Each span has one teaching role. Joining the spans recovers the spoken text.
+import { additionalReadings, core, modifier, logic, clause, word, structure, synonym } from "./sentence-pattern-readings.js";
+
+// Each span has one teaching role. A space between spans recovers the spoken text.
 export const syntaxRoles = {
   core: "主干 · Core",
   modifier: "修饰 / 定语 · Modifier",
   logic: "状语 / 逻辑 · Logic",
   clause: "从句 / 非谓语 / 插入 · Clause",
 };
-const core = (text) => ({ role: "core", text });
-const modifier = (text) => ({ role: "modifier", text });
-const logic = (text) => ({ role: "logic", text });
-const clause = (text) => ({ role: "clause", text });
-const word = (term, meaning, root) => ({ term, meaning, root });
 const topics = ["科技与 AI", "生态与气候", "教育与认知", "城市与经济", "历史与考古", "医疗与健康", "文化与媒介", "职场与政策", "四级衔接阶梯", "TED 演讲高光句式"];
+const foundation = "四级衔接", intermediate = "雅思 6.5", advanced = "雅思 7.5+";
+const pattern = (id, name, enName, formula, tip, difficulty) => ({ id, name, enName, formula, tip, difficulty });
+export const sentencePatterns = [
+  pattern("relative", "多重定语从句与介词 + which", "Relative clauses and prepositional relatives", "先行词 + [who / which / 介词 + which 或 whom + 从句] + 主句谓语", "先把每个关系词换回它修饰的名词，再问介词表达地点、途径还是所属。", intermediate),
+  pattern("nominal", "名词性从句与形式主语/宾语", "Noun clauses and anticipatory it", "It + 系动词 + 形容词 + [that / whether…]；主语 + find it + 形容词 + [that…]", "把整个从句缩成「这件事」，再试着把它放回主语、宾语、表语或名词后面。", intermediate),
+  pattern("adverbial", "状语从句与多重逻辑关系", "Adverbial clauses and logical relations", "[Although / Whereas…], 主句 + [provided that / unless…]；so…that + 结果", "先读主句的结论，再逐个追问它在什么条件下成立、遇到什么反例仍成立。", foundation),
+  pattern("nonfinite", "非谓语动词作定语、状语与补语", "Participles, infinitives and complements", "[Doing / Done…], 主语 + 限定谓语 + 宾语 + [doing / done / to do…]", "圈出有时态的谓语，再给每个非谓语找动作发出者或承受者。", intermediate),
+  pattern("absolute", "独立主格与 with 复合结构", "Absolute constructions and with-phrases", "[(With +) 名词 + doing / done / 介词短语], 主语 + 谓语", "分别给主句和背景短语找主语，再把背景还原成原因、时间或伴随情况。", advanced),
+  pattern("inversion", "倒装句（部分倒装 / 全部倒装 / Only 倒装）", "Partial and full inversion", "Only when / Seldom / Not only… + 助动词 + 主语 + 动词；地点 + 动词 + 主语", "把主语搬回谓语前读一次；Only when 引出的从句内部保持陈述语序。", advanced),
+  pattern("cleft", "强调句与分裂句（It-cleft 与 What-cleft）", "It-clefts and what-clefts", "It is / was + 焦点 + that / who…；What… + is / was + 焦点", "把 it 强调框架拿掉，或把 what 从句读成「……的事」；看看作者究竟突出了谁或什么。", intermediate),
+  pattern("subjunctive", "虚拟语气与含蓄条件句", "Counterfactuals and the mandative subjunctive", "Had + 主语 + done, 主语 + would have done；recommend that + 主语 + (should) do", "先看假设和结果各自的时间；遇到建议或要求，再找 that 后的动词原形。", advanced),
+  pattern("parallel", "平行并列、对比与省略结构", "Parallelism, contrast and ellipsis", "同一主干 + A, B and C；not A but B；比较项 + than + [省略的重复成分]", "给并列项各画一条边界，把共用的主语、助动词或介词分别补回去。", foundation),
+  pattern("split", "插入语、同位语与主谓分隔结构", "Parenthesis, apposition and interrupted subjects", "主语中心词 + [双逗号 / 破折号插入语或长定语] + 主句谓语", "暂时遮住插入语或长定语，读通两端，再把补充信息送回它解释的名词。", intermediate),
+  pattern("negation", "否定转移、部分否定与比较陷阱", "Negation, scope and comparison", "not all + 名词；I don't think + 从句；A is no more… than B；A rather than B", "先圈出否定词或比较词，标明它管到哪里，再判断结论排除了多少人、哪种解释。", advanced),
+  pattern("synthesis", "剑雅真题级超长综合句", "Extended academic sentences", "[背景从句] + 主语 + [插入解释] + 谓语 + [关系从句 / 非谓语] + [逻辑限定]", "第一遍连起主语和谓语，第二遍追关系词的指向，最后核对因果、时间与作者的判断范围。", advanced),
+];
+
+// Each legacy analysis is tied to its immutable reading ID and to wording in its recording.
+const lesson = (pattern, level, formula, whyRepresentative) => ({ pattern, level, formula, whyRepresentative });
+const legacyLessons = {
+  s01: lesson("adverbial", intermediate, "Although + 软件的能力, estimates [for nurses who…] remained unreliable, reflecting…", "先读 estimates remained unreliable，再读 Although 引出的能力范围，才能看出日班预测不能直接推广到夜班。"),
+  s02: lesson("nonfinite", intermediate, "[Tested only on…], the assistant earned a score [that…], even though…", "句首 tested 的承受者要到逗号后才出现；把它还原成 the assistant was tested 就能读出测试范围的局限。"),
+  s03: lesson("relative", intermediate, "A decision [that takes a computer seconds to produce] may cost an applicant weeks to challenge + unless…", "把 decision 同时放回 produce 和 challenge 的宾语位置，数秒和数周描述的就是对同一决定的两种操作。"),
+  s04: lesson("relative", intermediate, "The engineer removed a graph [whose smooth line suggested certainty], choosing to… because…", "whose 指图与曲线的所属关系，建议读到逗号处就把 suggested 的主语与 removed 的主语分开。"),
+  s05: lesson("adverbial", intermediate, "When + 格式停用, an archive… can still lose access, forcing… to preserve A as well as B", "When 给出失去读取能力的条件，still 保留让人意外的事实，forcing 再承接这个事实对馆员的影响。"),
+  s06: lesson("relative", advanced, "Tracking…, the team recorded changes [in departure dates] [that matched…] even where…", "that 修饰的是启程日期的变化；读到 even where 时，观察的地点才出现，先别把它当作另一条定语链。"),
+  s07: lesson("split", intermediate, "The marsh [that villagers had once hoped to drain] absorbed…, buying… before…", "villagers 和 hoped 插在 marsh 与 absorbed 之间；把这段历史暂时遮住，就能找到真正挡住洪水的主体。"),
+  s08: lesson("negation", intermediate, "If a city counts only X, emissions vanish from A without disappearing from B", "only 限制核算口径，without 限制消失发生在哪里；两个表示消失的动词指向账册和大气这两个不同范围。"),
+  s09: lesson("adverbial", intermediate, "Planting… is unlikely to… unless water can…, carrying sediment [that…]", "unless 写出恢复湿地所需的水文条件；译成「除非」能保留原句对单靠植树的保留态度。"),
+  s10: lesson("adverbial", intermediate, "While a pale roof reflects…, the shade [that a street tree casts…] can make…", "While 并列比较屋顶与站台两种降温情境；主句评价的是候车人得到的直接好处。"),
+  s11: lesson("nonfinite", intermediate, "[Asked to retrieve… before rereading it], students noticed gaps [that…], although…", "asked 是学生接受的指令，retrieve 和 reread 才是学生做的事，读清主动与被动就能排出练习次序。"),
+  s12: lesson("nominal", intermediate, "A diagram [whose…] can give… until the learner tries to explain [why one arrow points backwards]", "why 引导的间接问句整体作 explain 的宾语，还原成「解释这件事」就知道学生缺少哪一层理解。"),
+  s13: lesson("adverbial", foundation, "When teachers pause…, pupils [who need time…] get a chance… without competing…", "When 引出教学动作，主句指出受益者，without 则交代学生发言时少了一层压力。"),
+  s14: lesson("nonfinite", intermediate, "The researcher simplified instructions [that…], leaving + the numbers + untouched + so that…", "leave 后的过去分词 untouched 说明 numbers 的状态；把它和 simplified 对照，就能区分实验中改变和保持的变量。"),
+  s15: lesson("nominal", advanced, "Even after…, a problem… proved difficult, revealing [how closely the rule was tied to…]", "how closely 引出的整个从句充当 revealing 的宾语，说明新问题暴露出的依赖程度。"),
+  s16: lesson("parallel", intermediate, "A late bus [that…] may [carry few passengers] yet [save the night staff a substantial sum] by doing…", "carry 与 save 共用 may，却衡量客流和省下的费用两个不同指标；读到 yet 时把主语补回来。"),
+  s17: lesson("negation", intermediate, "Based… on advertised rents, the map overstates… because homes seldom appear in the listings [used to…]", "seldom 指老租约房源入样的频率很低，能推出样本偏向，不能据此断言这类房源全都没有入样。"),
+  s18: lesson("split", advanced, "Once…, traders [whose customers relied on foot traffic] found + the cheaper stalls + a poor bargain, having lost…", "跨过 whose 从句把 traders 连到 found，才能识别 a poor bargain 是商贩给摊位的评价。"),
+  s19: lesson("parallel", intermediate, "The timetable promises…, but passengers [who…] may miss it, turning A into B", "but 把纸面安排与实际换乘相对照，前后分句分别以 timetable 和 passengers 为主语。"),
+  s20: lesson("adverbial", intermediate, "Although both districts house…, the district [with shops…] supports…, reducing…", "Although 先固定相同的人口密度，再比较另一项条件下的步行便利，防止把差异误归于密度。"),
+  s21: lesson("negation", intermediate, "A pot [found…] may be much older than the soil [that surrounds it], since a family could have kept…", "than 两边比较器物与周围土层的年龄，may 和 could have kept 只提出可能的年代差。"),
+  s22: lesson("negation", advanced, "Because A survives more readily than B, a plan… risks presenting the town as wealthier than it was", "前一个 than 比较建筑留存的难易，后一个 than 比较呈现出的富裕程度与真实水平，两者方向相扣。"),
+  s23: lesson("nominal", advanced, "The inscription… suggests contact… without proving [that its owner ever went there], given [how easily money passes…]", "把 that 从句整体放到 proving 后，便能区分硬币支持的接触史与尚未证实的个人行程。"),
+  s24: lesson("relative", intermediate, "Working from…, the maker produced three replicas [that differed in pitch] because…", "that 把 differed 的主语锁定为三件复制品，随后 because 才解释同一原型为何做出不同的音高。"),
+  s25: lesson("split", intermediate, "When…, the people [who were exempt] could disappear…, making the list…", "主语与 could disappear 之间夹着 who 从句，漏读 exempt 会恰好颠倒被账册遗漏的是哪群人。"),
+  s26: lesson("relative", advanced, "A reminder [that reaches only…] may improve… while widening…, particularly those [where families move…]", "把 that 接回 reminder，把 where 接回 those 所代的 neighbourhoods，两个关系从句就各有着落。"),
+  s27: lesson("relative", intermediate, "Parked beside…, the clinic attracted workers [whose shifts overlapped with…] because…", "whose 后要补出「这些职工的」班次，它精确限定了从车站诊所受益的人群。"),
+  s28: lesson("nonfinite", advanced, "After patients misread a label [telling them to…], the pharmacist rewrote…, specifying X and Y", "telling 限定旧标签上的指令，specifying 写药剂师改写时做的事；同样的 -ing 有不同的依附对象。"),
+  s29: lesson("negation", advanced, "The rise [in diagnoses reported…] may partly reflect A rather than B, a distinction…", "rather than 把检出能力与疾病本身的改变分开；partly 又提醒读者，这只是增幅的一部分解释。"),
+  s30: lesson("adverbial", intermediate, "Even if the instructions are accurate, a patient [whose…] may need… to turn A into B", "even if 先承认医学准确这一有利条件，后半句仍保留患者需要示范的可能性。"),
+  s31: lesson("nonfinite", intermediate, "The translator kept the pause [that…], replacing the pun with a different joke because…", "replacing 与 kept 有同一个施事者；抓住这组动作，就能区分译者保留的节奏与替换的文字。"),
+  s32: lesson("nonfinite", intermediate, "When…, viewers lost the reference [that…], making + a remark + sound like…", "making 表示丢失来源信息造成的结果，它后面的 sound 是使役动词 make 所接的宾补。"),
+  s33: lesson("split", intermediate, "A recording [that removes every rustle from a live performance] may sound clearer while giving…", "长定语占据 recording 和 may sound 之间的位置；恢复主干后，再比较清晰度与空间感。"),
+  s34: lesson("subjunctive", advanced, "A label [written by…] draws attention to a handle [that visitors might otherwise overlook] because…", "otherwise 压缩了「假如没有这张标签」这一条件，might overlook 写的是另一种情形中可能发生的事。"),
+  s35: lesson("nominal", advanced, "Although…, the cut removed a qualification [that limited…], leaving… the impression [that the finding applied everywhere]", "第一个 that 在从句中作主语，第二个 that 后是完整陈述，它给出 impression 的具体内容。"),
+  s36: lesson("negation", advanced, "A manager [who…] may hear from fewer colleagues than expected if…, exposing…", "fewer…than expected 比较实际与预期的发言人数，不能据此推断持有异议的人也较少。"),
+  s37: lesson("negation", advanced, "Unless… before…, a policy [that…] may offer little practical relief, however generous its wording", "little 修饰能够兑现的帮助；however generous 保留对政策措辞的肯定，不会抵消这个限制。"),
+  s38: lesson("nonfinite", intermediate, "Comparing… without checking…, the committee missed a distinction [that…], since…", "把 comparing 和 checking 的逻辑主语都接回 committee，便看清了调查做过的比较与漏掉的核对。"),
+  s39: lesson("nominal", advanced, "The firms [that…] were already training…, so success cannot establish [whether the subsidy would work elsewhere]", "whether 从句整体是 establish 的宾语，elsewhere 标出研究尚不能回答的是政策在别处是否有效。"),
+  s40: lesson("nominal", advanced, "Before…, the supervisor asks… to restate…, turning A into a check on [what people have actually understood]", "what 既引出介词 on 后的内容，又充当 understood 的宾语，可还原成「大家真正理解的内容」。"),
+  s41: lesson("relative", foundation, "After class, students [who missed the first lesson] can borrow… to practise…", "who 从句限定哪些学生可以借录音；把它暂时合上，主干是 students can borrow。"),
+  s42: lesson("split", foundation, "The library [beside our school] stays open…, giving pupils…", "beside our school 把 library 和 stays 隔开；这个短短的介词短语适合用来练习跨过修饰语找谓语。"),
+  s43: lesson("nonfinite", foundation, "[Keeping a notebook of useful phrases] helps + beginners + remember… because…", "keeping 短语整体作主语，remember 作宾补；找到唯一主句限定动词 helps 就能判明三者关系。"),
+  s44: lesson("adverbial", foundation, "A passenger… can change… without paying again, provided that + the last journey starts…", "provided that 引出票规给出的换乘条件；判断时对照 starts，检查最后一程的出发时间。"),
+  s45: lesson("split", foundation, "Although…, the comment [that Mei remembered best] was a suggestion [to move…]", "remembered 属于 Mei 所在的定语从句，主语 comment 的谓语要一直读到 was。"),
+  s46: lesson("nominal", intermediate, "Comparing…, the volunteers discovered [that the sensor… gave higher readings whenever…]", "discovered 后的整个 that 从句是发现的内容；whenever 在这项发现内部说明读数何时升高。"),
+  s47: lesson("split", intermediate, "Even though…, the cost [of collecting the rubbish left by weekend visitors] still falls on residents, including…", "隔在 cost 与 falls 之间的是一整串费用说明，主语中心词仍是单数 cost。"),
+  s48: lesson("negation", intermediate, "The level of support… may say more about A than about B, making… worthwhile", "more about A than about B 比较两种推论有多大根据；民调数字可以成立，代表全镇的推论仍可能不稳。"),
+  s49: lesson("nominal", advanced, "While…, figures cannot tell us [whether former drivers changed…] or [whether existing cyclists changed…]", "两个 whether 从句并列作 tell 的内容，把「谁改习惯」与「谁改路线」保留为不同解释。"),
+  s50: lesson("parallel", intermediate, "International bodies… have begun [to develop policies…] and [to consider implications…]", "剑雅原句用两个 to 把 develop 与 consider 并排，两项行动都受 have begun 支配。"),
+  s51: lesson("parallel", intermediate, "S creates…, and the problem… is not [that A], but [that B]", "not 与 but 各领一个结构完整的表语从句，先替换整块判断，再比较 untrue 与 incomplete 的差别。"),
+  s52: lesson("parallel", intermediate, "I felt as if [the books needed me], and [they were calling out to me] and [I was forsaking them]", "连续的 and 让书与人轮流作主语，译时沿着 needed、were calling、was forsaking 保留情绪推进。"),
+  s53: lesson("relative", foundation, "We're running systems [where mistakes are the worst thing [(that) you can make]]", "where 回指制度，thing 后还藏着省略关系代词的从句；补出 make a mistake 就能看见内外两层。"),
+  s54: lesson("parallel", foundation, "The greatest originals are the ones [who fail the most], because they're the ones [who try the most]", "两处 the ones who… 结构相同，只有关键动作从 fail 换成 try，重复本身揭示了失败与尝试的关系。"),
+  s55: lesson("subjunctive", intermediate, "What would… be like if we were speaking… to people [who…] in environments [which…]?", "would 和 if…were speaking 把听者带入设想的现在，再由两条关系从句补足听者和环境的条件。"),
+  s56: lesson("parallel", foundation, "Both brains have A, but the procrastinator's brain also has B", "从 both 切到单数 brain，比较范围随主语缩小；also 表明第二种大脑仍具备前一项特征。"),
+  s57: lesson("parallel", intermediate, "As long as…, bonuses worked as…, the higher the pay, the better the performance", "the higher… the better… 两边都省去易懂的系动词，As long as 规定这种对应关系适用于哪类任务。"),
+  s58: lesson("split", intermediate, "I learned that [when I made… changes, (things I could keep doing), they were more likely to stick]", "things I could keep doing 用另一种说法解释 changes，跨过插入成分后要把 they 接回这些小改变。"),
+  s59: lesson("parallel", intermediate, "Grit is usually [unrelated], or even [inversely related], to measures of talent", "把句尾 to measures of talent 分别补到两个形容词后，便能区分无相关和负相关。"),
+  s60: lesson("nonfinite", intermediate, "I was Patient Zero of [losing a personal reputation] + 范围介词短语 + 时间副词", "of 后把 lose 写成 losing，整段描述名誉受损这件事；on a global scale 和 instantaneously 再分别说明范围与速度。"),
+};
 function reading(title, segments, translation, words, answer, hint, imitation) {
-  return { title, segments, text: segments.map((s) => s.text).join(" "), translation, words, cloze: { answer, hint }, imitation };
+  return { title, segments, translation, words, cloze: { answer, hint }, imitation };
 }
 
-// Choice order is stable so a saved option index has the same meaning on every device.
-function structure(prompt, correct, distractor, other, explanation) {
-  return { prompt, choices: [correct, distractor, other], explanation };
-}
-function synonym(term, correct, distractor, other, explanation) {
-  return structure("原句中的 “" + term + "” 最接近哪种表达？", correct, distractor, other, explanation);
-}
 const readingChecks = {
   s01: [
     structure("去掉让步和修饰成分，哪项是主句的判断？", "估算仍不可靠", "护士仍在上夜班", "软件预测了工作日的缺勤", "remained 的主语是 estimates。Although 引出软件做得到的事，不能替代主句。"),
@@ -265,6 +336,14 @@ const readingChecks = {
   ],
 };
 
+// Lead each bank with the clearest model of its defining contrast, independently of recording order.
+const featuredReadings = {
+  relative: ["s104", "s04", "s03"], nominal: ["s105", "s12", "s15"],
+  adverbial: ["s106", "s01", "s05"], nonfinite: ["s02", "s14", "s11"],
+  absolute: ["s61", "s62"], inversion: ["s70", "s71"], cleft: ["s79", "s80"],
+  subjunctive: ["s88", "s55", "s34"], parallel: ["s50", "s16", "s19"],
+  split: ["s108", "s07", "s18"], negation: ["s107", "s17", "s08"], synthesis: ["s95", "s96"],
+};
 export const sentences = [
   reading("模型为何看漏了夜班护士", [
     logic("Although the software could predict absences on a weekday,"),
@@ -278,7 +357,7 @@ export const sentences = [
     logic("even though it regularly lost track of the speaker during longer conversations."),
   ], "只用简短问题测试时，这个助手的得分让设计者印象深刻，尽管它在较长的对话中经常弄不清是谁在说话。", [
     word("assistant", "助手", "assist 协助 + -ant 人"), word("impressed", "给……留下深刻印象", "im- 向内 + press 压 → 留下印记"), word("conversations", "对话", "converse 交谈 → conversation"),
-  ], "impressed", "使某人留下深刻印象，与 earned 的时态一致。", "用 Tested only on… 开头，说明某个测试成绩为什么容易被高估。"),
+  ], "impressed", "使某人留下深刻印象，与 earned 的时态一致。", "先用 Tested only on… 交代测试范围，再试用 only to do 写出意外结果：The assistant scored highly, only to lose track of the speaker in a longer exchange."),
   reading("谁有权要求人工复核", [
     core("A decision"), modifier("that takes a computer seconds to produce"), core("may cost an applicant weeks to challenge"),
     logic("unless the agency provides a clear route to appeal,"), clause("including the name of a human reviewer."),
@@ -368,7 +447,7 @@ export const sentences = [
     logic("because their homes seldom appear in the listings used to calculate the average."),
   ], "这张地图完全依据挂牌租金绘制，高估了仍履行旧租约的租客承担的费用，因为他们的房子很少出现在用于计算均价的房源列表中。", [
     word("overstates", "夸大；高估", "over- 过度 + state 陈述"), word("tenants", "租客", "ten 持有 + -ant 人"), word("calculate", "计算", "拉丁语 calculus 小石子，曾用来计数"),
-  ], "overstates", "把数字说得比实际更高，主语为 the map。", "用 Based entirely on… 指出一组数据的来源，再解释它忽略了谁。"),
+  ], "overstates", "把数字说得比实际更高，主语为 the map。", "试着用否定转移评价一张图。I don't think the map shows what long-term tenants actually pay. 把它译成「我认为地图没有反映……」，看看否定落在哪个判断上。"),
   reading("菜场搬远以后", [
     logic("Once the market moved outside the town centre,"), core("traders"), modifier("whose customers relied on foot traffic"),
     core("found the cheaper stalls a poor bargain,"), clause("having lost the passing trade that paid their rent."),
@@ -442,7 +521,7 @@ export const sentences = [
     logic("rather than a sudden change in underlying illness,"), clause("a distinction worth explaining to anxious residents."),
   ], "筛查活动后报告的确诊人数增加，部分原因可能是检出能力提高，而非实际患病情况突然变化；这一差别值得向担忧的居民讲清楚。", [
     word("diagnoses", "诊断结果（复数）", "dia- 贯穿 + gno 知 → diagnosis"), word("screening", "筛查", "screen 筛查 + -ing"), word("detection", "发现；检出", "detect 查出 + -ion"),
-  ], "detection", "detect 的名词，表示发现病例的能力或过程。", "用 may partly reflect… rather than… 区分一组统计变化的两种解释。"),
+  ], "detection", "detect 的名词，表示发现病例的能力或过程。", "换用 Far from doing… 检验一项推断：Far from proving that illness has become more common, the rise may reflect better detection. 用同一结构写一例调查结果。"),
   reading("出院以后谁读得懂", [
     logic("Even if the instructions are medically accurate,"), core("a patient"), modifier("whose first language differs from the doctor's"),
     core("may need a demonstration"), clause("to turn a written routine into something manageable at home."),
@@ -512,92 +591,92 @@ export const sentences = [
   reading("从一句话里找出需要练习的人", [
     logic("After class,"), core("students"), modifier("who missed the first lesson"), core("can borrow a recording"), clause("to practise the new sounds at home."),
   ], "下课后，错过第一堂课的学生可以借一份录音，在家练习新学的发音。", [
-    word("missed", "错过了", "miss a lesson 指没上到这堂课"), word("borrow", "借入", "borrow something from somebody，物品借进来"), word("recording", "录音", "record 录制 + -ing，指录下来的内容"),
+    word("missed", "错过了", "miss 错过 + -ed 过去式；a missed lesson 指错过的一课"), word("borrow", "借入", "borrow 借入 → borrower 借入者；-er 表示做这个动作的人"), word("recording", "录音", "record 录制 + -ing，指录下来的内容"),
   ], "borrow", "说话的人把东西借进来，can 后填动词原形。", "用 Students who… can… 说明哪一群学生能得到什么帮助。"),
   reading("图书馆为什么多开一小时", [
     core("The library"), modifier("beside our school"), core("stays open an hour longer"), logic("on Fridays,"), clause("giving pupils a quiet place to finish their homework."),
   ], "我们学校旁边的图书馆每逢周五多开一个小时，让学生有个安静的地方写完作业。", [
-    word("beside", "在……旁边", "beside 表位置，besides 表此外"), word("longer", "更久", "long + -er，比较持续的时间"), word("quiet", "安静的", "quiet 描述环境，quite 是表示程度的副词"),
+    word("beside", "在……旁边", "beside 由表示「在……旁」的成分与 side（侧面）构成，可联想 by the side of"), word("longer", "更久", "long + -er，比较持续的时间"), word("quiet", "安静的", "quiet 安静的 → quietly 安静地；加 -ness 得 quietness（安静）"),
   ], "longer", "比平日多开一小时，long 用比较级。", "用 A place stays open…，再用 giving… 补出延长开放时间的好处。"),
   reading("把动作放在主语位置", [
-    core("Keeping a notebook"), modifier("of useful phrases"), core("helps beginners remember expressions"), logic("because they can revisit each phrase in its original context."),
+    core("Keeping a notebook"), modifier("of useful phrases"), core("helps beginners remember expressions"), logic("because"), clause("they can revisit each phrase in its original context."),
   ], "记一本常用短语笔记能帮助初学者记住表达，因为他们可以回到每个短语原来的语境里复习。", [
-    word("keeping", "持续记、使用", "keep a notebook，动词加 -ing 可让整个动作作主语"), word("revisit", "重新查看", "re- 再 + visit 访问"), word("context", "上下文", "in context 连同前后语句一起理解"),
+    word("keeping", "持续记、使用", "keep a notebook，动词加 -ing 可让整个动作作主语"), word("revisit", "重新查看", "re- 再 + visit 访问"), word("context", "上下文", "con- 一起 + text- 编织；context 的语境义来自前后文字交织成的整体"),
   ], "context", "短语原来出现的上下文，是 in its original 后的名词。", "用 Keeping… helps… because… 写一个确实有用的学习习惯。"),
   reading("写在车票上的换乘条件", [
     core("A passenger"), modifier("with a day ticket"), core("can change buses"), clause("without paying again,"), logic("provided that the last journey starts before midnight."),
   ], "持一日票的乘客换乘公交时不用再付费，条件是最后一趟行程要在午夜前开始。", [
-    word("passenger", "乘客", "a bus passenger 乘公交的人"), word("provided", "条件是", "provided that 整体引出条件从句"), word("midnight", "午夜", "mid- 中间 + night 夜晚"),
+    word("passenger", "乘客", "与 passage（行程、通行）同族，可将 passenger 与乘车、乘船的人联系起来"), word("provided", "条件是", "provide 作出规定 → provided，过去分词形式可与 that 合用引出条件"), word("midnight", "午夜", "mid- 中间 + night 夜晚"),
   ], "provided", "填 p 开头的连词，与 that 合在一起表条件。", "用 can… without… provided that… 说明一条借用或预约规则。"),
   reading("哪一句话让建议更具体", [
     logic("Although the tutor praised the whole class,"), core("the comment"), modifier("that Mei remembered best"), core("was a suggestion"), clause("to move her strongest example into the opening paragraph."),
   ], "老师虽然表扬了全班，但小梅记得最清楚的是一条具体建议，把最有说服力的例子移到开头段。", [
-    word("tutor", "导师", "tutorial 指小班辅导课"), word("comment", "评语", "comment on a draft 评论一份草稿"), word("suggestion", "建议", "suggest 提议 → suggestion 一条建议"),
+    word("tutor", "导师", "tutor 导师 → tutorial 辅导课；tutoring 指辅导这一活动"), word("comment", "评语", "comment 评语 → commentary 评述、解说；commentator 指评论者"), word("suggestion", "建议", "suggest 提议 → suggestion 一条建议"),
   ], "suggestion", "suggest 对应的可数名词，后面的不定式写出建议内容。", "用 The comment that I remember best was… 写一条你用过的反馈。"),
   reading("烤箱门一开，什么变了", [
     clause("Comparing their notes after the trial,"), core("the volunteers discovered"), clause("that the sensor"), modifier("nearest the kitchen"), clause("gave higher readings"), logic("whenever someone opened the oven door."),
   ], "志愿者们在试验后比对记录，发现每当有人打开烤箱门，离厨房最近的传感器就会给出较高的读数。", [
-    word("trial", "试验", "a trial run 表示试运行"), word("sensor", "传感器", "sense 感知 → sensor 感应装置"), word("readings", "仪表读数", "read 读数 → a reading 一次读得的数值"),
+    word("trial", "试验", "try 尝试 → trial（试验），-al 在此构成表示行为的名词"), word("sensor", "传感器", "sense 感知 → sensor 感应装置"), word("readings", "仪表读数", "read 读数 → a reading 一次读得的数值"),
   ], "readings", "仪器多次显示的数值，填复数名词。", "用 Comparing…，the team discovered that… 描述一次观察，再用 whenever 补充出现规律。"),
   reading("谁承担了免费的成本", [
     logic("Even though nobody pays to enter the park,"), core("the cost"), modifier("of collecting the rubbish left by weekend visitors"), core("still falls on residents,"), clause("including those who rarely use the park themselves."),
   ], "尽管公园免收门票，清理周末游客所留垃圾的成本仍由居民承担，其中也包括很少去公园的人。", [
-    word("collecting", "清理、收集", "collect rubbish 清收垃圾"), word("residents", "居民", "reside 居住 → resident 居民"), word("rarely", "很少", "rare 少见的 + -ly 副词后缀"),
+    word("collecting", "清理、收集", "collect 收集 + -ing；同族 collection 可表示收集这一过程"), word("residents", "居民", "reside 居住 → resident 居民"), word("rarely", "很少", "rare 少见的 + -ly 副词后缀"),
   ], "residents", "住在当地的人，后面的 those 指其中一部分，填复数。", "用 Even though…，the cost of… still falls on… 解释免费服务由谁出钱。"),
   reading("一次调查能代表多少人", [
     core("The high level of support"), modifier("reported in the survey"), core("may say more about the people"), modifier("who chose to reply"), logic("than about the town as a whole,"), clause("making a second round of interviews worthwhile."),
   ], "调查显示支持率很高，这可能更多地反映了主动答卷者的想法，而非全镇居民的想法，因此值得再做一轮访谈。", [
-    word("survey", "调查", "survey 可作名词，conduct a survey 指开展调查"), word("support", "支持", "support 此处为不可数名词"), word("worthwhile", "值得花时间的", "worth 值得 + while 一段时间"),
+    word("survey", "调查", "survey 调查 → surveyor 调查员、测量员；-or 表示从业者"), word("support", "支持", "sup-（sub- 在下的变体）+ port 搬运、支撑，support 由「从下托住」引申为支持"), word("worthwhile", "值得花时间的", "worth 值得 + while 一段时间"),
   ], "worthwhile", "表示值得投入精力，在 make + 宾语 + 形容词中描述第二轮访谈的价值。", "用 may say more about A than about B 解释某个样本可能代表哪些人。"),
   reading("先后发生就一定有因果吗", [
     logic("While the number of cyclists rose after the new lane opened,"), core("the figures alone cannot tell us"), clause("whether people"), modifier("who had previously driven to work"), clause("changed their habits"), logic("or"), clause("whether existing cyclists simply changed their route."),
   ], "新车道开放后骑车人数有所上升，但单凭这些数字无法分辨是原先开车上班的人改换了通勤方式，还是本来就骑车的人换了一条路。", [
-    word("figures", "数据", "the latest figures 最新统计数字"), word("previously", "此前", "previous 先前的 + -ly"), word("existing", "原有的", "exist 存在 → existing 已有的"),
+    word("figures", "数据", "figure 数字 + -s 复数；与形容词 double-figure（两位数的）联记"), word("previously", "此前", "previous 先前的 + -ly"), word("existing", "原有的", "exist 存在 → existing 已有的"),
   ], "previously", "修饰过去完成时 had driven，表示此前。", "用 cannot tell us whether… or whether… 给一项变化提出两种解释。"),
   { ...reading("真题拆读：两件同步推进的事", [
     core("International bodies"), modifier("like the United Nations and the European Union"), core("have begun"), clause("to develop policies concerned with children's right to play,"), logic("and"), clause("to consider implications for leisure facilities and educational programmes."),
   ], "联合国、欧盟等国际机构已开始制定涉及儿童玩耍权利的政策，并考虑这些政策对休闲设施和教育项目的影响。", [
-    word("bodies", "机构", "body 在此指有组织的团体，复数 bodies"), word("implications", "可能带来的影响", "implication for… 对……的影响"), word("facilities", "设施", "facility 表设施时可数，常用复数"),
-  ], "implications", "consider 后面表示潜在影响的复数名词，常与 for 搭配。", "模仿 have begun to… and to… 写两个并列行动，让它们共享一个主语和时态。"),
+    word("bodies", "机构", "body 在此指有组织的团体，复数 bodies"), word("implications", "可能带来的影响", "implicate 涉及、暗示 → implication 含义、可能的影响；-ion 构成名词"), word("facilities", "设施", "facility 设施 → facilities，辅音字母 + y 结尾的名词变复数时 y 改为 ies"),
+  ], "implications", "consider 后面表示潜在影响的复数名词，常与 for 搭配。", "把原句的两项行动扩成三项，检查每个 to 后的动词是否都能接回 agreed。The council agreed to extend the park's opening hours, to repair the path used by wheelchair users and to provide a quiet space for children who find crowds overwhelming."),
     source: { label: "Cambridge IELTS 14 Academic · Test 1 · Reading Passage 1 · The importance of children's play（本地语法讲义第十讲）" } },
   { ...reading("单一故事忽略了什么", [
     core("The single story creates stereotypes,"), logic("and"), core("the problem"), modifier("with stereotypes"), core("is not"), clause("that they are untrue,"), logic("but"), clause("that they are incomplete."),
   ], "单一叙事制造刻板印象。刻板印象的问题在于，它们呈现的只是部分事实。", [
-    word("single", "单一的", "a single account 仅有一种叙述"), word("stereotypes", "刻板印象", "stereotype 可作名词，也可作动词"), word("incomplete", "不完整的", "in- 否定 + complete 完整的"),
+    word("single", "单一的", "single 单一的 → singly 单独地；复合词 single-sided 指单面的"), word("stereotypes", "刻板印象", "stereo- 源自表示「坚固」的希腊语成分，type 指印模；由固定的印版引申为刻板印象"), word("incomplete", "不完整的", "in- 否定 + complete 完整的"),
   ], "incomplete", "与 untrue 区分，表示没能涵盖全貌的形容词。", "用 The problem with… is not that… but that… 澄清批评的准确落点。"),
     source: talk("Chimamanda Ngozi Adichie", "The danger of a single story", "chimamanda_ngozi_adichie_the_danger_of_a_single_story") },
   { ...reading("在营地里，书也会想念主人", [
-    core("I felt"), logic("as if"), clause("the books needed me somehow,"), logic("and"), clause("they were calling out to me"), logic("and"), clause("I was forsaking them."),
+    core("I felt"), logic("as if"), clause("the books needed me"), modifier("somehow,"), logic("and"), clause("they were calling out to me"), logic("and"), clause("I was forsaking them."),
   ], "我仿佛觉得那些书也需要我，仿佛它们在呼唤我，而我却抛弃了它们。", [
-    word("somehow", "不知怎的", "some + how，表示方式不确定"), word("calling", "呼唤", "call out to someone 向某人呼喊"), word("forsaking", "抛弃", "forsake 比 leave 更强调放弃原本珍视的对象"),
+    word("somehow", "不知怎的", "some + how，表示方式不确定"), word("calling", "呼唤", "call 呼唤 + -ing，与 were 组成过去进行时，描述想象中持续的呼唤"), word("forsaking", "抛弃", "forsake 抛弃 → forsaking（分词），过去式 forsook，过去分词 forsaken"),
   ], "forsaking", "f 开头，表示抛弃所珍惜的东西，was 后接 -ing。", "用 I felt as if… 给一个物品赋予情感，再用进行时描写它的动作。"),
     source: talk("Susan Cain", "The power of introverts", "susan_cain_the_power_of_introverts") },
   { ...reading("我们是如何看待错误的", [
     core("And we're"), logic("now"), core("running national education systems"), modifier("where mistakes are the worst thing"), clause("you can make."),
   ], "如今我们管理着这样的国家教育体系，在其中，犯错被看作最糟糕的事。", [
-    word("running", "管理、运作", "run a system 主持一套体系的运作"), word("national", "全国性的", "nation 国家 + -al 形容词后缀"), word("mistakes", "错误", "make a mistake 犯错"),
+    word("running", "管理、运作", "run 经营、运作 → running；单音节末尾双写 n 再加 -ing"), word("national", "全国性的", "nation 国家 + -al 形容词后缀"), word("mistakes", "错误", "mis- 错误 + take → mistake，此处是可数名词的复数形式"),
   ], "running", "此处指管理一套体系，we're 后填分词。", "用 a system where… 说明一种制度给身处其中的人怎样的信号。"),
     source: talk("Sir Ken Robinson", "Do schools kill creativity?", "sir_ken_robinson_do_schools_kill_creativity") },
   { ...reading("失败次数与尝试次数", [
     core("The greatest originals are the ones"), modifier("who fail the most,"), logic("because"), clause("they're the ones who try the most."),
   ], "最有原创力的人也是失败次数最多的人，因为他们尝试得最多。", [
-    word("originals", "有独创精神的人", "original 作名词在这里指人"), word("fail", "失败", "fail at something 做某事失利"), word("try", "尝试", "try 作动词，此处指反复付诸行动"),
+    word("originals", "有独创精神的人", "origin 起源 → original 原创的；作名词时可指有独创性的人，-s 表复数"), word("fail", "失败", "fail 失败 → failure 失败、失败之事；动词和名词同族"), word("try", "尝试", "try 尝试 → tried（过去式）、trying（分词），可联记 trial（试验）"),
   ], "originals", "original 作名词指富有独创性的人，are 要求复数主语。", "模仿 the ones who…，because they're the ones who…，让两次重复表达因果。"),
     source: talk("Adam Grant", "The surprising habits of original thinkers", "adam_grant_the_surprising_habits_of_original_thinkers") },
   { ...reading("一个关于倾听的假想世界", [
-    core("What would the world be like"), logic("if we were speaking powerfully to people"), modifier("who were listening consciously"), logic("in environments"), modifier("which were actually fit for purpose?"),
+    core("What would the world be like"), logic("if"), clause("we were speaking powerfully to people"), modifier("who were listening consciously"), logic("in environments"), modifier("which were actually fit for purpose?"),
   ], "如果我们能有力地表达，听众能用心倾听，交流的环境也恰如其分，世界会是什么样子？", [
-    word("powerfully", "有感染力地", "powerful 有力量的 + -ly"), word("consciously", "有意识地", "conscious 有意识的 + -ly"), word("environments", "环境", "environment 可数，此处指不同交流场所"),
+    word("powerfully", "有感染力地", "powerful 有力量的 + -ly"), word("consciously", "有意识地", "conscious 有意识的 + -ly"), word("environments", "环境", "environ 围绕 + -ment 名词后缀 → environment；-s 表示多种环境"),
   ], "consciously", "修饰 listening，强调听者主动投入注意力。", "用 What would… be like if…? 请听众想象一种可能，再用 who… 限定参与者。"),
     source: talk("Julian Treasure", "How to speak so that people want to listen", "julian_treasure_how_to_speak_so_that_people_want_to_listen") },
   { ...reading("拖延者大脑里的另一位乘客", [
-    core("Both brains have a Rational Decision-Maker"), modifier("in them,"), logic("but"), core("the procrastinator's brain also has an Instant Gratification Monkey."),
+    core("Both brains have a Rational Decision-Maker"), modifier("in them,"), logic("but"), clause("the procrastinator's brain also has an Instant Gratification Monkey."),
   ], "两种大脑里都有一位理性决策者，但拖延者的大脑还住着一只追求即时满足的猴子。", [
-    word("rational", "理性的", "rational decision 按理由做出的决定"), word("procrastinator", "拖延者", "procrastinate 拖延 + -or 指人"), word("gratification", "满足感", "gratify 使满足 → gratification"),
+    word("rational", "理性的", "拉丁语 ratio 有「理性、道理」义，rational 与 rationality（理性）同族"), word("procrastinator", "拖延者", "procrastinate 拖延 + -or 指人"), word("gratification", "满足感", "gratify 使满足 → gratification"),
   ], "gratification", "在讲者为猴子起的名字中，这个词指愿望得到满足时的愉悦。", "模仿 Both… have…，but… also has…，给两种做法各自的特点起一个形象的名字。"),
     source: talk("Tim Urban", "Inside the mind of a master procrastinator", "tim_urban_inside_the_mind_of_a_master_procrastinator") },
   { ...reading("奖金在哪类任务中奏效", [
-    logic("As long as the task involved only mechanical skill,"), core("bonuses worked"), clause("as they would be expected:"), core("the higher the pay, the better the performance."),
+    logic("As long as"), clause("the task involved"), modifier("only mechanical skill,"), core("bonuses worked"), clause("as they would be expected:"), core("the higher the pay, the better the performance."),
   ], "只要任务只涉及机械性技能，奖金就会按预期起效，报酬越高，表现越好。", [
     word("mechanical", "机械性的", "machine 机器 → mechanical 机械的"), word("bonuses", "奖金", "bonus 的复数为 bonuses"), word("performance", "表现", "perform 执行、表现 + -ance"),
   ], "bonuses", "与基本工资之外的奖励有关，用复数呼应后面的 they。", "先用 As long as… 写出结论适用的条件，再用 the more…，the better… 描述关系。"),
@@ -605,31 +684,41 @@ export const sentences = [
   { ...reading("为什么有些改变留了下来", [
     core("I learned"), clause("that"), logic("when I made small, sustainable changes,"), modifier("things I could keep doing,"), clause("they were more likely to stick."),
   ], "我发现，当我做出幅度小、能持续的改变，也就是那些我可以一直做下去的事，这些改变就更容易成为习惯。", [
-    word("sustainable", "可持续的", "sustain 维持 + -able 能够……的"), word("likely", "可能的", "be likely to do 有可能做"), word("stick", "坚持下来、持续有效", "a habit sticks 表示习惯保持下来"),
+    word("sustainable", "可持续的", "sustain 维持 + -able 能够……的"), word("likely", "可能的", "likely 可能的 → unlikely 不大可能的；likelihood 是表示可能性的名词"), word("stick", "坚持下来、持续有效", "stick 粘住 → sticky 黏的；从黏附的本义可联想到习惯留得住"),
   ], "sustainable", "指能长期维持，和后面的 keep doing 呼应。", "用 I learned that when…，… were more likely to…，写出一次亲身实践得到的规律。"),
     source: talk("Matt Cutts", "Try something new for 30 days", "matt_cutts_try_something_new_for_30_days") },
   { ...reading("给研究结论划出边界", [
     logic("In our data,"), core("grit is usually unrelated,"), clause("or even inversely related,"), core("to measures"), modifier("of talent."),
   ], "在我们的数据中，毅力通常与衡量天赋的指标没有关联，甚至呈负相关。", [
-    word("grit", "毅力", "show grit 表示展现坚持下去的决心"), word("inversely", "反向地", "inverse 相反的 + -ly"), word("measures", "衡量指标", "measure 可指衡量某种特征的指标"),
+    word("grit", "毅力", "grit 毅力 → gritty 坚毅的；加 -y 时双写 t"), word("inversely", "反向地", "inverse 相反的 + -ly"), word("measures", "衡量指标", "measure 衡量、指标 + -s 复数；measurement 表示测量或测量结果"),
   ], "inversely", "表示关联方向相反，用副词修饰 related。", "用 In our data…，or even… 描述观察结果，同时限定结论的适用范围。"),
     source: talk("Angela Lee Duckworth", "Grit: The power of passion and perseverance", "angela_lee_duckworth_grit_the_power_of_passion_and_perseverance") },
   { ...reading("把网络羞辱比作一次传播", [
-    core("I was Patient Zero"), clause("of losing a personal reputation"), logic("on a global scale almost instantaneously."),
+    core("I was Patient Zero"), clause("of losing a personal reputation"), logic("on a global scale"), modifier("almost instantaneously."),
   ], "我像是网络羞辱的首例，个人名誉几乎在一瞬间就在全球范围内毁掉了。", [
-    word("reputation", "名誉", "reputation for… 指以某事著称"), word("global", "全球的", "globe 地球 + -al"), word("instantaneously", "瞬间", "instantaneous 瞬时的 + -ly"),
+    word("reputation", "名誉", "repute 名望、声誉 → reputation 名誉；同族 reputable 表示声誉良好的"), word("global", "全球的", "globe 地球 + -al"), word("instantaneously", "瞬间", "instantaneous 瞬时的 + -ly"),
   ], "reputation", "人们对一个人的评价，可以用 lose one's… 表达名誉受损。", "选一个熟悉领域的形象作比喻，用时间和范围说明它为什么贴切。"),
     source: talk("Monica Lewinsky", "The price of shame", "monica_lewinsky_the_price_of_shame") },
-].map((entry, i) => {
+  ...additionalReadings,
+].map(({ checks, ...entry }, i) => {
   const number = String(i + 1).padStart(2, "0");
   const topicIndex = i < 40 ? Math.floor(i / 5) : 8 + Math.floor((i - 40) / 10);
   const id = "s" + number;
-  const quiz = readingChecks[id].map(({ prompt, choices, explanation }, q) => {
+  const quiz = (checks ?? readingChecks[id]).map(({ prompt, choices, explanation }, q) => {
     const start = (i + q) % choices.length;
     const options = [...choices.slice(start), ...choices.slice(0, start)];
     return { prompt, options, answer: options.indexOf(choices[0]), explanation };
   });
-  return { ...entry, topic: topics[topicIndex], id, quiz, audio: "/studio-audio/w6-sentence-" + number + ".mp3" };
+  const lesson = { ...entry, ...legacyLessons[id] };
+  const representativeOrder = featuredReadings[lesson.pattern].indexOf(id) + 1;
+  return {
+    ...lesson, id, quiz, representative: representativeOrder > 0,
+    representativeOrder: representativeOrder || null,
+    source: entry.source ?? (checks ? { label: "拾阶英语 · 原创例句" } : undefined),
+    topic: entry.topic ?? topics[topicIndex],
+    text: entry.segments.map(segment => segment.text).join(" "),
+    audio: "/studio-audio/w6-sentence-" + number + ".mp3",
+  };
 });
 
 function talk(speaker, title, slug) {

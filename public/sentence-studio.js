@@ -1,5 +1,5 @@
 import { esc, icon } from "./icons.js";
-import { rootFamilies, sentences, syntaxRoles } from "./sentence-data.js";
+import { rootFamilies, sentencePatterns, sentences, syntaxRoles } from "./sentence-data.js";
 import { getAccountScope, getDraft, getState, saveAttempt, saveDraft, saveReview } from "./sync.js";
 import { openStudioCoach } from "./studio-tools.js";
 
@@ -9,33 +9,92 @@ const titleOf = (entry) => entry.title || entry.name;
 const hasReview = (key) => Object.hasOwn(getState().review, key);
 const normalise = (value) => value.trim().toLowerCase().replace(/[.!?]+$/, "");
 const topics = [...new Set(sentences.map((s) => s.topic))];
+const levels = ["四级衔接", "雅思 6.5", "雅思 7.5+"];
+const completed = (s) => Boolean(getState().attempts[keyFor(s.id)]?.completed);
 const gapText = (s) => s.text.replace(new RegExp("\\b" + s.cloze.answer + "\\b", "i"), "______");
 
-function library(section, selection, items) {
-  const reading = section === "read";
+const patternBanks = new Map(sentencePatterns.map(pattern => {
+  const rows = sentences.filter(s => s.pattern === pattern.id);
+  const classics = rows.filter(s => s.representative).sort((a, b) => a.representativeOrder - b.representativeOrder);
+  return [pattern.id, [...classics, ...rows.filter(s => !s.representative)]];
+}));
+const representativeBadge = '<span class="ss-representative" data-ss-representative>典范代表句</span>';
+const readLink = (s) => "#/" + pathFor("read", s.id);
+const rootLink = (s) => "#/" + pathFor("roots", s.id);
+const topicLink = (id, topic = "", level = "") => {
+  const query = new URLSearchParams();
+  if (topic) query.set("topic", topic);
+  if (level) query.set("level", level);
+  return "#/sentences/browse/" + id + (query.size ? "?" + query : "");
+};
+
+// Keep the filters in the hash so going back or reloading restores this exact reading list.
+function readingView(section, item = "") {
+  const [id, search] = item.split("?");
+  if (section === "browse") {
+    const params = new URLSearchParams(search);
+    const topic = topics.includes(params.get("topic")) ? params.get("topic") : "";
+    const level = levels.includes(params.get("level")) ? params.get("level") : "";
+    const bank = sentences.filter(s => (!topic || s.topic === topic) && (!level || s.level === level));
+    const selection = bank.find(s => s.id === id) || bank[0];
+    return { topic, level, bank, selection, link: s => topicLink(s.id, topic, level) };
+  }
+  const requested = section === "read" && sentences.find(s => s.id === id);
+  const patternId = requested?.pattern || (section === "pattern" && id);
+  const pattern = sentencePatterns.find(p => p.id === patternId) || sentencePatterns[0];
+  const bank = patternBanks.get(pattern.id);
+  return { pattern, bank, selection: requested || bank[0], link: readLink };
+}
+
+function browsePanel(view) {
+  const { pattern, topic, level, selection } = view;
+  const patternId = pattern?.id || selection?.pattern || sentencePatterns[0].id;
+  const switches = `<nav class="ss-switch" aria-label="精读浏览方式">
+      <a href="#/${pathFor("pattern", patternId)}" data-ss-browse="pattern"${pattern ? ' aria-current="page"' : ""}>${icon("layers", 16)}按语法结构</a>
+      <a href="${esc(topicLink(selection?.id || "all", topic, level))}" data-ss-browse="topic"${pattern ? "" : ' aria-current="page"'}>${icon("settings", 16)}按话题 / 难度</a>
+    </nav>`;
+  if (!pattern) {
+    const options = (values, selected) => ['<option value="">全部</option>', ...values.map(value =>
+      `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(value)}</option>`)].join("");
+    return `<section class="ss-browse" aria-label="精读筛选">${switches}
+      <div class="ss-filters">
+        <label class="ss-select">话题<select data-ss-topic>${options(topics, topic)}</select></label>
+        <label class="ss-select">难度<select data-ss-level>${options(levels, level)}</select></label>
+      </div></section>`;
+  }
+  return `<section class="ss-browse" aria-label="精读筛选">${switches}
+    <nav class="ss-patterns" aria-label="12 大语法结构">${sentencePatterns.map(p => {
+      const rows = patternBanks.get(p.id);
+      return `<a href="#/${pathFor("pattern", p.id)}" data-ss-pattern="${p.id}"${p === pattern ? ' aria-current="page"' : ""}>
+        <span>${esc(p.name)}</span><small>${rows.length} 句 · 已练 <span data-ss-count="${p.id}">${rows.filter(completed).length}</span></small>
+      </a>`;
+    }).join("")}</nav>
+    <div class="ss-pattern-banner" data-ss-pattern-banner>
+      <div class="ss-pattern-heading"><span lang="en">${esc(pattern.enName)}</span><h2>${esc(pattern.name)}</h2><span class="ss-level">${esc(pattern.difficulty)}</span></div>
+      <dl><div><dt>结构公式</dt><dd>${esc(pattern.formula)}</dd></div>
+      <div><dt>拆句口诀</dt><dd>${esc(pattern.tip)}</dd></div></dl>
+    </div></section>`;
+}
+
+function library(reading, selection, visible, link) {
   const groupLabel = reading ? "精读目录" : "词族目录";
-  const visible = reading ? items.filter((s) => s.topic === selection.topic) : items;
-  const groupSelect = reading ? `<label class="ss-select">主题<select data-ss-topic>
-    ${topics.map((topic) => `<option${topic === selection.topic ? " selected" : ""}>${esc(topic)}</option>`).join("")}
-    </select></label>` : "";
   return `<aside class="studio-library ss-library"><div class="ss-library-head"><h2>${groupLabel}</h2>
     <span class="studio-meta" data-ss-progress></span></div>
-    ${groupSelect}
     <nav class="studio-list ss-list" aria-label="${groupLabel}">${visible.map((s) =>
-      `<a href="#/${pathFor(section, s.id)}"${s === selection ? ' aria-current="page"' : ""}>
-        <span class="ss-number">${s.id.slice(1)}</span><span>${esc(titleOf(s))}</span>
-        <span class="ss-done" data-ss-done="${s.id}">${getState().attempts[keyFor(s.id)]?.completed ? icon("check", 13) : ""}</span>
+      `<a href="${esc(link(s))}"${s === selection ? ' aria-current="page"' : ""}>
+        <span class="ss-number">${s.id.slice(1)}</span><span>${esc(titleOf(s))}${s.representative ? representativeBadge : ""}</span>
+        <span class="ss-done" data-ss-done="${s.id}" aria-label="${completed(s) ? "已练" : ""}">${completed(s) ? icon("check", 13) : ""}</span>
       </a>`).join("")}</nav>
     <label class="ss-select ss-compact">${reading ? "选句" : "选词族"}<select data-ss-item>
-      ${visible.map((s) => `<option value="${s.id}"${s === selection ? " selected" : ""}>${s.id.slice(1)} · ${esc(titleOf(s))}</option>`).join("")}
+      ${visible.map((s) => `<option value="${s.id}"${s === selection ? " selected" : ""}>${s.id.slice(1)} · ${s.representative ? "典范代表句 · " : ""}${esc(titleOf(s))}</option>`).join("")}
     </select></label></aside>`;
 }
 
-function pager(items, item, section) {
+function pager(items, item, link, unit) {
   const i = items.indexOf(item), prev = items[i - 1], next = items[i + 1];
   return `<nav class="studio-section ss-pager" aria-label="切换练习">
-    ${prev ? `<a href="#/${pathFor(section, prev.id)}">${icon("left", 15)} 上一${section === "read" ? "句" : "组"}</a>` : ""}
-    ${next ? `<a href="#/${pathFor(section, next.id)}" class="ss-next">下一${section === "read" ? "句" : "组"} · ${esc(titleOf(next))} ${icon("right", 15)}</a>` : ""}
+    ${prev ? `<a href="${esc(link(prev))}">${icon("left", 15)} 上一${unit}</a>` : ""}
+    ${next ? `<a href="${esc(link(next))}" class="ss-next">下一${unit} · ${esc(titleOf(next))} ${icon("right", 15)}</a>` : ""}
     </nav>`;
 }
 
@@ -51,16 +110,19 @@ function choiceField(q, index, label) {
     <div class="ss-result" data-ss-feedback="${index}" role="status"></div></fieldset>`;
 }
 
-function sentenceSheet(s) {
+function sentenceSheet(s, view) {
   const key = keyFor(s.id);
+  const pattern = sentencePatterns.find(p => p.id === s.pattern);
+  const patternHref = "#/" + pathFor("pattern", s.pattern);
   const source = s.source && (s.source.url
     ? `<a href="${esc(s.source.url)}" target="_blank" rel="noopener noreferrer">${esc(s.source.label)} ↗</a>`
     : esc(s.source.label));
   return `<article class="studio-sheet ss-sheet">
     <section class="studio-section">
-      <div class="ss-position"><span class="studio-chip">${esc(s.topic)}</span><span class="studio-meta">精读 ${s.id.slice(1)} / ${sentences.length}</span></div>
+      <div class="ss-position"><div class="ss-tags"><span class="studio-chip">${esc(s.topic)}</span><span class="ss-level">${esc(s.level)}</span>${s.representative ? representativeBadge : ""}</div>
+        <span class="studio-meta">${view.pattern ? "本类" : "当前列表"} ${view.bank.indexOf(s) + 1} / ${view.bank.length}</span></div>
       <h2>${esc(s.title)}</h2>
-      ${source ? `<p class="studio-note">${s.source.url ? "演讲原句" : "真题来源"} · ${source}</p>` : ""}
+      ${source ? `<p class="studio-note">来源 · ${source}</p>` : ""}
       <div class="studio-actions ss-reading-actions">
         <button type="button" data-ss-mode="original" aria-pressed="true">原句阅读</button>
         <button type="button" data-ss-mode="syntax" aria-pressed="false">彩色解剖</button>
@@ -72,6 +134,11 @@ function sentenceSheet(s) {
           `<li class="ss-span ss-${role}">${label}</li>`).join("")}</ul></div>
       <div data-ss-reading><audio controls preload="metadata" src="${s.audio}" aria-label="${esc(s.title)}朗读"></audio>
         <details class="ss-translation"><summary>查看译文</summary><p>${esc(s.translation)}</p></details>
+        <section class="ss-skeleton" data-ss-skeleton>
+          <h3>句式骨架与代表性点拨</h3>
+          ${location.hash === patternHref ? "" : `<a class="ss-pattern-link" href="${patternHref}">${esc(pattern.name)} ${icon("right", 13)}</a>`}
+          <p class="ss-sentence-formula">${esc(s.formula)}</p><p>${esc(s.whyRepresentative)}</p>
+        </section>
       </div>
       <div data-ss-test hidden>
         <form class="ss-quiz" data-ss-cloze>
@@ -80,7 +147,7 @@ function sentenceSheet(s) {
             <button class="btn green" type="submit">核对答案</button></div>
           <div data-ss-result class="ss-result" role="status"></div>
         </form>
-        ${choiceField(s.quiz[0], 1, "2. 主干与指代")}
+        ${choiceField(s.quiz[0], 1, "2. 主干与结构辨认")}
         ${choiceField(s.quiz[1], 2, "3. 语境同替")}
         <button type="button" data-ss-reset-quiz hidden>遮住三题答案，再测一次</button>
       </div>
@@ -96,7 +163,7 @@ function sentenceSheet(s) {
       <textarea id="ss-imitation" rows="3" maxlength="3000" lang="en" placeholder="Try the same structure in a new setting…">${esc(getDraft(key + ":imitation") || "")}</textarea>
       <div class="studio-actions ss-compose"><button type="button" class="btn" data-ss-coach>${icon("spark", 15)} 送至 AI 私教点评</button>
         <span class="studio-meta" role="status" data-ss-draft-status></span></div>
-    </section>${pager(sentences, s, "read")}</article>`;
+    </section>${pager(view.bank, s, view.link, "句")}</article>`;
 }
 
 function rootSheet(f) {
@@ -115,34 +182,54 @@ function rootSheet(f) {
       <span class="studio-meta" data-ss-mastery></span></div>
       ${f.quiz.map((q, i) => choiceField(q, i, i + 1)).join("")}
       <button type="button" data-ss-reset-roots hidden>遮住答案，重新自测</button>
-    </section>${pager(rootFamilies, f, "roots")}</article>`;
+    </section>${pager(rootFamilies, f, rootLink, "组")}</article>`;
 }
 
 export function mountSentenceStudio(container, { section, item } = {}) {
   const isRoot = section === "roots";
-  section = isRoot ? "roots" : "read";
-  const items = isRoot ? rootFamilies : sentences;
-  const selection = items.find((entry) => entry.id === item) || items[0];
-  const choiceOffset = isRoot ? 0 : 1;
-  const total = selection.quiz.length + choiceOffset;
-  const key = keyFor(selection.id), route = pathFor(section, selection.id);
+  const view = isRoot
+    ? { bank: rootFamilies, selection: rootFamilies.find(f => f.id === item) || rootFamilies[0], link: rootLink }
+    : readingView(section, item);
+  const { bank, selection, link } = view;
   const scope = getAccountScope(), abort = new AbortController();
   const opts = { signal: abort.signal };
-  const record = () => getState().attempts[key] || {};
   const select = (s) => container.querySelector(s);
-  let mode = "original", draftTimer;
-  const answers = () => record().answers || {};
-  let visibleAnswers = Object.fromEntries(Object.entries(answers()).map(([i, a]) => [i, a.value]));
-  let showClozeResult = Boolean(answers()[0]?.submitted);
   container.innerHTML = `<div class="studio-room ss-room"><header class="studio-head">
-    <h1>长难句精读与词根词族工坊</h1><p>从四级衔接句读到雅思真题和 TED 演讲，用三道微测检验词义、主干与同义表达。</p></header>
+    <h1>长难句精读与词根词族工坊</h1><p>从四级衔接到雅思学术阅读，沿 12 大语法结构练习拆句、听读与仿写。</p></header>
     <nav class="studio-tabs" aria-label="句法与词族练习">
       <a href="#/sentences/read" ${isRoot ? "" : 'aria-current="page"'}>${icon("book", 17)} 长难句精读 · ${sentences.length}</a>
       <a href="#/sentences/roots" ${isRoot ? 'aria-current="page"' : ""}>${icon("layers", 17)} 词根族谱 · 24</a></nav>
-    <div class="studio-layout">${library(section, selection, items)}${isRoot ? rootSheet(selection) : sentenceSheet(selection)}</div></div>`;
+    ${isRoot ? "" : browsePanel(view)}
+    ${selection ? `<div class="studio-layout">${library(!isRoot, selection, bank, link)}${isRoot ? rootSheet(selection) : sentenceSheet(selection, view)}</div>`
+      : `<div class="studio-sheet ss-empty"><h2>当前组合暂无例句</h2><a href="${topicLink("all")}">查看全部长难句 ${icon("arrow", 15)}</a></div>`}</div>`;
+  function filterReadings() {
+    const topic = select("[data-ss-topic]").value, level = select("[data-ss-level]").value;
+    const matches = s => (!topic || s.topic === topic) && (!level || s.level === level);
+    const next = selection && matches(selection) ? selection : sentences.find(matches);
+    location.hash = topicLink(next?.id || "all", topic, level);
+  }
+  select("[data-ss-topic]")?.addEventListener("change", filterReadings, opts);
+  select("[data-ss-level]")?.addEventListener("change", filterReadings, opts);
+  if (!selection) return () => abort.abort();
+
+  const choiceOffset = isRoot ? 0 : 1;
+  const total = selection.quiz.length + choiceOffset;
+  const key = keyFor(selection.id), route = pathFor(isRoot ? "roots" : "read", selection.id);
+  const record = () => getState().attempts[key] || {};
+  const answers = () => record().answers || {};
+  let mode = "original", draftTimer;
+  let visibleAnswers = Object.fromEntries(Object.entries(answers()).map(([i, a]) => [i, a.value]));
+  let showClozeResult = Boolean(answers()[0]?.submitted);
+
+  const activeChip = select('[data-ss-pattern][aria-current="page"]');
+  if (activeChip && activeChip.offsetLeft + activeChip.offsetWidth > activeChip.parentElement.clientWidth)
+    activeChip.parentElement.scrollLeft = activeChip.offsetLeft;
 
   function updateProgress() {
-    select("[data-ss-progress]").textContent = "已练 " + items.filter((s) => getState().attempts[keyFor(s.id)]?.completed).length + " / " + items.length;
+    const count = bank.filter(completed).length;
+    select("[data-ss-progress]").textContent = "已练 " + count + " / " + bank.length;
+    if (view.pattern)
+      select('[data-ss-count="' + view.pattern.id + '"]').textContent = count;
     const marker = select('[data-ss-done="' + selection.id + '"]');
     if (record().completed && marker) {
       marker.innerHTML = icon("check", 13);
@@ -253,12 +340,9 @@ export function mountSentenceStudio(container, { section, item } = {}) {
   }, opts);
   field?.addEventListener("blur", flushDraft, opts);
   window.addEventListener("pagehide", flushDraft, opts);
-  select("[data-ss-topic]")?.addEventListener("change", (event) => {
-    const first = sentences.find((s) => s.topic === event.target.value);
-    if (first) location.hash = "#/" + pathFor("read", first.id);
-  }, opts);
   select("[data-ss-item]").addEventListener("change", (event) => {
-    location.hash = "#/" + pathFor(section, event.target.value);
+    const next = bank.find(s => s.id === event.target.value);
+    if (next) location.hash = link(next);
   }, opts);
   container.addEventListener("click", (event) => {
     const b = event.target.closest("button");
@@ -315,6 +399,7 @@ export function mountSentenceStudio(container, { section, item } = {}) {
   choiceFeedback();
   if (!isRoot) select("#ss-answer").value = answers()[0]?.value || "";
   updateProgress();
+  if (section === "read" && item === selection.id) select(".ss-sheet").scrollIntoView({ block: "start" });
   return () => {
     flushDraft();
     abort.abort();

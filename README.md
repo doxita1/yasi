@@ -82,11 +82,13 @@
 
 | 入口 | 练习 | 本地教研参考 |
 | --- | --- | --- |
-| `#/sentences` | 10 个主题、60 句精读、24 组词根。四级衔接与 TED 句式各 10 句。每句练词汇挖空、主干或指代、语境同替，共 180 道微测。 | 《100个句子记完7000个雅思单词》、Word Power Made Easy、田静语法讲义、各条所列演讲 |
+| `#/sentences` | 12 类语法结构，每类 9 句，共 108 句、324 道微测。可按 10 个话题与 3 档难度组合筛选，另有 24 组词根。 | 田静《雅思基础语法》配套讲义、《100个句子记完7000个雅思单词》、Word Power Made Easy、随句标注的剑雅及 TED 材料 |
 | `#/realenglish` | 18 个双边议题、84 条情境表达、12 组对话。记录自己的立场，或遮住 B 角台词开口跟读。 | Taking Sides 系列、Simon 的 Ideas for IELTS Topics、English Conversation、Golden Idioms for Speaking |
 | `#/translation` | 80 道汉译英。L0 四级夯实 16 句，L1 职场生活 22 句，L2 核心论证 26 句，L3 学术复杂句 16 句。每题可逐级看提示，核对词伙后对照错句、错因、参考译文与 7+ 拓展写法。 | 《100句翻译》及答案、《顾家北手把手教你雅思词伙》2.0 版 |
 
-练习与讲解由站内编写，精读中的演讲短引随句标注出处。Ctrl+K 可以直接打开单句、词根、议题或对话。学习报告汇总本账号的完成进度。
+Wave 14 的精读默认按语法结构浏览。点类别可查看结构公式、拆句口诀和已练进度，目录顶部的「典范代表句」适合先读。每句均可在原句、四色解剖与三题微测之间切换，并对照本句骨架、代表性点拨与核心词构词。九句综合训练各有 40–60 个英文词。「按话题 / 难度」可选「四级衔接」「雅思 6.5」「雅思 7.5+」，其中分数是本站练习难度标签。
+
+新增的 `s61` 至 `s108` 是根据教材拆句与词汇教学方法编写的原创练习。已有剑雅原句、TED 短引保留随句出处。`#/sentences/read/s01` 至 `#/sentences/read/s60` 及旧学习记录继续可用。按 Ctrl+K 输入「独立主格」可进入结构分类，输入句子编号（如 `s108`）、英文原句、中文译文或标题可打开单句。学习报告汇总本账号的完成进度。
 
 ## 本地运行
 
@@ -104,7 +106,7 @@ Wave 1 音频已随站打包。维护者可在装有英语 System.Speech 桌面�
 
 Wave 11 使用同一 Windows 语音引擎。运行 `node scripts/generate-ted-audio.mjs` 可从英文训练稿重建 14 个 48 kbps 单声道 MP3。听力的段落和逐句起点写入 `public/input-audio/marks.json`，阅读段落起点写入 `public/ted-audio/marks.json`。时间点按各句段调速后的实际 PCM 样本数累计。运行 `node scripts/generate-ted-audio.mjs --verify` 会逐文件完整解码，核对稿件、时间轴和 MP3 指纹，并检查总量不超过 14 MB。校验可跨平台运行，使用 FFmpeg 及同目录的 FFprobe，也可分别设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。
 
-同一环境下运行 `node scripts/generate-wave6-audio.mjs` 可为 `public/studio-audio/` 增量合成缺失或文本变化的录音。音频库共 272 段，包括本次新增的 32 段译文和 20 段精读。加 `--force` 可重新合成全库，`--verify` 可核对文本及文件指纹、逐帧验证 48 kbps 单声道 MP3，并检查 18.5 MB 总量上限。
+同一环境下运行 `node scripts/generate-wave6-audio.mjs` 可为 `public/studio-audio/` 增量合成缺失或文本变化的录音。音频库共 320 段，其中 108 段为精读朗读。Wave 14 新增 `w6-sentence-61.mp3` 至 `w6-sentence-108.mp3`。加 `--force` 可重新合成全库，`--verify` 可核对文本及文件指纹、逐帧验证 48 kbps 单声道 MP3，并检查 20.5 MB（20,500,000 字节）总量上限。
 
 三轮模考共含 12 段本地录音、120 道听力题和 240 道 A/G 类阅读题。更新模考听力原文后，运行 `node scripts/generate-audio.mjs` 生成缺少的 MP3 和音频清单，再用 `node scripts/generate-audio.mjs --verify` 校验。
 

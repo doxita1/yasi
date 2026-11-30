@@ -12,7 +12,7 @@ import { translations } from "../public/translation-data.js";
 
 const destination = fileURLToPath(new URL("../public/studio-audio/", import.meta.url));
 const sampleRate = 22050;
-const budget = 18_500_000;
+const budget = 20_500_000;
 const narration = (url, text) => ({ url, turns: [["Reader", text]], rate: 0 });
 export const studioAudioJobs = [
   ...sentences.map(s => narration(s.audio, s.text)),
@@ -21,7 +21,7 @@ export const studioAudioJobs = [
   ...dialogues.map(d => ({ id: d.id, url: d.audio, turns: d.turns.map(t => [t.role, t.en]), rate: 0 })),
   ...translations.map(t => narration(t.audio, t.reference)),
 ];
-assert.equal(studioAudioJobs.length, 272);
+assert.equal(studioAudioJobs.length, 320);
 assert.equal(new Set(studioAudioJobs.map(j => j.url)).size, studioAudioJobs.length);
 for (const { url, turns } of studioAudioJobs) {
   assert.match(url, /^\/studio-audio\/w6-[a-z0-9-]+\.mp3$/);

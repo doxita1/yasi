@@ -9,7 +9,7 @@ import { cet4GrammarUnits } from "./cet4-grammar.js";
 import { grammarDrills, drillLevels } from "./grammar-drills.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
-import { sentences, rootFamilies } from "./sentence-data.js";
+import { sentences, sentencePatterns, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations, translationLevels } from "./translation-data.js";
 import { loadRealExamIndex, studioSections } from "./training-catalog.js";
@@ -71,13 +71,20 @@ export function buildStudyIndex() {
   for (const w of writingBank("all")) add("writing", "0/" + w.id, w.title, w.prompt, kindLabels[w.kind]);
   for (const s of speakingBank()) add("speaking", "0/" + s.id, s.title, s.cue, s.topic + " " + s.category);
   for (const u of units) add("materials", u.id, u.name, u.words, u.category + " " + u.transfer);
-  add("sentences", "", "长难句精读与词根词族工坊", "句法解剖、词根溯源与仿写",
+  add("sentences", "", "长难句精读与词根词族工坊", "12 大语法结构 · 句法解剖、词根溯源与仿写",
     "100个句子记完7000个雅思单词 Word Power Made Easy 词根联想记忆法");
   add("realenglish", "", "真实英语思辨与地道表达馆", "议题对谈、习语自测与角色扮演",
     "Taking Sides Simon Ideas for IELTS Topics Golden Idioms English Conversation");
   add("translation", "", "顾家北式汉译英与词伙造句馆", "三级提示、词伙核对与译文润色", "100句翻译 顾家北词伙");
-  for (const s of sentences) add("sentences", "read/" + s.id, s.title, s.text,
-    [s.topic, s.translation, s.source?.label, "长难句精读 三题微测", ...s.words.map(w => w.term)].join(" "));
+  for (const pattern of sentencePatterns) {
+    add("sentences", "pattern/" + pattern.id, pattern.name, pattern.formula,
+      [pattern.id, pattern.enName, pattern.tip, "长难句语法结构"].join(" "));
+    for (const s of sentences.filter(s => s.pattern === pattern.id)) {
+      add("sentences", "read/" + s.id, s.title, s.text,
+        [s.id, s.topic, s.level, pattern.name, pattern.enName, pattern.id, s.formula, s.translation,
+          s.source?.label, s.representative ? "典范代表句" : "", "长难句精读 三题微测", ...s.words.map(w => w.term)].join(" "));
+    }
+  }
   for (const r of rootFamilies) add("sentences", "roots/" + r.id, r.name, r.origin,
     "词根词族 " + r.name.replaceAll(" ", "") + " " + r.words.map(w => w.term + " " + w.meaning).join(" "));
   for (const d of debates) add("realenglish", "debates/" + d.id, d.title, d.question,
@@ -100,7 +107,7 @@ export function searchStudyIndex(index, query) {
   for (const entry of index) {
     if (!words.every((w) => entry.terms.includes(w))) continue;
     let rank = 4;
-    if (entry.name === q || normalize(entry.detail) === q) rank = 0;
+    if (entry.name === q || entry.href.endsWith("/" + q) || normalize(entry.detail) === q) rank = 0;
     else if (entry.name.startsWith(q)) rank = 1;
     else if (entry.name.includes(q)) rank = 2;
     else if (normalize(entry.detail).includes(q)) rank = 3;
