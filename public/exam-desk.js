@@ -6,8 +6,11 @@ import { grammarUnits } from "./advanced-grammar.js";
 import { units } from "./material-lessons.js";
 import { trainingCounts, outputTitle, studioSections } from "./training-catalog.js";
 import { scenarios } from "./lesson-scenarios.js";
-import { getAccountScope, getState, saveAttempt, saveDraft, getDraft, saveReview, subscribe } from "./sync.js";
+import { getAccountScope, getState, saveAttempt, saveDraft, getDraft, subscribe } from "./sync.js";
 import { buildSmartPlan, objectiveScore } from "./smart-planner.js";
+import { paperExpressHtml, trainingOverviewHtml, bindHomeLibrary } from "./home-library.js";
+import { warmupPanel, roadmapPanel, discoveryPanel, bindHomeWidgets } from "./home-widgets.js";
+export { trainingOverviewHtml };
 export { objectiveScore };
 export const studyDays = weekTitles.length * 6;
 const LIMIT = studyDays;
@@ -183,32 +186,6 @@ export function currentStudyDay() {
     LIMIT
   );
 }
-export function trainingOverviewHtml() {
-  const c = trainingCounts;
-  const metrics = [
-    ["headwords", "words", "核心词头 / 总词库", c.headwords + " / " + c.words],
-    ["listening", "listening", "听力套数", c.listening],
-    ["reading", "reading", "阅读篇数", c.reading],
-    ["grammar", "accuracy", "语法单元 / 阶梯题", c.grammar + " / " + c.grammarDrills],
-    ["writing", "writing", "写作题数", c.writing],
-    ["speaking", "speaking", "口语话题", c.speaking],
-    ["materials", "materials", "资料工作坊", c.materials],
-    ["mocks", "mocks", "模考轮数", c.mocks],
-    ["pastpapers", "pastpapers", "剑雅真题套数", c.pastpapers ?? "…"],
-    ["sentences", "sentences", "长难句精读", c.sentences],
-    ["roots", "sentences/roots", "词根族谱", c.roots],
-    ["debates", "realenglish/debates", "思辨议题", c.debates],
-    ["idioms", "realenglish/idioms", "地道表达", c.idioms],
-    ["dialogues", "realenglish/dialogues", "情景对话", c.dialogues],
-    ["translation", "translation", "阶梯汉译英", c.translation],
-  ];
-  return '<section class="panel trainingInventory"><h2 class="cardTitle">站内训练资源总览</h2><div>' +
-    metrics.map(([key, path, label, count]) =>
-      '<a data-training="' + key + '" href="#/' + path + '"><span>' + label +
-      '</span><b>' + count + '</b></a>'
-    ).join("") + '</div><p>写作含 ' + c.independentWriting + ' 道独立题与 ' +
-    (c.writing - c.independentWriting) + ' 道每周配题，A / G 类共用题只计一次。</p></section>';
-}
 const extensionPaths = [
   ["sentences", "layers", "长难句与词根", "拆解句法，在词根家族里记词。", "vocab"],
   ["realenglish", "globe", "真实英语思辨馆", "听对立观点，练习地道回应。", "exam"],
@@ -323,18 +300,6 @@ function deskChecklist(tasks) {
     </li>`).join("")}</ol>`;
 }
 
-function deskQuote(quote) {
-  const saved = Boolean(getState().review[quote.reviewKey]);
-  return `<div class="deskQuoteTop"><h2 class="cardTitle">每日一句地道表达</h2>
-      <span class="deskQuoteMark" aria-hidden="true">“</span></div>
-    <blockquote><p lang="en">${esc(quote.text)}</p><footer>${quote.word !== quote.text ? '<b lang="en">' + esc(quote.word) + "</b> · " : ""}${esc(quote.meaning)}</footer></blockquote>
-    <a class="deskQuoteSource" href="${esc(quote.href)}">${esc(quote.source)} · 去练习 ${icon("arrow", 13)}</a>
-    <div class="deskQuoteActions"><button type="button" class="deskQuietBtn" data-desk-play aria-pressed="false">${icon("play", 12)} 播放朗读</button>
-      <button type="button" class="deskQuietBtn" data-desk-save ${saved ? "disabled" : ""}>${icon(saved ? "check" : "stack", 14)} ${saved ? "已收藏到复习本" : "收藏到复习本"}</button>
-      <audio preload="none" src="${esc(quote.audio)}" data-desk-audio></audio></div>
-    <span class="deskAudioStatus" data-desk-audio-status role="status"></span>`;
-}
-
 function pathCards(paths) {
   return `<div class="deskPaths">${paths.map(([route, glyph, name, detail, tint]) =>
     `<a class="panel deskPath" href="#/${route}"><span class="tileIcon ${tint}">${icon(glyph, 20)}</span>
@@ -355,19 +320,26 @@ function weekCard(day) {
       ${aLink("day/" + Math.min(day + 1, LIMIT), "学习下一天 " + icon("right", 13), "miniAction")}</div></section>`;
 }
 
+function mistakeCountText(review) {
+  const cases = Object.values(review).filter(entry => entry.labRoute && !entry.savedExpression).length;
+  return cases ? "已收录 " + cases + " 条待复盘的考点。" : "读听练习和首页热身的错题会收在这里。";
+}
+
 export function deskHtml() {
   const snapshot = dailyDesk(), pending = resumeList(), store = getState();
   const day = currentStudyDay();
   const sync = { synced: "进度已同步", pending: "等待同步", offline: "待联网同步", local: "本机保存", "storage-error": "存储异常" }[store.syncStatus] || "正在同步";
-  const cases = Object.values(store.review).filter((entry) => entry.labRoute && !entry.savedExpression).length;
   const submitted = attempts().filter((a) => a.labRoute && !a.planTransfer && a.completed);
   const { correct, graded } = totalScore(submitted);
   return `<header class="pageHead deskHeader"><div><span class="eyebrow">IELTS STUDY DESK</span><h1>雅思备考工作台</h1></div>
     <div class="deskHeaderActions">${aLink("plan", icon("settings", 15) + " 智能计划", "miniAction")}
       <span class="syncPill" id="syncStatus"><i class="dot"></i> ${sync}</span></div></header>
-    <div class="deskLayout"><section class="deskBanner trainingHero" data-desk-banner>${deskBanner(snapshot, pending)}</section>
-      <div class="deskDaily"><section class="panel deskTodo" data-desk-tasks>${deskChecklist(snapshot.tasks)}</section>
-        <section class="panel deskQuote" data-desk-quote>${deskQuote(snapshot.plan.quote)}</section></div>
+    <div class="deskLayout"><div class="deskOpening"><section class="deskBanner trainingHero" data-desk-banner>${deskBanner(snapshot, pending)}</section>
+        ${warmupPanel}</div>
+      ${roadmapPanel}
+      <div class="deskPractice"><section class="panel deskTodo" data-desk-tasks>${deskChecklist(snapshot.tasks)}</section>
+        ${paperExpressHtml()}</div>
+      ${discoveryPanel}
       <section><div class="deskSectionHead"><h2 class="cardTitle">雅思四科训练</h2>
         ${aLink("mocks", trainingCounts.mocks + " 轮模拟考试 " + icon("right", 14), "miniAction")}</div>${pathCards(actions)}</section>
       <section><div class="deskSectionHead"><h2 class="cardTitle">英语拓展与私教工坊</h2></div>${pathCards(extensionPaths)}</section>
@@ -376,7 +348,7 @@ export function deskHtml() {
         <div class="paperOptions">${button("words/start", "开始练词", true)}${aLink("words/errors", "单词错题本 →", "miniAction")}${aLink("words/all", "浏览词库 →", "miniAction")}</div>
       </div></section><section class="panel sideCard"><div class="sideCardHead"><h2 class="cardTitle">错题与薄弱点</h2>${icon("target", 18)}</div>
         <p class="pageNote">专项客观题正确率 <b>${graded ? Math.round(100 * correct / graded) + "%" : "—"}</b> · 已交专项 ${submitted.length} 次</p>
-        <p class="pageNote">${cases ? "已收录 " + cases + " 条待复盘的考点。" : "在读听练习中交卷后，可以回到原题核对证据。"}</p>
+        <p class="pageNote" data-desk-mistake-count>${mistakeCountText(store.review)}</p>
         <div class="deskWeekActions">${aLink("mistakes", "进入雅思错题本 " + icon("arrow", 14), "miniAction")}${aLink("report", "查看学习报告 " + icon("arrow", 14), "miniAction")}</div></section></div>
       <div class="deskDaily">${pacingHtml(day, dayPlan(day))}${weekCard(day)}</div>
       ${pending.length ? `<section class="panel sideCard"><h2 class="cardTitle">未完成的练习</h2>
@@ -389,28 +361,23 @@ export function bindDesk(container) {
   const unbindPacing = bindPacing(container, dayPlan);
   const events = new AbortController(), options = { signal: events.signal };
   const select = (s) => container.querySelector(s);
-  let date = actualDate(), midnightTimer;
+  let date = actualDate(), midnightTimer, widgets;
   const refresh = () => {
     const snapshot = dailyDesk();
     select("[data-desk-banner]").innerHTML = deskBanner(snapshot, resumeList());
     select("[data-desk-tasks]").innerHTML = deskChecklist(snapshot.tasks);
-    if (date !== snapshot.plan.today) {
-      select("[data-desk-audio]").pause();
-      select("[data-desk-quote]").innerHTML = deskQuote(snapshot.plan.quote);
-      date = snapshot.plan.today;
-    }
+    date = snapshot.plan.today;
+    widgets.refresh();
   };
-  const updateAudioButton = () => {
-    const playing = !select("[data-desk-audio]").paused;
-    const button = select("[data-desk-play]");
-    button.setAttribute("aria-pressed", String(playing));
-    button.innerHTML = icon(playing ? "headphones" : "play", 12) + (playing ? " 暂停朗读" : " 播放朗读");
-  };
+  widgets = bindHomeWidgets(container, { today: actualDate, readChoices, rememberChoices, signal: events.signal, onReview: refresh });
+  const refreshLibrary = bindHomeLibrary(container, getState, widgets.setExamIndex);
   const settingsKey = (p) => JSON.stringify([p.planMode, p.planStartDate, p.examDate, p.focusSkills, p.startDate, p.track, p.targetBand, p.minBand, p.dailyMinutes]);
   let profile = getState().profile, key = settingsKey(profile);
   const unsubscribe = subscribe((state) => {
+    refreshLibrary();
+    select("[data-desk-mistake-count]").textContent = mistakeCountText(state.review);
     const nextKey = settingsKey(state.profile);
-    if (nextKey === key) return;
+    if (nextKey === key) { widgets.refresh(); return; }
     const pace = select("[data-pace-day]");
     if (profile.track !== state.profile.track || Number(pace.querySelector("[data-pace]").value) !== state.profile.dailyMinutes) {
       const day = Number(pace.dataset.paceDay);
@@ -426,15 +393,11 @@ export function bindDesk(container) {
     midnightTimer = setTimeout(() => { refresh(); scheduleNextDay(); }, Math.max(1, midnight - Date.now()));
   }
   scheduleNextDay();
-  for (const type of ["play", "pause", "ended"])
-    container.addEventListener(type, (e) => {
-      if (e.target.matches("[data-desk-audio]")) updateAudioButton();
-    }, { signal: events.signal, capture: true });
-  container.addEventListener("click", async (event) => {
+  container.addEventListener("click", (event) => {
     const control = event.target.closest("button, a");
-    if (!control?.matches("[data-desk-shuffle], [data-enter-task], [data-desk-play], [data-desk-save]")) return;
+    if (!control?.matches("[data-desk-shuffle], [data-enter-task]")) return;
     if (date !== actualDate()) refresh();
-    const { tasks, plan, choices } = dailyDesk();
+    const { tasks, choices } = dailyDesk();
     if (control.hasAttribute("data-enter-task")) {
       const slot = tasks.findIndex((t) => t.id === control.dataset.enterTask);
       if (slot >= 0) {
@@ -442,26 +405,10 @@ export function bindDesk(container) {
         choices.entered.push({ slot, task: tasks[slot] });
         rememberChoices(choices);
       }
-    } else if (control.hasAttribute("data-desk-shuffle")) {
+    } else {
       rememberChoices({ ...choices, batch: choices.batch + 1, entered: [] });
       refresh();
       select("[data-desk-shuffle]").focus({ preventScroll: true });
-    } else if (control.hasAttribute("data-desk-save")) {
-      const q = plan.quote;
-      if (!getState().review[q.reviewKey]) saveReview(q.reviewKey, {
-        word: q.word, meaning: q.meaning, example: q.example, category: q.source,
-        blockId: "vocab", labRoute: q.href.slice(2), due: now(), savedExpression: true,
-      });
-      control.innerHTML = icon("check", 14) + " 已收藏到复习本";
-      control.disabled = true;
-      refresh();
-    } else {
-      const audio = select("[data-desk-audio]");
-      const status = select("[data-desk-audio-status]");
-      if (!audio.paused) { audio.pause(); return; }
-      status.textContent = "";
-      try { await audio.play(); }
-      catch { if (audio.isConnected) status.textContent = "朗读暂时无法播放，请再试一次。"; }
     }
   }, options);
   container.addEventListener("change", (event) => {
@@ -482,7 +429,6 @@ export function bindDesk(container) {
     unsubscribe();
     events.abort();
     unbindPacing();
-    select("[data-desk-audio]")?.pause();
   };
 }
 export function mountStudyDay(container, n) {

@@ -3,26 +3,15 @@ import { loadRealExamIndex } from "./training-catalog.js";
 import { getState } from "./sync.js";
 import { mountObjective } from "./real-exams-workspace.js";
 import { mountWriting, mountSpeaking } from "./real-exams-output.js";
+import { assetPath, loadShard, paperKey, paperRoute, paperTitle, skills } from "./real-exams-index.js";
+export { assetPath, paperKey, paperRoute, paperTitle, skills };
 
-export const skills = {reading:"阅读", listening:"听力", writing:"写作", speaking:"口语"};
 const symbols = {reading:"book", listening:"headphones", writing:"pen", speaking:"mic"};
-export const assetPath = path => path.startsWith("/real-exams/") ? path : "/real-exams/" + path;
 export const figures = item => (item.figures?.length ? item.figures : item.figure ? [item.figure] : []).map((path, i) =>
   `<a class="re-figure" href="${esc(assetPath(path))}" target="_blank" rel="noopener">
     <img src="${esc(assetPath(path))}" loading="lazy" alt="原书题面或插图 ${i + 1}，点击查看大图"></a>`).join("");
-export const paperKey = (book, test, skill) => `pastpaper:${book}:${test}:${skill}`;
 export const back = '<a class="re-back" href="#/pastpapers">← 剑雅真题库</a>';
-export const paperRoute = (book, number, skill) => `pastpapers/${book.id}/${number}/${skill}`;
-export const paperTitle = (book, testNo, skill) => `剑${book.number} ${book.category} · Test ${testNo} · ${skills[skill]}`;
 const filters = {category:"", number:"", skill:"", search:""};
-const shards = new Map();
-function loadShard(path) {
-  if (!shards.has(path)) shards.set(path, fetch(assetPath(path)).then(response => {
-    if (!response.ok) throw Error("无法读取分片");
-    return response.json();
-  }).catch(error => { shards.delete(path); throw error; }));
-  return shards.get(path);
-}
 function titleBlock(title, sub = "") {
   return `<header class="pageHead"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div></header>`;
 }

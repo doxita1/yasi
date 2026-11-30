@@ -21,7 +21,8 @@ import {
   trainingOverviewHtml,
   studyDays,
 } from "./exam-desk.js";
-import { trainingCounts, studioSections, loadRealExamCounts } from "./training-catalog.js";
+import { trainingCounts, studioSections } from "./training-catalog.js";
+import { bindHomeLibrary } from "./home-library.js";
 import { minutesFor } from "./pacing.js";
 import { skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart } from "./progress.js";
 import { buildSmartPlan } from "./smart-planner.js";
@@ -582,6 +583,7 @@ async function render() {
         dispose = mountInputLab(main, {
           mode: page,
           week: a,
+          study: b === "study",
           question: /^q\d+$/.test(b || "") ? Number(b.slice(1)) - 1 : undefined,
           attemptKey: attemptId ? decodeURIComponent(attemptId) : undefined,
           track: curTrack(),
@@ -649,13 +651,8 @@ async function render() {
           : page === "report"
             ? report()
             : deskHtml();
-    if (page === "home") dispose = bindDesk(main);
-    if (main.querySelector('[data-training="pastpapers"]')) {
-      loadRealExamCounts().then(() => {
-        if (run !== version) return;
-        main.querySelector('[data-training="pastpapers"] b').textContent = trainingCounts.pastpapers;
-      }).catch(() => {});
-    }
+    if (main.querySelector("[data-desk-banner]")) dispose = bindDesk(main);
+    else if (main.querySelector(".trainingInventory")) void bindHomeLibrary(main, getState);
     if (page === "report") {
       main
         .querySelector(".column")

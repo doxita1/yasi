@@ -110,7 +110,7 @@ function readingCard(set) {
       <b class="readingAction">${action} →</b></div></a>`;
 }
 
-function mountReadingCatalogue(container) {
+function mountReadingCatalogue(container, initialTrack = "all") {
   const filters = { all: "全部", academic: "Academic A 类", general: "General G 类", ted: "TED 深度精读" };
   container.innerHTML = `<header class="pageHead"><div><span class="eyebrow">IELTS READING</span>
     <h1>阅读训练</h1><p>整篇限时作答。交卷后可逐题对照同义替换与原文证据。</p></div></header>
@@ -130,7 +130,7 @@ function mountReadingCatalogue(container) {
     const button = event.target.closest("[data-filter]");
     if (button) show(button.dataset.filter);
   }
-  show("all");
+  show(initialTrack);
   container.addEventListener("click", filter);
   return () => container.removeEventListener("click", filter);
 }
@@ -145,7 +145,7 @@ export function firstReading(track) {
 }
 export function mountReadingRoom(container, { setId, question, attemptId }) {
   const set = readingSets.find((s) => s.id === setId);
-  if (!set) return mountReadingCatalogue(container);
+  if (!set) return mountReadingCatalogue(container, setId === "ted" ? "ted" : "all");
   const qs = allQuestions(set),
     total = qs.length,
     route = "reading/" + set.id;

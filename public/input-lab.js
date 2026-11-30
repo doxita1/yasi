@@ -211,7 +211,7 @@ function marks() {
 }
 export function mountInputLab(
   container,
-  { mode = "listening", week, set, question, attemptKey, onNavigate } = {},
+  { mode = "listening", week, set, question, attemptKey, onNavigate, study = false } = {},
 ) {
   ensureCSS();
   if (mode === "dictation")
@@ -236,7 +236,7 @@ export function mountInputLab(
     playing = false,
     stopped = false,
     playingPending = false;
-  let partFilter = 0;
+  let partFilter = audioMode && routeUnit === "ted" ? "ted" : 0;
   let studying = false, tedPlayer = null;
   let clipPromise = null,
     clipURL = null;
@@ -304,6 +304,8 @@ export function mountInputLab(
       run = null;
       getQuestions();
     }
+    // An ongoing blind test still needs an explicit choice before revealing its transcript.
+    studying = Boolean(study && packageAt().ted && (!run || run.completed || run.consultedTranscript));
     draw();
     if (
       Number.isInteger(question) &&

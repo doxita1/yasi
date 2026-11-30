@@ -1050,3 +1050,218 @@
   .deskTarget span, .deskTotals span { font-size: .62rem; }
   .deskTask { gap: 7px; }
 }
+
+.deskOpening, .deskPractice, .discoveryGrid {
+  display: grid;
+  gap: clamp(12px, 1.4vw, 20px);
+  align-items: stretch;
+}
+.deskOpening { grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); }
+.deskPractice { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); }
+.deskOpening .deskBanner {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(220px, 1fr) auto;
+  border-color: var(--hero-bg);
+}
+.deskOpening .deskWelcome { padding: clamp(22px, 2vw, 34px); }
+.deskOpening .deskWelcomeText { max-width: 88%; }
+.deskOpening .deskLondon {
+  width: 68%;
+  object-position: 73% 18%;
+  mask-image: linear-gradient(90deg, transparent, black 37%);
+}
+.deskOpening .deskWelcome::before {
+  background: linear-gradient(90deg, var(--hero-bg) 5%,
+    color-mix(in srgb, var(--hero-bg) 95%, transparent) 33%,
+    color-mix(in srgb, var(--hero-bg) 80%, transparent) 53%,
+    color-mix(in srgb, var(--hero-bg) 14%, transparent) 90%);
+}
+.deskOpening .deskMetrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px clamp(18px, 2vw, 30px);
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--hero-rule) 40%, transparent);
+  background: var(--hero-bg);
+}
+.deskOpening .deskRing { width: clamp(46px, 4.3vw, 66px); }
+.deskOpening .deskTarget { gap: 10px; }
+.deskOpening .deskTotals { flex: 1; max-width: 54%; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--hero-rule); }
+.deskOpening .deskTotals span { white-space: nowrap; }
+
+.widgetHeading, .widgetHeading h2, .pickHeading, .pickActions, .warmupActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.widgetHeading { justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; }
+.widgetHeading h2 { margin: 0; font: 680 clamp(1.12rem, 1.7vw, 1.5rem)/1.4 var(--serif); letter-spacing: -.025em; }
+.widgetNote { color: var(--muted); font-size: .79rem; }
+.warmupCard, .roadmapCard, .discoveryCard {
+  padding: clamp(17px, 1.7vw, 25px);
+  overflow-wrap: anywhere;
+}
+.warmupCard {
+  position: relative;
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-top: 3px solid var(--accent);
+  background: linear-gradient(125deg, var(--accent-soft) -50%, var(--surface) 80%);
+}
+.warmupCard .widgetHeading { margin-bottom: 11px; }
+.warmupCard .widgetHeading svg { color: var(--accent-ink); flex-shrink: 0; }
+.warmupKind, .pickBadge {
+  display: inline-block;
+  width: fit-content;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: .76rem;
+  font-weight: 650;
+}
+.warmupContext { margin: 8px 0 5px; font: 500 1.02rem/1.42 var(--serif); }
+.warmupQuestion h3 { margin: 6px 0 10px; font: 650 .96rem/1.5 var(--letter); }
+.warmupOptions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 6px; }
+.warmupOptions button {
+  display: flex; align-items: baseline; gap: 7px;
+  min-width: 0; min-height: 36px; padding: 6px 9px;
+  text-align: left; line-height: 1.45; font-size: .85rem;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong);
+}
+.warmupOptions button > span { font: 650 .76rem/1.5 var(--letter); color: var(--muted); }
+.warmupOptions button > svg { flex-shrink: 0; align-self: center; margin-left: auto; }
+.warmupOptions button:hover:not(:disabled) { color: var(--accent-ink); border-color: var(--accent-ink); background: var(--accent-soft); }
+.warmupOptions button[data-verdict="correct"] { border-color: var(--green); color: var(--green); background: var(--green-soft); }
+.warmupOptions button[data-verdict="wrong"] { border-color: var(--clay-ink); color: var(--clay-ink); background: var(--clay-soft); }
+.warmupOptions button:disabled { cursor: default; opacity: 1; }
+.warmupResult { margin: 12px 0; padding-left: 10px; border-left: 3px solid var(--green); font-size: .85rem; }
+.warmupResult p { margin: 2px 0; }
+.warmupActions, .pickActions { flex-wrap: wrap; }
+
+.roadmapCard { border-color: var(--desk-rule); }
+.roadmapSteps {
+  --node-size: 32px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 0; padding: 0; list-style: none;
+}
+.roadStep { --stage-color: var(--green); --stage-soft: var(--green-soft); position: relative; min-width: 0; }
+.roadStep:nth-child(2) { --stage-color: var(--blue-ink); --stage-soft: var(--blue-soft); }
+.roadStep:nth-child(3) { --stage-color: var(--accent-ink); --stage-soft: var(--accent-soft); }
+.roadStep:nth-child(4) { --stage-color: var(--clay-ink); --stage-soft: var(--clay-soft); }
+.roadStep:not(:last-child)::before {
+  content: ""; position: absolute; inset: calc(var(--node-size) / 2) 5px auto calc(var(--node-size) + 5px);
+  height: 1px; background: var(--desk-rule);
+}
+.roadNode {
+  display: grid; place-items: center;
+  width: var(--node-size); height: var(--node-size); color: var(--stage-color); border-radius: 50%;
+  background: var(--stage-soft); border: 1px solid color-mix(in srgb, var(--stage-color) 23%, var(--line));
+}
+.roadCopy { padding: 6px clamp(13px, 1.7vw, 26px) 0 0; }
+.roadStep:last-child .roadCopy { padding-right: 0; }
+.roadLink { display: inline-block; }
+.roadLink small { text-transform: uppercase; font: 700 .73rem/1.4 var(--letter); letter-spacing: .09em; color: var(--stage-color); }
+.roadLink h3 { margin: 2px 0 3px; color: var(--ink); font: 650 clamp(1.03rem, 1.4vw, 1.22rem)/1.4 var(--serif); }
+.roadCopy p { min-height: 3.1em; margin: 0; color: var(--muted); line-height: 1.55; font-size: .83rem; }
+.roadCopy p a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.roadLink:hover h3 { color: var(--stage-color); text-decoration: underline; text-underline-offset: 4px; }
+.roadProgress { margin-top: 5px; }
+.roadProgress summary { display: flex; list-style: none; align-items: center; gap: 7px; min-height: 27px; color: var(--stage-color); }
+.roadProgress summary::-webkit-details-marker { display: none; }
+.roadProgress summary b { font-size: .78rem; font-variant-numeric: tabular-nums; }
+.roadProgress summary:hover b { text-decoration: underline; }
+.roadProgress[open] summary svg { transform: rotate(180deg); }
+.roadProgress progress {
+  appearance: none; flex: 1; min-width: 0; height: 5px; border: 0; border-radius: 8px;
+  background: var(--surface-2); color: var(--stage-color);
+}
+.roadProgress progress::-webkit-progress-bar { border-radius: 8px; background: var(--surface-2); }
+.roadProgress progress::-webkit-progress-value { border-radius: 8px; background: var(--stage-color); }
+.roadProgress progress::-moz-progress-bar { border-radius: 8px; background: var(--stage-color); }
+.roadProgress ul { padding: 6px 0 0; margin: 0; list-style: none; border-top: 1px solid var(--line); }
+.roadProgress ul li { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .76rem; }
+.roadProgress ul b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.discoveryShelf > .widgetHeading { margin-bottom: 12px; }
+.discoveryGrid { grid-template-columns: minmax(0, 1.21fr) minmax(0, 1fr) minmax(0, 1fr); }
+.discoveryCard { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.pickHeading { margin: 0 0 16px; font: 670 .94rem/1.4 var(--letter); }
+.pickHeading svg { color: var(--green); flex-shrink: 0; }
+.sentencePick { border-top: 3px solid var(--green); }
+.pickBadge { color: var(--green); background: var(--green-soft); }
+.pickText { margin: 12px 0; color: var(--ink); font: 520 clamp(1.04rem, 1.35vw, 1.22rem)/1.5 var(--serif); }
+.pickInset { margin: 0 0 13px; padding: 9px 11px; border-radius: 6px; background: var(--green-soft); }
+.pickInset b, .pickInset summary { font-size: .77rem; color: var(--green); }
+.pickInset p { margin: 3px 0 0; font-size: .84rem; line-height: 1.55; }
+.pickActions, .discoveryCard .deskQuoteActions { margin-top: auto; padding-top: 9px; gap: 7px 12px; }
+.pickActions a { font-size: .82rem; }
+.talkPick { border-top: 3px solid var(--blue-ink); }
+.talkPick .pickHeading svg { color: var(--blue-ink); }
+.talkCover {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; gap: 11px; justify-content: space-between;
+  min-height: 164px; border-radius: 9px; padding: 15px;
+  color: var(--desk-cover-type); background: var(--desk-listening-cover);
+}
+.talkCover::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; opacity: .5;
+  background: repeating-radial-gradient(circle at 112% 108%, transparent 0 9px, var(--desk-cover-line) 10px, transparent 11px 13px);
+  mask-image: linear-gradient(115deg, transparent 40%, black);
+}
+.talkCredit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+.talkCredit b { font: 850 1.45rem/1 var(--letter); letter-spacing: -.07em; }
+.talkCredit span { font-size: .74rem; }
+.talkCover p { margin: 0; font: 600 clamp(1.22rem, 1.7vw, 1.65rem)/1.15 var(--serif); text-wrap: balance; }
+.talkSpeaker { font-size: .79rem; font-weight: 540; }
+.talkPick h4 { margin: 11px 0 2px; font-size: .97rem; }
+.talkTopic { color: var(--muted); margin: 0; font-size: .82rem; }
+.discoveryCard.deskQuote { border-top: 3px solid var(--accent); }
+.deskQuote .pickHeading svg, .deskQuote .pickInset summary { color: var(--accent-ink); }
+.deskQuoteTop { align-items: flex-start; flex-wrap: nowrap; }
+.deskQuoteTop .deskQuoteMark { font-size: 2.6rem; }
+.idiomHead strong { color: var(--accent-ink); font: 650 clamp(1.35rem, 2vw, 1.85rem)/1.18 var(--serif); }
+.discoveryCard.deskQuote blockquote { margin: 0; padding: 12px 0; }
+.discoveryCard.deskQuote blockquote p { font: 500 1.05rem/1.46 var(--serif); }
+.deskQuote .pickInset { background: var(--accent-soft); }
+.deskQuote .deskQuoteSource { align-self: flex-start; }
+.deskPractice .deskTodo .cardTitle { font-size: clamp(1.08rem, 1.6vw, 1.4rem); }
+.deskLayout .deskPath p { font-size: .81rem; }
+
+@media (max-width: 1140px) and (min-width: 901px) {
+  .deskOpening { grid-template-columns: 1fr 1fr; }
+  .deskOpening .deskMetrics { padding-inline: 12px; gap: 9px; }
+  .deskOpening .deskTarget { gap: 5px; }
+  .deskOpening .deskTotals { max-width: none; padding-left: 8px; }
+  .deskOpening .deskTotals span svg { display: none; }
+}
+@media (max-width: 980px) {
+  .discoveryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sentencePick { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .deskOpening, .deskPractice { grid-template-columns: minmax(0, 1fr); }
+  .roadmapSteps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+  .roadStep:nth-child(2)::before { display: none; }
+}
+@media (max-width: 680px) {
+  .deskOpening .deskBanner { grid-template-rows: minmax(190px, 1fr) auto; }
+  .deskOpening .deskMetrics { gap: 8px; padding: 11px 13px; }
+  .deskOpening .deskTarget { gap: 6px; }
+  .deskOpening .deskTotals { max-width: 53%; padding-left: 8px; gap: 4px; }
+  .deskOpening .deskTotals svg { display: none; }
+  .warmupOptions button { min-height: 42px; }
+  .roadmapSteps { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 13px; }
+  .roadStep { display: grid; grid-template-columns: var(--node-size) minmax(0, 1fr); gap: 12px; }
+  .roadStep:not(:last-child)::before { display: block; width: 1px; height: auto; inset: calc(var(--node-size) + 3px) auto 3px calc(var(--node-size) / 2); }
+  .roadCopy { padding: 0 0 10px; }
+  .roadStep:last-child .roadCopy { padding-bottom: 0; }
+  .roadLink { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 7px; }
+  .roadCopy p { min-height: 0; }
+  .roadProgress { margin-top: 1px; }
+  .discoveryGrid { grid-template-columns: minmax(0, 1fr); }
+  .sentencePick { grid-column: auto; }
+  .talkCover { min-height: 150px; }
+  .pickHeading { margin-bottom: 12px; }
+}

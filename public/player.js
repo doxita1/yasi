@@ -1233,7 +1233,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
   const fromStudio = w => /^(?:sentences|realenglish|translation|pastpapers)\/[a-z0-9/-]+$/.test(w.labRoute || "") ||
     (/^q[1-6]$/.test(w.drillId) && /^accuracy\/\d+$/.test(w.labRoute)) ||
     (/^q[1-8]$/.test(w.drillId) && /^accuracy\/cet4-(?:[1-9]|1[0-2])$/.test(w.labRoute));
-  const inNotebook = w => !w.labRoute || w.savedExpression === true || fromStudio(w) ||
+  const inNotebook = w => !w.labRoute || w.homeWarmup === true || w.savedExpression === true || fromStudio(w) ||
     (w.corePractice && w.labRoute.startsWith("words/card/"));
   let filter = "due",
     target = null,
@@ -1279,7 +1279,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
         draw();
         return;
       }
-      if (fromStudio(w)) {
+      if (!w.homeWarmup && fromStudio(w)) {
         const prompt = w.problem?.prompt || w.word;
         const answer = w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
         container.innerHTML = `<main class="ep-wrap">
@@ -1300,10 +1300,8 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
       if (w.problem) {
         const q = w.problem;
         container.innerHTML =
-          '<main class="ep-wrap"><button data-act="return" class="ep-link">← 返回复习本</button><div class="ep-heading"><div class="ep-kicker">第 ' +
-          safe(w.day) +
-          " 天 · " +
-          safe(label[w.blockId]) +
+          '<main class="ep-wrap"><button data-act="return" class="ep-link">← 返回复习本</button><div class="ep-heading"><div class="ep-kicker">' +
+          (w.homeWarmup ? "首页热身 · " + safe(w.category) : "第 " + safe(w.day) + " 天 · " + safe(label[w.blockId])) +
           '</div></div><section class="ep-card">' +
           sourceSection(q) +
           (q.audioText ? button("hear", "▶ 听题", "ep-small") : "") +
@@ -1342,6 +1340,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
             : '<div class="ep-actions">' +
               button("grade-error", "核对错题", "ep-primary") +
               "</div>") +
+          (w.homeWarmup ? '<p><a class="miniAction" href="#/' + safe(w.labRoute) + '">回到原练习 →</a></p>' : "") +
           "</section></main>";
         return;
       }
