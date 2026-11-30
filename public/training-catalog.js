@@ -51,3 +51,30 @@ export const trainingCounts = {
 };
 
 export const outputTitle = (id) => writingTitles.get(id) || speakingTitles.get(id);
+
+let realExamIndex;
+let realExamCounts;
+export function loadRealExamCounts() {
+  realExamCounts ??= fetch("/real-exams/counts.json").then(async response => {
+    if (!response.ok) throw Error("真题统计加载失败");
+    const counts = await response.json();
+    trainingCounts.pastpapers = counts.papers;
+    trainingCounts.pastpaperEssays = counts.essays;
+    return counts;
+  }).catch(error => { realExamCounts = undefined; throw error; });
+  return realExamCounts;
+}
+export function loadRealExamIndex() {
+  realExamIndex ??= fetch("/real-exams/index.json").then(async response => {
+    if (!response.ok) throw Error("真题目录加载失败");
+    const data = await response.json();
+    trainingCounts.pastpapers = data.books.reduce((total, book) =>
+      total + book.tests.filter(test => Object.values(test.counts).some(Boolean)).length, 0);
+    trainingCounts.pastpaperEssays = data.essays.count;
+    return data;
+  }).catch(error => {
+    realExamIndex = undefined;
+    throw error;
+  });
+  return realExamIndex;
+}

@@ -1,0 +1,1274 @@
+{
+  "cam4-a": {
+    "2-listening": {
+      "18": [
+        38,
+        "page-ocr"
+      ]
+    },
+    "2-reading": {
+      "1": [
+        45,
+        "page-ocr"
+      ],
+      "23": [
+        49,
+        "page-ocr"
+      ]
+    },
+    "1-listening": {
+      "18": [
+        14,
+        "page-image"
+      ],
+      "19": [
+        14,
+        "page-image"
+      ]
+    },
+    "1-reading": {
+      "33": [
+        31,
+        "page-image"
+      ]
+    },
+    "3-listening": {
+      "38": [
+        65,
+        "page-image"
+      ],
+      "39": [
+        65,
+        "page-image"
+      ],
+      "40": [
+        65,
+        "page-image"
+      ]
+    }
+  },
+  "cam5-a": {
+    "2-listening": {
+      "1": [
+        33,
+        "page-ocr"
+      ]
+    },
+    "3-listening": {
+      "26": [
+        60,
+        "page-ocr"
+      ],
+      "28": [
+        60,
+        "page-ocr"
+      ],
+      "21": [
+        60,
+        "page-image"
+      ],
+      "22": [
+        60,
+        "page-image"
+      ]
+    },
+    "4-reading": {
+      "10": [
+        89,
+        "page-ocr"
+      ]
+    },
+    "2-reading": {
+      "9": [
+        43,
+        "page-image"
+      ],
+      "10": [
+        43,
+        "page-image"
+      ]
+    }
+  },
+  "cam6-a": {
+    "3-listening": {
+      "19": [
+        59,
+        "page-ocr"
+      ],
+      "20": [
+        59,
+        "page-image"
+      ]
+    },
+    "4-listening": {
+      "7": [
+        79,
+        "page-ocr"
+      ],
+      "8": [
+        79,
+        "page-image"
+      ]
+    },
+    "4-reading": {
+      "13": [
+        89,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam7-a": {
+    "1-reading": {
+      "19": [
+        27,
+        "page-ocr"
+      ],
+      "20": [
+        27,
+        "page-image"
+      ]
+    },
+    "2-listening": {
+      "6": [
+        38,
+        "page-ocr"
+      ],
+      "8": [
+        38,
+        "page-image"
+      ]
+    },
+    "2-reading": {
+      "30": [
+        53,
+        "page-image"
+      ]
+    },
+    "3-listening": {
+      "23": [
+        66,
+        "page-image"
+      ]
+    },
+    "4-listening": {
+      "15": [
+        89,
+        "page-image"
+      ],
+      "17": [
+        89,
+        "page-image"
+      ],
+      "21": [
+        90,
+        "page-image"
+      ],
+      "34": [
+        93,
+        "page-image"
+      ]
+    }
+  },
+  "cam8-a": {
+    "2-listening": {
+      "12": [
+        34,
+        "page-ocr"
+      ]
+    },
+    "3-reading": {
+      "32": [
+        73,
+        "page-ocr"
+      ]
+    },
+    "1-reading": {
+      "38": [
+        28,
+        "page-image"
+      ]
+    },
+    "4-reading": {
+      "38": [
+        99,
+        "page-image"
+      ]
+    }
+  },
+  "cam9-a": {
+    "1-listening": {
+      "3": [
+        2,
+        "page-ocr"
+      ],
+      "28": [
+        6,
+        "page-ocr"
+      ]
+    },
+    "4-listening": {
+      "4": [
+        71,
+        "page-image"
+      ]
+    }
+  },
+  "cam10-a": {
+    "1-listening": {
+      "13": [
+        6,
+        "page-ocr"
+      ],
+      "15": [
+        6,
+        "page-ocr"
+      ],
+      "16": [
+        6,
+        "page-ocr"
+      ],
+      "17": [
+        6,
+        "page-ocr"
+      ],
+      "18": [
+        6,
+        "page-ocr"
+      ],
+      "19": [
+        6,
+        "page-ocr"
+      ],
+      "20": [
+        6,
+        "page-ocr"
+      ],
+      "26": [
+        8,
+        "page-ocr"
+      ],
+      "27": [
+        8,
+        "page-ocr"
+      ],
+      "30": [
+        8,
+        "page-ocr"
+      ],
+      "32": [
+        9,
+        "page-ocr"
+      ],
+      "33": [
+        9,
+        "page-ocr"
+      ],
+      "34": [
+        9,
+        "page-ocr"
+      ],
+      "35": [
+        9,
+        "page-ocr"
+      ],
+      "36": [
+        9,
+        "page-ocr"
+      ],
+      "37": [
+        9,
+        "page-ocr"
+      ],
+      "38": [
+        9,
+        "page-ocr"
+      ],
+      "39": [
+        9,
+        "page-ocr"
+      ],
+      "40": [
+        9,
+        "page-ocr"
+      ],
+      "31": [
+        9,
+        "page-image"
+      ]
+    },
+    "1-reading": {
+      "10": [
+        13,
+        "page-ocr"
+      ],
+      "12": [
+        13,
+        "page-ocr"
+      ],
+      "13": [
+        13,
+        "page-ocr"
+      ]
+    },
+    "2-listening": {
+      "10": [
+        27,
+        "page-ocr"
+      ],
+      "31": [
+        32,
+        "page-ocr"
+      ],
+      "32": [
+        32,
+        "page-ocr"
+      ],
+      "33": [
+        32,
+        "page-ocr"
+      ],
+      "34": [
+        32,
+        "page-ocr"
+      ],
+      "35": [
+        32,
+        "page-ocr"
+      ],
+      "36": [
+        32,
+        "page-ocr"
+      ],
+      "37": [
+        32,
+        "page-ocr"
+      ],
+      "39": [
+        32,
+        "page-ocr"
+      ],
+      "40": [
+        33,
+        "page-ocr"
+      ],
+      "38": [
+        32,
+        "page-image"
+      ]
+    },
+    "2-reading": {
+      "7": [
+        34,
+        "page-ocr"
+      ],
+      "27": [
+        44,
+        "page-ocr"
+      ],
+      "28": [
+        44,
+        "page-ocr"
+      ],
+      "29": [
+        44,
+        "page-ocr"
+      ],
+      "30": [
+        44,
+        "page-ocr"
+      ],
+      "31": [
+        44,
+        "page-ocr"
+      ]
+    },
+    "3-listening": {
+      "10": [
+        50,
+        "page-ocr"
+      ],
+      "31": [
+        55,
+        "page-ocr"
+      ],
+      "33": [
+        55,
+        "page-ocr"
+      ],
+      "34": [
+        55,
+        "page-ocr"
+      ],
+      "36": [
+        56,
+        "page-ocr"
+      ],
+      "37": [
+        56,
+        "page-ocr"
+      ],
+      "38": [
+        56,
+        "page-ocr"
+      ],
+      "39": [
+        56,
+        "page-ocr"
+      ],
+      "40": [
+        56,
+        "page-ocr"
+      ],
+      "32": [
+        55,
+        "page-image"
+      ],
+      "35": [
+        55,
+        "page-image"
+      ]
+    },
+    "3-reading": {
+      "20": [
+        63,
+        "page-ocr"
+      ],
+      "21": [
+        63,
+        "page-ocr"
+      ],
+      "22": [
+        63,
+        "page-ocr"
+      ],
+      "27": [
+        67,
+        "page-ocr"
+      ],
+      "28": [
+        67,
+        "page-ocr"
+      ],
+      "29": [
+        67,
+        "page-ocr"
+      ],
+      "30": [
+        67,
+        "page-ocr"
+      ],
+      "31": [
+        67,
+        "page-ocr"
+      ]
+    },
+    "4-listening": {
+      "10": [
+        74,
+        "page-ocr"
+      ],
+      "16": [
+        76,
+        "page-ocr"
+      ],
+      "17": [
+        76,
+        "page-ocr"
+      ],
+      "18": [
+        76,
+        "page-ocr"
+      ],
+      "34": [
+        80,
+        "page-ocr"
+      ],
+      "38": [
+        80,
+        "page-ocr"
+      ],
+      "39": [
+        80,
+        "page-ocr"
+      ],
+      "40": [
+        80,
+        "page-ocr"
+      ],
+      "5": [
+        73,
+        "page-image"
+      ],
+      "19": [
+        76,
+        "page-image"
+      ],
+      "20": [
+        76,
+        "page-image"
+      ],
+      "35": [
+        80,
+        "page-image"
+      ],
+      "36": [
+        80,
+        "page-image"
+      ],
+      "37": [
+        80,
+        "page-image"
+      ]
+    },
+    "4-reading": {
+      "14": [
+        87,
+        "page-ocr"
+      ],
+      "15": [
+        87,
+        "page-ocr"
+      ],
+      "16": [
+        87,
+        "page-ocr"
+      ],
+      "17": [
+        87,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam11-a": {
+    "1-reading": {
+      "22": [
+        23,
+        "page-ocr"
+      ],
+      "25": [
+        23,
+        "page-image"
+      ]
+    },
+    "3-listening": {
+      "10": [
+        57,
+        "page-ocr"
+      ]
+    },
+    "2-listening": {
+      "31": [
+        38,
+        "page-image"
+      ]
+    },
+    "4-reading": {
+      "17": [
+        92,
+        "page-image"
+      ],
+      "18": [
+        92,
+        "page-image"
+      ]
+    }
+  },
+  "cam12-a": {
+    "7-reading": {
+      "2": [
+        60,
+        "page-ocr"
+      ]
+    },
+    "8-reading": {
+      "13": [
+        83,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam13-a": {
+    "1-listening": {
+      "14": [
+        13,
+        "page-ocr"
+      ],
+      "15": [
+        13,
+        "page-ocr"
+      ],
+      "16": [
+        13,
+        "page-ocr"
+      ],
+      "17": [
+        13,
+        "page-ocr"
+      ],
+      "18": [
+        13,
+        "page-ocr"
+      ],
+      "19": [
+        13,
+        "page-ocr"
+      ],
+      "27": [
+        15,
+        "page-ocr"
+      ],
+      "28": [
+        15,
+        "page-ocr"
+      ],
+      "29": [
+        15,
+        "page-ocr"
+      ],
+      "30": [
+        15,
+        "page-ocr"
+      ],
+      "4": [
+        11,
+        "page-image"
+      ]
+    },
+    "1-reading": {
+      "24": [
+        24,
+        "page-ocr"
+      ],
+      "25": [
+        24,
+        "page-ocr"
+      ]
+    },
+    "2-listening": {
+      "1": [
+        33,
+        "page-ocr"
+      ],
+      "2": [
+        33,
+        "page-ocr"
+      ],
+      "3": [
+        33,
+        "page-ocr"
+      ],
+      "4": [
+        33,
+        "page-ocr"
+      ],
+      "5": [
+        33,
+        "page-ocr"
+      ],
+      "6": [
+        33,
+        "page-ocr"
+      ],
+      "7": [
+        33,
+        "page-ocr"
+      ],
+      "8": [
+        33,
+        "page-ocr"
+      ],
+      "9": [
+        33,
+        "page-ocr"
+      ],
+      "10": [
+        33,
+        "page-ocr"
+      ]
+    },
+    "2-reading": {
+      "21": [
+        46,
+        "page-ocr"
+      ],
+      "22": [
+        46,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam14-a": {
+    "4-listening": {
+      "1": [
+        76,
+        "page-ocr"
+      ],
+      "11": [
+        78,
+        "page-ocr"
+      ]
+    },
+    "4-reading": {
+      "1": [
+        85,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam15-a": {
+    "1-listening": {
+      "8": [
+        11,
+        "page-ocr"
+      ]
+    },
+    "1-reading": {
+      "40": [
+        28,
+        "page-image"
+      ]
+    },
+    "2-listening": {
+      "35": [
+        37,
+        "page-image"
+      ]
+    },
+    "2-reading": {
+      "10": [
+        40,
+        "page-image"
+      ]
+    }
+  },
+  "cam17-a": {},
+  "cam11-g": {
+    "1-listening": {
+      "28": [
+        15,
+        "page-ocr"
+      ]
+    },
+    "3-listening": {
+      "37": [
+        62,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam13-g": {
+    "1-listening": {
+      "20": [
+        5,
+        "page-image"
+      ]
+    }
+  },
+  "cam12-g": {},
+  "cam14-g": {
+    "1-reading": {
+      "5": [
+        18,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam15-g": {
+    "1-listening": {
+      "8": [
+        10,
+        "page-ocr"
+      ],
+      "34": [
+        15,
+        "page-ocr"
+      ]
+    },
+    "1-reading": {
+      "11": [
+        19,
+        "page-ocr"
+      ]
+    },
+    "2-listening": {
+      "33": [
+        37,
+        "page-ocr"
+      ],
+      "35": [
+        37,
+        "page-ocr"
+      ],
+      "3": [
+        32,
+        "page-image"
+      ],
+      "34": [
+        37,
+        "page-image"
+      ]
+    },
+    "3-listening": {
+      "10": [
+        54,
+        "page-ocr"
+      ],
+      "30": [
+        58,
+        "page-ocr"
+      ]
+    },
+    "4-reading": {
+      "30": [
+        92,
+        "page-ocr"
+      ]
+    }
+  },
+  "cam16-g": {
+    "1-listening": {
+      "20": [
+        15,
+        "page-ocr"
+      ]
+    },
+    "2-listening": {
+      "25": [
+        39,
+        "page-ocr"
+      ],
+      "26": [
+        39,
+        "page-ocr"
+      ],
+      "27": [
+        39,
+        "page-ocr"
+      ],
+      "28": [
+        39,
+        "page-ocr"
+      ],
+      "30": [
+        39,
+        "page-ocr"
+      ],
+      "29": [
+        39,
+        "page-image"
+      ]
+    },
+    "3-reading": {
+      "23": [
+        70,
+        "page-ocr"
+      ],
+      "24": [
+        70,
+        "page-ocr"
+      ],
+      "25": [
+        70,
+        "page-ocr"
+      ],
+      "26": [
+        70,
+        "page-ocr"
+      ],
+      "27": [
+        70,
+        "page-image"
+      ]
+    },
+    "3-listening": {
+      "3": [
+        57,
+        "page-image"
+      ]
+    }
+  },
+  "cam17-g": {
+    "1-reading": {
+      "10": [
+        20,
+        "page-image"
+      ]
+    },
+    "2-listening": {
+      "27": [
+        38,
+        "page-image"
+      ]
+    },
+    "4-reading": {
+      "24": [
+        92,
+        "page-image"
+      ],
+      "27": [
+        92,
+        "page-image"
+      ]
+    }
+  },
+  "cam18-g": {
+    "1-reading": {
+      "11": [
+        21,
+        "page-ocr"
+      ]
+    },
+    "4-listening": {
+      "11": [
+        83,
+        "page-ocr"
+      ],
+      "1": [
+        82,
+        "page-image"
+      ],
+      "27": [
+        85,
+        "page-image"
+      ]
+    },
+    "2-listening": {
+      "33": [
+        40,
+        "page-image"
+      ]
+    }
+  },
+  "cam3-a": {
+    "1-listening": {
+      "2": [
+        12,
+        "page-ocr"
+      ],
+      "3": [
+        12,
+        "page-ocr"
+      ],
+      "4": [
+        12,
+        "page-ocr"
+      ],
+      "5": [
+        12,
+        "page-ocr"
+      ],
+      "6": [
+        12,
+        "page-ocr"
+      ],
+      "9": [
+        12,
+        "page-ocr"
+      ],
+      "10": [
+        12,
+        "page-ocr"
+      ],
+      "20": [
+        14,
+        "page-ocr"
+      ],
+      "21": [
+        15,
+        "page-ocr"
+      ],
+      "22": [
+        15,
+        "page-ocr"
+      ],
+      "26": [
+        15,
+        "page-ocr"
+      ],
+      "27": [
+        15,
+        "page-ocr"
+      ],
+      "28": [
+        15,
+        "page-ocr"
+      ],
+      "29": [
+        15,
+        "page-ocr"
+      ],
+      "30": [
+        15,
+        "page-ocr"
+      ],
+      "1": [
+        12,
+        "page-image"
+      ],
+      "7": [
+        12,
+        "page-image"
+      ],
+      "18": [
+        14,
+        "page-image"
+      ],
+      "19": [
+        14,
+        "page-image"
+      ],
+      "23": [
+        15,
+        "page-image"
+      ],
+      "24": [
+        15,
+        "page-image"
+      ],
+      "25": [
+        15,
+        "page-image"
+      ]
+    },
+    "1-reading": {
+      "26": [
+        26,
+        "page-ocr"
+      ]
+    },
+    "2-listening": {
+      "19": [
+        37,
+        "page-ocr"
+      ],
+      "25": [
+        39,
+        "page-ocr"
+      ],
+      "28": [
+        39,
+        "page-ocr"
+      ],
+      "35": [
+        41,
+        "page-ocr"
+      ],
+      "36": [
+        41,
+        "page-ocr"
+      ],
+      "6": [
+        35,
+        "page-image"
+      ],
+      "7": [
+        35,
+        "page-image"
+      ],
+      "8": [
+        35,
+        "page-image"
+      ],
+      "9": [
+        35,
+        "page-image"
+      ],
+      "10": [
+        35,
+        "page-image"
+      ],
+      "16": [
+        37,
+        "page-image"
+      ],
+      "17": [
+        37,
+        "page-image"
+      ],
+      "18": [
+        37,
+        "page-image"
+      ],
+      "20": [
+        37,
+        "page-image"
+      ],
+      "29": [
+        39,
+        "page-image"
+      ],
+      "30": [
+        39,
+        "page-image"
+      ],
+      "31": [
+        40,
+        "page-image"
+      ],
+      "32": [
+        40,
+        "page-image"
+      ],
+      "37": [
+        41,
+        "page-image"
+      ]
+    },
+    "2-reading": {
+      "8": [
+        44,
+        "page-ocr"
+      ],
+      "6": [
+        44,
+        "page-image"
+      ],
+      "7": [
+        44,
+        "page-image"
+      ]
+    },
+    "3-listening": {
+      "2": [
+        58,
+        "page-ocr"
+      ],
+      "9": [
+        58,
+        "page-ocr"
+      ],
+      "23": [
+        61,
+        "page-ocr"
+      ],
+      "24": [
+        61,
+        "page-ocr"
+      ],
+      "29": [
+        61,
+        "page-ocr"
+      ],
+      "30": [
+        61,
+        "page-ocr"
+      ],
+      "1": [
+        58,
+        "page-image"
+      ],
+      "3": [
+        58,
+        "page-image"
+      ],
+      "4": [
+        58,
+        "page-image"
+      ],
+      "5": [
+        58,
+        "page-image"
+      ],
+      "6": [
+        58,
+        "page-image"
+      ],
+      "7": [
+        58,
+        "page-image"
+      ],
+      "8": [
+        58,
+        "page-image"
+      ],
+      "10": [
+        58,
+        "page-image"
+      ],
+      "17": [
+        60,
+        "page-image"
+      ],
+      "18": [
+        60,
+        "page-image"
+      ],
+      "19": [
+        60,
+        "page-image"
+      ],
+      "20": [
+        60,
+        "page-image"
+      ],
+      "21": [
+        61,
+        "page-image"
+      ],
+      "22": [
+        61,
+        "page-image"
+      ],
+      "28": [
+        61,
+        "page-image"
+      ]
+    },
+    "4-listening": {
+      "1": [
+        80,
+        "page-ocr"
+      ],
+      "19": [
+        82,
+        "page-ocr"
+      ],
+      "27": [
+        84,
+        "page-ocr"
+      ],
+      "29": [
+        84,
+        "page-ocr"
+      ],
+      "30": [
+        84,
+        "page-ocr"
+      ],
+      "2": [
+        80,
+        "page-image"
+      ],
+      "3": [
+        80,
+        "page-image"
+      ],
+      "4": [
+        80,
+        "page-image"
+      ],
+      "5": [
+        80,
+        "page-image"
+      ],
+      "28": [
+        84,
+        "page-image"
+      ],
+      "35": [
+        85,
+        "page-image"
+      ]
+    },
+    "4-reading": {
+      "18": [
+        94,
+        "page-image"
+      ],
+      "19": [
+        94,
+        "page-image"
+      ]
+    }
+  }
+}

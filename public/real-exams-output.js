@@ -1,0 +1,169 @@
+import { esc, icon } from "./icons.js";
+import { getState, getDraft, saveDraft, saveAttempt, putAudio, getAudio, getAccountScope } from "./sync.js";
+import { openStudioCoach } from "./studio-tools.js";
+import { back, figures } from "./real-exams.js";
+
+const wordCount = text => (text.match(/\b[A-Za-z0-9]+(?:[’'-][A-Za-z0-9]+)*\b/g) || []).length;
+const source = (path, item) => `<details class="re-origin"><summary>原书出处</summary><code>E:\\yasi\\${esc(path.replaceAll("/","\\"))}</code>
+  ${item.sourcePages?.length ? `<p>PDF 第 ${item.sourcePages.map(esc).join("、")} 页</p>` : ""}</details>`;
+const tabs = (items, current, label) => `<div class="re-tabs" role="group" aria-label="${label}">${items.map(item =>
+  `<button class="btn" data-output-part="${item.number}" aria-pressed="${current === item.number}">${label} ${item.number}</button>`).join("")}</div>`;
+export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) {
+  let record = getState().attempts[key] || {}, number = record.part || tasks[0].number;
+  const active = () => tasks.find(task => task.number === number) || tasks[0];
+  const draftKey = () => `${key}:task${number}`;
+  function store(patch) { record = saveAttempt(key,{labRoute:route,labTitle:title,...patch}); }
+  function draw() {
+    const task = active();
+    number = task.number;
+    const text = getDraft(draftKey()) || "", done = record.finished?.includes(number);
+    const hasSample = task.sample || task.comment || task.sampleFigures?.length;
+    root.innerHTML = `${back}<header class="re-head"><h1>${esc(title)}</h1></header>${tabs(tasks,number,"Task")}
+      <div class="re-spread re-writing"><section class="panel re-source">
+      <h2>Task ${number}</h2><div class="re-prompt" lang="en">${esc(task.prompt)}</div>${figures(task)}
+      ${hasSample ? `<details class="re-sample"><summary>原书范文与考官评语</summary><div class="re-prompt" lang="en">${esc(task.sample || "")}</div>
+      ${task.comment ? `<h3>考官评语</h3><p class="re-prompt" lang="en">${esc(task.comment)}</p>` : ""}${figures({figures:task.sampleFigures})}</details>` : ""}
+      ${source(sourcePath, task)}</section><section class="panel re-editor">
+        <label for="real-essay-draft">我的作文</label><textarea id="real-essay-draft" data-paper-draft lang="en" placeholder="Write your response here…">${esc(text)}</textarea>
+        <div class="re-word-count"><span data-paper-words>${wordCount(text)} 词</span><span data-paper-draft-status role="status">${text ? "已保存草稿" : ""}</span></div>
+        <div class="re-actions"><button class="btn green" data-paper-coach${text.trim() ? "" : " disabled"}>${icon("spark",16)} 送入 AI 私教精批</button>
+        <button class="btn" data-paper-writing-done ${done || !text.trim() ? "disabled" : ""}>${done ? "本题已完成" : "标为已完成"}</button></div>
+      </section></div>`;
+  }
+  root.oninput = event => {
+    if (!event.target.matches("[data-paper-draft]")) return;
+    const text = event.target.value;
+    saveDraft(draftKey(),text);
+    if (!record.updatedAt || record.finished?.includes(number)) store({part:number,finished:(record.finished || []).filter(n => n !== number),completed:false});
+    root.querySelector("[data-paper-coach]").disabled = !text.trim();
+    const done = root.querySelector("[data-paper-writing-done]");
+    done.disabled = !text.trim(); done.textContent = "标为已完成";
+    root.querySelector("[data-paper-words]").textContent = `${wordCount(text)} 词`;
+    root.querySelector("[data-paper-draft-status]").textContent = "已保存草稿";
+  };
+  root.onclick = event => {
+    const b = event.target.closest("button");
+    if (!b) return;
+    if (b.hasAttribute("data-output-part")) { number = +b.dataset.outputPart; store({part:number}); draw(); }
+    else if (b.hasAttribute("data-paper-coach")) {
+      const text = root.querySelector("[data-paper-draft]").value;
+      if (!text.trim()) return;
+      const genre = number === 2 ? "essay" : category === "G" ? "letter" : "report";
+      openStudioCoach("polish",text,`${title} · Task ${number}\n${active().prompt}\n请按雅思写作四项评分标准点评这篇作答。`, genre);
+    } else if (b.hasAttribute("data-paper-writing-done")) {
+      const finished = [...new Set([...(record.finished || []),number])];
+      store({finished,completed:tasks.every(t => finished.includes(t.number))}); draw();
+    }
+  };
+  draw();
+}
+
+export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote}) {
+  const scope = getAccountScope();
+  let number = getState().attempts[key]?.part || parts[0].number;
+  let disposed = false, recorder, captureBusy = false, timer, phase = "", deadline = 0;
+  const urls = new Set();
+  const record = () => getState().attempts[key] || {};
+  const store = patch => saveAttempt(key,{labRoute:route,labTitle:title,...patch});
+  function message(text) {
+    const node = root.querySelector("[data-record-status]");
+    if (node && !disposed) node.textContent = text;
+  }
+  function stopTimer() { clearInterval(timer); phase = ""; deadline = 0; }
+  function stopCapture() { if (recorder?.state === "recording") recorder.stop(); }
+  function freeUrls() { for (const url of urls) URL.revokeObjectURL(url); urls.clear(); }
+  function timerTick() {
+    if (disposed || !phase) return;
+    if (Date.now() >= deadline) {
+      if (phase === "prep") { phase = "speech"; deadline += 120000; }
+      if (Date.now() >= deadline) { stopTimer(); stopCapture(); }
+    }
+    const sec = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    root.querySelector("[data-speaking-clock]").textContent = phase
+      ? `${phase === "prep" ? "准备" : "作答"} ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2,"0")}` : "本次计时结束";
+  }
+  async function startCapture() {
+    if (captureBusy || recorder) return;
+    captureBusy = true; draw();
+    const n = number;
+    let stream;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Error("当前浏览器无法录音，请使用支持麦克风的本机或 HTTPS 页面。");
+      stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      if (disposed || n !== number || scope !== getAccountScope()) { stream.getTracks().forEach(t => t.stop()); return; }
+      const rec = new MediaRecorder(stream), chunks = [];
+      recorder = rec;
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        let note = "";
+        try {
+          if (scope !== getAccountScope()) return;
+          const blob = new Blob(chunks,{type:rec.mimeType || chunks[0]?.type});
+          if (!blob.size) throw Error("录音内容为空，请重试。");
+          const id = `${key}:part${n}:${crypto.randomUUID()}`;
+          await putAudio(id,blob);
+          if (scope !== getAccountScope()) return;
+          const history = record().recordings || {};
+          const recordings = {...history,[n]:[...(history[n] || []),{id,at:new Date().toISOString()}]};
+          store({recordings,completed:parts.every(p => recordings[p.number]?.length)});
+          note = "录音已保存。";
+        } catch (error) { note = error.message || "录音保存失败。"; }
+        finally {
+          recorder = undefined; captureBusy = false;
+          if (!disposed) { draw(); message(note); }
+        }
+      };
+      rec.onerror = () => { stopCapture(); message("录音中断，请检查麦克风。"); };
+      rec.start(); captureBusy = false; draw();
+    } catch (error) {
+      stream?.getTracks().forEach(t => t.stop());
+      recorder = undefined; captureBusy = false;
+      if (!disposed) { draw(); message(error.name === "NotAllowedError" ? "浏览器未授予麦克风权限。" : error.message); }
+    }
+  }
+  function draw() {
+    freeUrls();
+    const part = parts.find(p => p.number === number) || parts[0];
+    number = part.number;
+    const recordings = record().recordings?.[number] || [];
+    root.innerHTML = `${back}<header class="re-head"><h1>${esc(title)}</h1></header>${sourceNote ? `<p class="re-caption">${esc(sourceNote)}</p>` : ""}${tabs(parts,number,"Part")}
+      <div class="re-spread re-speaking"><section class="panel re-source"><h2>Part ${number}</h2>
+      <div class="re-prompt" lang="en">${esc(part.prompt)}</div>${figures(part)}${source(sourcePath,part)}</section>
+      <section class="panel re-record"><h2>口语练习</h2>
+      ${number === 2 ? `<div class="re-prep"><strong data-speaking-clock>${phase ? "" : "准备 1:00 · 作答 2:00"}</strong>
+      <div class="re-actions"><button class="btn" data-speaking-start>开始准备</button><button class="btn" data-speaking-talk>开始两分钟作答</button></div></div>` : ""}
+      <div class="re-actions"><button class="btn green" data-paper-record ${captureBusy ? "disabled" : ""}>${icon("mic",16)}
+        ${captureBusy ? "正在连接麦克风…" : recorder ? "结束并保存录音" : "开始录音"}</button></div>
+      <p data-record-status role="status">${recorder ? "正在录音…" : ""}</p>
+      ${recordings.length ? `<h3>本部分录音</h3><ul>${recordings.map((r,i) => `<li><button class="btn" data-play-recording="${esc(r.id)}">播放录音 ${i+1}</button>
+       <small>${esc(new Date(r.at).toLocaleString("zh-CN"))}</small></li>`).join("")}</ul>` : ""}</section></div>`;
+    if (captureBusy || recorder) root.querySelectorAll("[data-output-part]").forEach(b => b.disabled = true);
+    if (phase) timerTick();
+  }
+  root.onclick = async event => {
+    const b = event.target.closest("button");
+    if (!b) return;
+    if (b.hasAttribute("data-output-part")) { stopTimer(); number = +b.dataset.outputPart; store({part:number}); draw(); }
+    else if (b.hasAttribute("data-speaking-start") || b.hasAttribute("data-speaking-talk")) {
+      stopTimer(); phase = b.hasAttribute("data-speaking-start") ? "prep" : "speech";
+      deadline = Date.now() + (phase === "prep" ? 60000 : 120000);
+      timerTick(); timer = setInterval(timerTick,250);
+    } else if (b.hasAttribute("data-paper-record")) {
+      if (recorder) { b.disabled = true; stopCapture(); } else await startCapture();
+    } else if (b.hasAttribute("data-play-recording")) {
+      b.disabled = true;
+      try {
+        const blob = await getAudio(b.dataset.playRecording);
+        if (!blob) throw Error("暂时无法读取这段录音。");
+        if (!disposed && b.isConnected) {
+          const audio = document.createElement("audio"), url = URL.createObjectURL(blob);
+          urls.add(url); audio.controls = true; audio.src = url; b.replaceWith(audio);
+          await audio.play().catch(() => {});
+        }
+      } catch (error) { b.disabled = false; message(error.message); }
+    }
+  };
+  draw();
+  return () => { disposed = true; stopCapture(); stopTimer(); freeUrls(); };
+}

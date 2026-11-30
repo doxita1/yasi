@@ -1230,7 +1230,7 @@ export function mountPlayer(
 }
 
 export function mountReview(container, { onNavigate, onUpdate } = {}) {
-  const fromStudio = w => /^(?:sentences|realenglish|translation)\/[a-z0-9/-]+$/.test(w.labRoute || "") ||
+  const fromStudio = w => /^(?:sentences|realenglish|translation|pastpapers)\/[a-z0-9/-]+$/.test(w.labRoute || "") ||
     (/^q[1-6]$/.test(w.drillId) && /^accuracy\/\d+$/.test(w.labRoute)) ||
     (/^q[1-8]$/.test(w.drillId) && /^accuracy\/cet4-(?:[1-9]|1[0-2])$/.test(w.labRoute));
   const inNotebook = w => !w.labRoute || w.savedExpression === true || fromStudio(w) ||
@@ -1284,7 +1284,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
         const answer = w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
         container.innerHTML = `<main class="ep-wrap">
           <button data-act="return" class="ep-link">← 返回复习本</button>
-          <div class="ep-heading"><h1>${w.drillId ? "语法阶梯错题复习" : "通识与深度精进复习"}</h1></div><section class="ep-card">
+          <div class="ep-heading"><h1>${w.labRoute.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" : "通识与深度精进复习"}</h1></div><section class="ep-card">
           <p class="ep-muted">${safe(w.topic || w.category || "表达复习")}</p><h2>${lines(prompt)}</h2>
           ${w.drillId && w.problem?.options ? '<ol type="A">' + w.problem.options.map(o => "<li>" + safe(o) + "</li>").join("") + "</ol>" : ""}
           <label class="ep-field">我的回答<textarea data-review-input>${safe(typed)}</textarea></label>

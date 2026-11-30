@@ -1,0 +1,609 @@
+{
+  "cam3-a": {
+    "3-listening": {
+      "parts": {
+        "4": 62
+      }
+    },
+    "4-listening": {
+      "types": {
+        "1": [
+          "fill",
+          ""
+        ]
+      }
+    }
+  },
+  "cam4-a": {
+    "2-listening": {
+      "anchors": [
+        [
+          40,
+          39,
+          27,
+          30
+        ]
+      ]
+    }
+  },
+  "cam5-a": {
+    "1-reading": {
+      "types": {
+        "20": [
+          "choice",
+          "D"
+        ],
+        "33": [
+          "choice",
+          "D"
+        ]
+      }
+    },
+    "2-reading": {
+      "parts": {
+        "2": 44,
+        "3": 49
+      }
+    },
+    "3-reading": {
+      "types": {
+        "38": [
+          "choice",
+          "D"
+        ]
+      }
+    },
+    "4-listening": {
+      "parts": {
+        "4": 84
+      }
+    },
+    "4-reading": {
+      "parts": {
+        "2": 90
+      }
+    },
+    "1-listening": {
+      "anchors": [
+        [
+          11,
+          157,
+          1,
+          4
+        ]
+      ]
+    }
+  },
+  "cam6-a": {
+    "3-reading": {
+      "parts": {
+        "3": 72
+      }
+    },
+    "4-reading": {
+      "parts": {
+        "2": 90
+      },
+      "types": {
+        "40": [
+          "choice",
+          "D"
+        ]
+      }
+    }
+  },
+  "cam7-a": {
+    "1-reading": {
+      "parts": {
+        "3": 31
+      }
+    },
+    "3-reading": {
+      "anchors": [
+        [
+          72,
+          52,
+          1,
+          6
+        ]
+      ],
+      "types": {
+        "7": [
+          "matching",
+          "O"
+        ]
+      }
+    }
+  },
+  "cam8-a": {
+    "1-listening": {
+      "anchors": [
+        [
+          10,
+          82,
+          3,
+          10
+        ]
+      ],
+      "types": {
+        "11": [
+          "fill",
+          ""
+        ]
+      }
+    },
+    "1-reading": {
+      "anchors": [
+        [
+          19,
+          76,
+          1,
+          4
+        ]
+      ]
+    },
+    "2-listening": {
+      "anchors": [
+        [
+          33,
+          87,
+          4,
+          10
+        ]
+      ]
+    },
+    "3-reading": {
+      "anchors": [
+        [
+          67,
+          86,
+          7,
+          10
+        ]
+      ]
+    }
+  },
+  "cam9-a": {
+    "1-listening": {
+      "parts": {
+        "2": 3,
+        "3": 5,
+        "4": 7
+      }
+    },
+    "2-listening": {
+      "parts": {
+        "2": 27,
+        "4": 31
+      }
+    },
+    "3-listening": {
+      "parts": {
+        "2": 50,
+        "4": 53
+      }
+    },
+    "4-listening": {
+      "parts": {
+        "2": 73,
+        "3": 75,
+        "4": 77
+      },
+      "anchors": [
+        [
+          76,
+          53,
+          26,
+          30
+        ]
+      ]
+    }
+  },
+  "cam10-a": {
+    "2-listening": {
+      "types": {
+        "11": [
+          "choice",
+          "C"
+        ]
+      }
+    },
+    "3-reading": {
+      "types": {
+        "1": [
+          "matching",
+          "i-vii"
+        ]
+      }
+    }
+  },
+  "cam11-a": {
+    "1-listening": {
+      "types": {
+        "15": [
+          "matching",
+          "I"
+        ]
+      }
+    },
+    "1-reading": {
+      "parts": {
+        "2": 20
+      },
+      "anchors": [
+        [
+          22,
+          68,
+          14,
+          19
+        ]
+      ]
+    },
+    "2-reading": {
+      "anchors": [
+        [
+          42,
+          309,
+          5,
+          8
+        ],
+        [
+          51,
+          65,
+          31,
+          33
+        ]
+      ]
+    },
+    "3-listening": {
+      "anchors": [
+        [
+          60,
+          88,
+          21,
+          26
+        ]
+      ]
+    },
+    "4-reading": {
+      "anchors": [
+        [
+          88,
+          305,
+          5,
+          9
+        ]
+      ],
+      "types": {
+        "27": [
+          "matching",
+          "i-vii"
+        ]
+      }
+    }
+  },
+  "cam12-a": {
+    "7-reading": {
+      "anchors": [
+        [
+          66,
+          412,
+          20,
+          26
+        ]
+      ]
+    }
+  },
+  "cam13-a": {
+    "1-listening": {
+      "types": {
+        "11": [
+          "choice",
+          "C"
+        ],
+        "14": [
+          "matching",
+          "I"
+        ]
+      }
+    },
+    "2-listening": {
+      "anchors": [
+        [
+          33,
+          141,
+          1,
+          10
+        ],
+        [
+          35,
+          68,
+          17,
+          18
+        ],
+        [
+          35,
+          244,
+          19,
+          20
+        ]
+      ],
+      "types": {
+        "1": [
+          "fill",
+          ""
+        ],
+        "21": [
+          "choice",
+          "C"
+        ]
+      }
+    }
+  },
+  "cam14-a": {
+    "1-reading": {
+      "anchors": [
+        [
+          23,
+          71,
+          14,
+          18
+        ]
+      ]
+    },
+    "2-reading": {
+      "types": {
+        "27": [
+          "matching",
+          "i-x"
+        ]
+      }
+    }
+  },
+  "cam15-a": {
+    "2-listening": {
+      "types": {
+        "15": [
+          "matching",
+          "I"
+        ]
+      }
+    },
+    "2-reading": {
+      "anchors": [
+        [
+          47,
+          123,
+          27,
+          31
+        ]
+      ]
+    },
+    "3-reading": {
+      "anchors": [
+        [
+          69,
+          121,
+          27,
+          31
+        ]
+      ]
+    },
+    "4-listening": {
+      "types": {
+        "25": [
+          "matching",
+          "C"
+        ]
+      }
+    },
+    "4-reading": {
+      "parts": {
+        "3": 89
+      },
+      "anchors": [
+        [
+          83,
+          123,
+          1,
+          5
+        ]
+      ],
+      "types": {
+        "40": [
+          "choice",
+          "D"
+        ]
+      }
+    }
+  },
+  "cam17-a": {},
+  "cam12-g": {
+    "5-listening": {
+      "parts": {
+        "3": 15
+      }
+    },
+    "6-listening": {
+      "parts": {
+        "3": 36
+      }
+    },
+    "6-reading": {
+      "parts": {
+        "2": 43,
+        "3": 47
+      }
+    },
+    "8-listening": {
+      "parts": {
+        "3": 84
+      }
+    },
+    "8-reading": {
+      "parts": {
+        "2": 91
+      }
+    }
+  },
+  "cam14-g": {},
+  "cam15-g": {
+    "2-listening": {
+      "anchors": [
+        [
+          34,
+          62,
+          15,
+          20
+        ]
+      ],
+      "types": {
+        "15": [
+          "matching",
+          "I"
+        ]
+      }
+    },
+    "2-reading": {
+      "anchors": [
+        [
+          43,
+          64,
+          15,
+          20
+        ]
+      ],
+      "types": {
+        "28": [
+          "matching",
+          "i-vii"
+        ]
+      }
+    },
+    "4-listening": {
+      "anchors": [
+        [
+          80,
+          62,
+          25,
+          30
+        ]
+      ]
+    }
+  },
+  "cam16-g": {},
+  "cam17-g": {
+    "2-listening": {
+      "types": {
+        "15": [
+          "matching",
+          "H"
+        ]
+      }
+    },
+    "3-listening": {
+      "anchors": [
+        [
+          61,
+          64,
+          25,
+          30
+        ]
+      ]
+    },
+    "3-reading": {
+      "anchors": [
+        [
+          68,
+          66,
+          15,
+          21
+        ]
+      ]
+    },
+    "4-reading": {
+      "anchors": [
+        [
+          90,
+          64,
+          15,
+          21
+        ]
+      ]
+    }
+  },
+  "cam18-g": {
+    "1-listening": {
+      "anchors": [
+        [
+          15,
+          94,
+          21,
+          26
+        ]
+      ]
+    },
+    "1-reading": {
+      "anchors": [
+        [
+          23,
+          64,
+          15,
+          22
+        ]
+      ],
+      "types": {
+        "28": [
+          "matching",
+          "i-viii"
+        ]
+      }
+    },
+    "2-listening": {
+      "anchors": [
+        [
+          37,
+          65,
+          15,
+          20
+        ]
+      ],
+      "types": {
+        "15": [
+          "matching",
+          "I"
+        ]
+      }
+    },
+    "3-listening": {
+      "anchors": [
+        [
+          63,
+          66,
+          25,
+          30
+        ]
+      ]
+    },
+    "3-reading": {
+      "anchors": [
+        [
+          73,
+          63,
+          21,
+          27
+        ]
+      ]
+    },
+    "4-reading": {
+      "anchors": [
+        [
+          94,
+          62,
+          15,
+          21
+        ]
+      ]
+    }
+  }
+}

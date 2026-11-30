@@ -194,6 +194,7 @@ export function trainingOverviewHtml() {
     ["speaking", "speaking", "口语话题", c.speaking],
     ["materials", "materials", "资料工作坊", c.materials],
     ["mocks", "mocks", "模考轮数", c.mocks],
+    ["pastpapers", "pastpapers", "剑雅真题套数", c.pastpapers ?? "…"],
     ["sentences", "sentences", "长难句精读", c.sentences],
     ["roots", "sentences/roots", "词根族谱", c.roots],
     ["debates", "realenglish/debates", "思辨议题", c.debates],

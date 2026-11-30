@@ -1,0 +1,742 @@
+{
+  "cam4-a": {
+    "sha256": "b254324578e8f7a5187810aa36f5e1bf3049537b49bd7cc2c34fc2c963185bed",
+    "tasks": {
+      "1-1": {
+        "page": 32,
+        "prompt": "The table below shows the proportion of different categories of families living in poverty in Australia in 1999. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 33,
+        "prompt": "Compare the advantages and disadvantages of three of the following as media for communicating information. State which you consider to be the most effective.\n• comics\n• books\n• radio\n• television\n• film\n• theatre\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 55,
+        "prompt": "The graph below shows the demand for electricity in England during typical days in winter and summer. The pie chart shows how electricity is used in an average English home. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 56,
+        "prompt": "Happiness is considered very important in life. Why is it difficult to define? What factors are important in achieving happiness?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 79,
+        "prompt": "The chart below shows the different levels of post-school qualifications in Australia and the proportion of men and women who held them in 1999. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 80,
+        "prompt": "Creative artists should always be given the freedom to express their own ideas (in words, pictures, music or film) in whichever way they wish. There should be no government restrictions on what they do. To what extent do you agree or disagree with this opinion?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 101,
+        "prompt": "The charts below give information about travel to and from the UK, and about the most popular countries for UK residents to visit. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 102,
+        "prompt": "In many countries schools have severe problems with student behaviour. What do you think are the causes of this? What solutions can you suggest?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam5-a": {
+    "sha256": "852607dd3c8aa7e0d7cd6d66cae312337696997635902629fcadbf65c12eef5a",
+    "tasks": {
+      "1-1": {
+        "page": 30,
+        "prompt": "The graph below shows the proportion of the population aged 65 and over between 1940 and 2040 in three different countries. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 31,
+        "prompt": "Universities should accept equal numbers of male and female students in every subject. To what extent do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 53,
+        "prompt": "The charts below show the main reasons for study among students of different age groups and the amount of support they received from employers. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 54,
+        "prompt": "In some countries young people are encouraged to work or travel for a year between finishing high school and starting university studies. Discuss the advantages and disadvantages for young people who decide to do this.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 76,
+        "prompt": "The map below is of the town of Garlsdon. A new supermarket (S) is planned for the town. The map shows two possible sites for the supermarket. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 77,
+        "prompt": "Some people think that a sense of competition in children should be encouraged. Others believe that children who are taught to co-operate rather than compete become more useful adults. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 99,
+        "prompt": "The table below gives information about the underground railway systems in six cities. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 100,
+        "prompt": "Research indicates that the characteristics we are born with have much more influence on our personality and development than any experiences we may have in our life. Which do you consider to be the major influence?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam6-a": {
+    "sha256": "67748f68b0ab33d90b1c2f5864dc4aa8eada76949830422a3d230090522d9573",
+    "tasks": {
+      "1-1": {
+        "page": 31,
+        "prompt": "The graph and table below give information about water use worldwide and water consumption in two different countries. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 32,
+        "prompt": "Today, the high sales of popular consumer goods reflect the power of advertising and not the real needs of the society in which they are sold. To what extent do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 53,
+        "prompt": "The table below gives information about changes in modes of travel in England between 1985 and 2000. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 54,
+        "prompt": "Successful sports professionals can earn a great deal more money than people in other important professions. Some people think this is fully justified while others think it is unfair. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 76,
+        "prompt": "The diagrams below show the life cycle of the silkworm and the stages in the production of silk cloth. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 77,
+        "prompt": "Some people believe that visitors to other countries should follow local customs and behaviour. Others disagree and think that the host country should welcome cultural differences. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 99,
+        "prompt": "The charts below give information about USA marriage and divorce rates between 1970 and 2000, and the marital status of adult Americans in two of the years. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 100,
+        "prompt": "Some people prefer to spend their lives doing the same things and avoiding change. Others, however, think that change is always a good thing. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam7-a": {
+    "sha256": "a219bf469ba75c39938a2a9d8bfd4bf15caf206e8c249d70d188ff4e36ad3b00",
+    "tasks": {
+      "1-1": {
+        "page": 35,
+        "prompt": "The table below gives information on consumer spending on different items in five different countries in 2002. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 36,
+        "prompt": "It is generally believed that some people are born with certain talents, for instance for sport or music, and others are not. However, it is sometimes claimed that any child can be taught to become a good sports person or musician. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 58,
+        "prompt": "The graph below shows the consumption of fish and some different kinds of meat in a European country between 1979 and 2004. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 59,
+        "prompt": "Some people believe that there should be fixed punishments for each type of crime. Others, however, argue that the circumstances of an individual crime, and the motivation for committing it, should always be taken into account when deciding on the punishment. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 83,
+        "prompt": "The chart below shows information about changes in average house prices in five different cities between 1990 and 2002 compared with the average house prices in 1989. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 84,
+        "prompt": "As most people spend a major part of their adult life at work, job satisfaction is an important element of individual wellbeing. What factors contribute to job satisfaction? How realistic is the expectation of job satisfaction for all workers?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 106,
+        "prompt": "The pie charts below show units of electricity production by fuel source in Australia and France in 1980 and 2000. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 107,
+        "prompt": "Some people think that universities should provide graduates with the knowledge and skills needed in the workplace. Others think that the true function of a university should be to give access to knowledge for its own sake, regardless of whether the course is useful to an employer. What, in your opinion, should be the main function of a university?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam8-a": {
+    "sha256": "5d8130130febf26f1a61bf2161c8066556256e7b1b00c36e76e4409bc43a0b17",
+    "tasks": {
+      "1-1": {
+        "page": 29,
+        "prompt": "The pie chart below shows the main reasons why agricultural land becomes less productive. The table shows how these causes affected three regions of the world during the 1990s. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 30,
+        "prompt": "Some people think that parents should teach children how to be good members of society. Others, however, believe that school is the place to learn this. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 52,
+        "prompt": "The three pie charts below show the changes in annual spending by a particular UK school in 1981, 1991 and 2001. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 53,
+        "prompt": "Nowadays the way many people interact with each other has changed because of technology. In what ways has technology affected the types of relationships people make? Has this become a positive or negative development?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 77,
+        "prompt": "The diagrams below show the stages and equipment used in the cement-making process, and how cement is used to produce concrete for building purposes. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 78,
+        "prompt": "Increasing the price of petrol is the best way to solve growing traffic and pollution problems. To what extent do you agree or disagree? What other measures do you think might be effective?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 100,
+        "prompt": "The graph below shows the quantities of goods transported in the UK between 1974 and 2002 by four different modes of transport. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 101,
+        "prompt": "In some countries the average weight of people is increasing and their levels of health and fitness are decreasing. What do you think are the causes of these problems and what measures could be taken to solve them?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam9-a": {
+    "sha256": "621ac65656bac762192f2e77a3fcbbd806d1eb2cb6d3be2f0b3ae641a93ebd81",
+    "tasks": {
+      "1-1": {
+        "page": 22,
+        "prompt": "The two maps below show an island, before and after the construction of some tourist facilities. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 23,
+        "prompt": "Some experts believe that it is better for children to begin learning a foreign language at primary school rather than secondary school. Do the advantages of this outweigh the disadvantages?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 45,
+        "prompt": "The chart below shows the total number of minutes (in billions) of telephone calls in the UK, divided into three categories, from 1995-2002. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 46,
+        "prompt": "Some people believe that unpaid community service should be a compulsory part of high school programmes (for example working for a charity, improving the neighbourhood or teaching sports to younger children). To what extent do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 68,
+        "prompt": "The charts below give information on the ages of the populations of Yemen and Italy in 2000 and projections for 2050. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 69,
+        "prompt": "Some people say that the best way to improve public health is by increasing the number of sports facilities. Others, however, say that this would have little effect on public health and that other measures are required. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 93,
+        "prompt": "The graph below gives information from a 2008 report about consumption of energy in the USA since 1980 with projections until 2030. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 94,
+        "prompt": "Every year several languages die out. Some people think that this is not important because life will be easier if there are fewer languages in the world. To what extent do you agree or disagree with this opinion?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam10-a": {
+    "sha256": "3f1c532893532971b2a1fd1a47425c1895908d3a593f95a9699e4c80ca129c82",
+    "tasks": {
+      "1-1": {
+        "page": 23,
+        "prompt": "The first chart below shows how energy is used in an average Australian household. The second chart shows the greenhouse gas emissions which result from this energy use. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 24,
+        "prompt": "Present a written argument or case to an educated reader with no specialist knowledge of the following topic. It is important for children to learn the difference between right and wrong at an early age. Punishment is necessary to help them learn this distinction. To what extent do you agree or disagree with this opinion? What sort of punishment should parents and teachers be allowed to use to teach good behaviour to children?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 47,
+        "prompt": "The tables below give information about sales of Fairtrade*-labelled coffee and bananas in 1999 and 2004 in five European countries. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 48,
+        "prompt": "Some people think that all university students should study whatever they like. Others believe that they should only be allowed to study subjects that will be useful in the future, such as those related to science and technology. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 70,
+        "prompt": "The charts below show what UK graduate and postgraduate students who did not go into full-time work did after leaving college in 2008. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 71,
+        "prompt": "Countries are becoming more and more similar because people are able to buy the same products anywhere in the world. Do you think this is a positive or negative development?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 94,
+        "prompt": "The diagrams below show the life cycle of a species of large fish called the salmon. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 95,
+        "prompt": "Many museums charge for admission while others are free. Do you think the advantages of charging people for admission to museums outweigh the disadvantages?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam11-a": {
+    "sha256": "2943e0a1517f84f6d7d2406c3746d60fd0d239275f4fa425dc2b57e5440c5efb",
+    "tasks": {
+      "1-1": {
+        "page": 29,
+        "prompt": "The charts below show the percentage of water used for different purposes in six areas of the world. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 30,
+        "prompt": "Governments should spend money on railways rather than roads. To what extent do you agree or disagree with this statement?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 53,
+        "prompt": "The charts below show the proportions of British students at one university in England who were able to speak other languages in addition to English, in 2000 and 2010. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 54,
+        "prompt": "Some people claim that not enough of the waste from homes is recycled. They say that the only way to increase recycling is for governments to make it a legal requirement. To what extent do you think laws are needed to make people recycle more of their waste?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 76,
+        "prompt": "The graph below shows average carbon dioxide (CO2) emissions per person in the United Kingdom, Sweden, Italy and Portugal between 1967 and 2007. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 77,
+        "prompt": "Some people say that the only reason for learning a foreign language is in order to travel to or work in a foreign country. Others say that these are not the only reasons why someone should learn a foreign language. Discuss both these views and give your own opinion.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 99,
+        "prompt": "The table below shows the numbers of visitors to Ashdown Museum during the year before and the year after it was refurbished. The charts show the result of surveys asking visitors how satisfied they were with their visit, during the same two periods. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 100,
+        "prompt": "Many governments think that economic progress is their most important goal. Some people, however, think that other types of progress are equally important for a country. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam12-a": {
+    "sha256": "f791300937f11d8380eba7b7997db1da751d66802a96aed996db704947e52407",
+    "tasks": {
+      "5-1": {
+        "page": 28,
+        "prompt": "The bar chart below shows the percentage of Australian men and women in different age groups who did regular physical activity in 2010. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "5-2": {
+        "page": 29,
+        "prompt": "Some people believe that it is good to share as much information as possible in scientific research, business and the academic world. Others believe that some information is too important or too valuable to be shared freely. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "6-1": {
+        "page": 51,
+        "prompt": "The maps below show the centre of a small town called Islip as it is now, and plans for its development. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "6-2": {
+        "page": 52,
+        "prompt": "At the present time, the population of some countries includes a relatively large number of young adults, compared with the number of older people. Do the advantages of this situation outweigh the disadvantages?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "7-1": {
+        "page": 72,
+        "prompt": "The chart below shows how frequently people in the USA ate in fast food restaurants between 2003 and 2013. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "7-2": {
+        "page": 73,
+        "prompt": "In a number of countries, some people think it is necessary to spend large sums of money on constructing new railway lines for very fast trains between cities. Others believe the money should be spent on improving existing public transport. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "8-1": {
+        "page": 93,
+        "prompt": "The diagram below shows how geothermal energy is used to produce electricity. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "8-2": {
+        "page": 94,
+        "prompt": "Some people believe that allowing children to make their own choices on everyday matters (such as food, clothes and entertainment) is likely to result in a society of individuals who only think about their own wishes. Other people believe that it is important for children to make decisions about matters that affect them. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam13-a": {
+    "sha256": "f6bbbbf97633bc8dfd71f11b68b8fff4da607cbe2408cfebdbe54cf05c6b18cf",
+    "tasks": {
+      "1-1": {
+        "page": 30,
+        "prompt": "The two maps below show road access to a city hospital in 2007 and in 2010. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 31,
+        "prompt": "Living in a country where you have to speak a foreign language can cause serious social problems, as well as practical problems. To what extent do you agree or disagree with this statement?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 52,
+        "prompt": "The chart below shows the percentage of households in owned and rented accommodation in England and Wales between 1918 and 2011. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 53,
+        "prompt": "Some people believe that nowadays we have too many choices. To what extent do you agree or disagree with this statement?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 74,
+        "prompt": "The bar chart below shows the top ten countries for the production and consumption of electricity in 2014. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 75,
+        "prompt": "Some people say History is one of the most important school subjects. Other people think that, in today’s world, subjects like Science and Technology are more important than History. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 95,
+        "prompt": "The plans below show the layout of a university's sports centre now, and how it will look after redevelopment. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 96,
+        "prompt": "In spite of the advances made in agriculture, many people around the world still go hungry. Why is this the case? What can be done about this problem?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam14-a": {
+    "sha256": "d163b41dd4284aaed910c920af9e83afc7d90887db4f8f27993f99f0c0a115aa",
+    "tasks": {
+      "1-1": {
+        "page": 30,
+        "prompt": "The charts below show the average percentages in typical meals of three types of nutrients, all of which may be unhealthy if eaten too much. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 31,
+        "prompt": "Some people believe that it is best to accept a bad situation, such as an unsatisfactory job or shortage of money. Others argue that it is better to try and improve such situations. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 51,
+        "prompt": "The chart below shows the value of one country’s exports in various categories during 2015 and 2016. The table shows the percentage change in each category of exports in 2016 compared with 2015. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 52,
+        "prompt": "Some people say that the main environmental problem of our time is the loss of particular species of plants and animals. Others say that there are more important environmental problems. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 73,
+        "prompt": "The diagram below shows how electricity is generated in a hydroelectric power station. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 74,
+        "prompt": "Some people say that music is a good way of bringing people of different cultures and ages together. To what extent do you agree or disagree with this opinion?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 95,
+        "prompt": "The plans below show a public park when it first opened in 1920 and the same park today. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 96,
+        "prompt": "Nowadays many people choose to be self-employed, rather than to work for a company or organisation. Why might this be the case? What could be the disadvantages of being self-employed?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam15-a": {
+    "sha256": "c86d084b20be89232eebd6fd6eb533b32ba4f24a9cbe14952b85665c3a3ca141",
+    "tasks": {
+      "1-1": {
+        "page": 29,
+        "prompt": "The chart below shows the results of a survey about people’s coffee and tea buying and drinking habits in five Australian cities. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "1-2": {
+        "page": 30,
+        "prompt": "In some countries, owning a home rather than renting one is very important for people. Why might this be the case? Do you think this is a positive or negative situation?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 50,
+        "prompt": "The graph below shows the number of tourists visiting a particular Caribbean island between 2010 and 2017. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "2-2": {
+        "page": 51,
+        "prompt": "In the future, nobody will buy printed newspapers or books because they will be able to read everything they want online without paying. To what extent do you agree or disagree with this statement?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 72,
+        "prompt": "The diagram below shows how instant noodles are manufactured. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "3-2": {
+        "page": 73,
+        "prompt": "Some people say that advertising is extremely successful at persuading us to buy things. Other people think that advertising is so common that we no longer pay attention to it. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 94,
+        "prompt": "The chart below shows what Anthropology graduates from one university did after finishing their undergraduate degree course. The table shows the salaries of the anthropologists in work after five years. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words."
+      },
+      "4-2": {
+        "page": 95,
+        "prompt": "In some cultures, children are often told that they can achieve anything if they try hard enough. What are the advantages and disadvantages of giving children this message?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam11-g": {
+    "sha256": "f9cead21146103f0acce27b18db0075a571415d6721e4de84fa37c69dfc55e11",
+    "tasks": {
+      "1-1": {
+        "page": 31,
+        "prompt": "You recently received a letter from a friend asking for advice about whether to go to college or to try to get a job. You think he/she should get a job. Write a letter to this friend. In your letter\n• say why he/she would not enjoy going to college\n• explain why getting a job is a good idea for him/her\n• suggest types of job that would be suitable for him/her\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "1-2": {
+        "page": 31,
+        "prompt": "Employers sometimes ask people applying for jobs for personal information, such as their hobbies and interests, and whether they are married or single. Some people say that this information may be relevant and useful. Others disagree. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 53,
+        "prompt": "You recently attended a meeting at a hotel. When you returned home, you found you had left some important papers at the hotel. Write a letter to the manager of the hotel. In your letter\n• say where you think you left the papers\n• explain why they are so important\n• tell the manager what you want him/her to do\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "2-2": {
+        "page": 53,
+        "prompt": "Some people say that in all levels of education, from primary schools to universities, too much time is spent on learning facts and not enough on learning practical skills. Do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 76,
+        "prompt": "Your local council is considering closing a sports and leisure centre that it runs, in order to save money. Write a letter to the local council. In your letter\n• give details of how you and your friends or family use the centre\n• explain why the sports and leisure centre is important for the local community\n• describe the possible effects on local people if the centre closes\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "3-2": {
+        "page": 76,
+        "prompt": "News stories on TV and in newspapers are very often accompanied by pictures. Some people say that these pictures are more effective than words. What is your opinion about this?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 98,
+        "prompt": "You work for an international company. You have seen an advertisement for a training course which will be useful for your job. Write a letter to your manager. In your letter\n• describe the training course you want to do\n• explain what the company could do to help you\n• say how the course will be useful for your job\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "4-2": {
+        "page": 98,
+        "prompt": "Some people say that it is possible to tell a lot about a person’s culture and character from their choice of clothes. Do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam12-g": {
+    "sha256": "589dd40184bfecca71a939a8fa43d9ffdb82228e07c133ccd3662c85d8dce661",
+    "tasks": {
+      "5-1": {
+        "page": 30,
+        "prompt": "You work at home and have a problem with a piece of equipment that you use for your job. Write a letter to the shop or company which supplied the equipment. In your letter\n• describe the problem with the equipment\n• explain how this problem is affecting your work\n• say what you want the shop or company to do\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "5-2": {
+        "page": 31,
+        "prompt": "Today more and more tourists are visiting places where conditions are difficult, such as the Sahara desert or the Antarctic. What are the benefits and disadvantages for tourists who visit such places?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "6-1": {
+        "page": 51,
+        "prompt": "During a recent plane journey, you sat next to a businessman who owns a chain of restaurants. You talked to him and he suggested that you should contact him about a possible job in one of his restaurants. Write a letter to this businessman. In your letter\n• remind him when and where you met\n• tell him what kind of job you are interested in\n• say why you think you would be suitable for the job\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "6-2": {
+        "page": 52,
+        "prompt": "In many places, new homes are needed, but the only space available for building them is in the countryside. Some people believe it is more important to protect the countryside and not build new homes there. What is your opinion about this?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "7-1": {
+        "page": 78,
+        "prompt": "A large company in your area has decided to spend a certain amount of money, either to sponsor a local children’s sports team for two years, or to pay for two open-air concerts. It has asked for feedback from the general public. Write a letter to the company. In your letter\n• describe the benefits of sponsoring the sports team\n• summarise the benefits of paying for the concerts\n• say how you think the company should spend the money\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "7-2": {
+        "page": 79,
+        "prompt": "Some people say that parents should encourage their children to take part in organised group activities in their free time. Others say that it is important for children to learn how to occupy themselves on their own. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "8-1": {
+        "page": 100,
+        "prompt": "There have been several complaints about the reception area where visitors to your company arrive. Your manager has asked you to suggest how the reception area could be improved. Write a letter to your manager. In your letter\n• describe the complaints that have been made\n• say why the reception area is important\n• suggest how the reception area could be improved\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "8-2": {
+        "page": 101,
+        "prompt": "In recent years, many small local shops have closed because customers travel to large shopping centres or malls to do their shopping. Is this a positive or a negative development?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam13-g": {
+    "sha256": "1dc51496efb4657315c089ffc3056cc41de12e6cf51424a273240b8ca36a3c83",
+    "tasks": {
+      "1-1": {
+        "page": 21,
+        "prompt": "You work for an international company, and would like to spend six months working in its head office in another country. Write a letter to your manager. In your letter\n• explain why you want to work in the company’s head office for six months\n• say how your work could be done while you are away\n• ask for his/her help in arranging it\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "1-2": {
+        "page": 22,
+        "prompt": "In some areas of the US, a ‘curfew’ is imposed, in which teenagers are not allowed to be out of doors after a particular time at night unless they are accompanied by an adult. What is your opinion about this?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 43,
+        "prompt": "You recently organised an all-day meeting for your company, which took place in a local hotel. In their feedback, participants at the meeting said that they liked the hotel, but they were unhappy about the food that was served for lunch. Write a letter to the manager of the hotel. In your letter\n• say what the participants liked about the hotel\n• explain why they were unhappy about the food\n• suggest what the manager should do to improve the food in future\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "2-2": {
+        "page": 44,
+        "prompt": "Many working people get little or no exercise either during the working day or in their free time, and have health problems as a result. Why do many working people not get enough exercise? What can be done about this problem?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 65,
+        "prompt": "The system used for rubbish/garbage collection in your local area is not working properly. This is causing problems for you and your neighbours. Write a letter to the local council. In your letter\n• describe how the rubbish collection system is not working properly\n• explain how this is affecting you and your neighbours\n• suggest what should be done about the problem\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "3-2": {
+        "page": 66,
+        "prompt": "Some people say that now we can see films on our phones or tablets there is no need to go to the cinema. Others say that to be fully enjoyed, films need to be seen in a cinema. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 86,
+        "prompt": "A friend you made while you were studying abroad has written to ask you for help in finding a job in your country. You have heard about a job in a local company that might be suitable for him/her. Write a letter to this friend. In your letter\n• tell your friend about the job and what sort of work it involves\n• say why you think the job would be suitable for him/her\n• explain how to apply for the job\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "4-2": {
+        "page": 87,
+        "prompt": "Some people say it is important to keep your home and your workplace tidy, with everything organised and in the correct place. What is your opinion about this?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam14-g": {
+    "sha256": "20089b741e00ed4da2b2b11f5233430df581597d2ba8f3d85c14b16ca507317f",
+    "tasks": {
+      "1-1": {
+        "page": 31,
+        "prompt": "You have seen an advertisement in an Australian magazine for someone to live with a family for six months and look after their six-year-old child. Write a letter to the parents. In your letter\n• explain why you would like the job\n• give details of why you would be a suitable person to employ\n• say how you would spend your free time while you are in Australia\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "1-2": {
+        "page": 32,
+        "prompt": "The growth of online shopping will one day lead to all shops in towns and cities closing. Do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 52,
+        "prompt": "You have just read an article in an international travel magazine which contained some information about your town that is incorrect. Write a letter to the editor of the magazine. In your letter\n• correct the information in the article\n• explain why it is important for the magazine to give correct information\n• suggest what the magazine should do about this situation\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "2-2": {
+        "page": 53,
+        "prompt": "Some people think it’s better to choose friends who always have the same opinions as them. Other people believe it’s good to have friends who sometimes disagree with them. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 75,
+        "prompt": "You recently did a short cookery course. The cookery school has asked for your feedback on this course. Write a letter to the course director at the cookery school. In your letter\n• describe what you enjoyed about the course\n• say how much cooking you've done since the course\n• suggest another cookery course you'd like the school to offer\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "3-2": {
+        "page": 76,
+        "prompt": "Some people say the main way to be happy in life is to have a lot of money. How might having a lot of money make people happy? What other things in life can make people happy?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 97,
+        "prompt": "You recently went to a concert and thought one of the singers was very good. You want to tell him how you feel. Write a letter to the singer. In your letter\n• say how you feel about his performance\n• give details of your musical activities\n• explain how you would like him to help you with your musical activities\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "4-2": {
+        "page": 98,
+        "prompt": "Many people work long hours, leaving very little time for leisure activities. Does this situation have more advantages or more disadvantages?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam15-g": {
+    "sha256": "9229e524c06c67ceda7616f6d1f9d65b94e5e47ba6f3cc92da463db4be7beb5a",
+    "tasks": {
+      "1-1": {
+        "page": 29,
+        "prompt": "A friend of yours is thinking of going on a camping holiday for the first time this summer. He/She has asked for your advice. Write a letter to your friend. In your letter\n• explain why you think your friend would enjoy a camping holiday\n• describe some possible disadvantages\n• say whether you would like to go camping with your friend this summer\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "1-2": {
+        "page": 30,
+        "prompt": "In many countries today, crime novels and TV crime dramas are becoming more and more popular. Why do you think these books and TV shows are popular? What is your opinion of crime fiction and TV crime dramas?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 51,
+        "prompt": "A museum near your home is looking for people to do part-time voluntary/unpaid work. You would like to do some voluntary/unpaid work at the museum. Write a letter to the museum director to apply for the voluntary/unpaid work. In your letter\n• explain why you want to do voluntary/unpaid work at the museum\n• describe some skills and qualities you have that would be useful\n• give details of when you would be available for work\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "2-2": {
+        "page": 52,
+        "prompt": "Nowadays many people complain that they have difficulties getting enough sleep. What problems can lack of sleep cause? What can be done about lack of sleep?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 73,
+        "prompt": "A friend of yours is thinking about applying for the same course that you did at university. He/She has asked for your advice about studying this subject. Write a letter to your friend. In your letter\n• give details of the course you took at the university\n• explain why you recommend the university\n• give some advice about how to apply\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "3-2": {
+        "page": 74,
+        "prompt": "In the future, more people will choose to go on holiday in their own country and not travel abroad on holiday. Do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 95,
+        "prompt": "You have seen an advertisement from a couple, who live in Australia, for someone to teach their two children your language for a year. Write a letter to the couple. In your letter\n• explain why you think you would be suitable for the job\n• say what else you could do for the family\n• give your reasons for wanting the job\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "4-2": {
+        "page": 96,
+        "prompt": "In many countries, paying for things using mobile phone (cellphone) apps is becoming increasingly common. Does this development have more advantages or more disadvantages?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam16-g": {
+    "sha256": "78f59573a3a5e5d22836c46ffc6eb5ef57a87f62cf55758319dde5d278f7fffe",
+    "tasks": {
+      "1-1": {
+        "page": 32,
+        "prompt": "Mrs Barrett, an English-speaking woman who lives in your town, has advertised for someone to help her in her home for a few hours a day next summer. Write a letter to Mrs Barrett. In your letter\n• suggest how you could help her in her home\n• say why you would like to do this work\n• explain when you will and will not be available\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Mrs Barrett,"
+      },
+      "1-2": {
+        "page": 33,
+        "prompt": "Plastic bags, plastic bottles and plastic packaging are bad for the environment. What damage does plastic do to the environment? What can be done by governments and individuals to solve this problem?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 54,
+        "prompt": "You have just read an article in a national newspaper which claims that town centres in your country all look very similar to each other. You don’t fully agree with this opinion. Write a letter to the editor of the newspaper. In your letter\n• say which points in the article you agree with\n• explain ways in which your town centre is different from most other town centres\n• offer to give a guided tour of your town to the writer of the article\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "2-2": {
+        "page": 55,
+        "prompt": "Some people like to try new things, for example, places to visit and types of food. Other people prefer to keep doing things they are familiar with. Discuss both these attitudes and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 76,
+        "prompt": "A magazine wants to include contributions from its readers for an article called ‘The book that influenced me most’. Write a letter to the editor of the magazine about the book that influenced you most. In your letter\n• describe what this book was about\n• explain how this book influenced you\n• say whether this book would be likely to influence other people\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "3-2": {
+        "page": 77,
+        "prompt": "Some people spend most of their lives living close to where they were born. What might be the reasons for this? What are the advantages and disadvantages?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 98,
+        "prompt": "Your friend has been offered a place on a course at the university where you studied. He/She would like your advice about finding a place to live. Write an email to your friend. In your email\n• describe where you lived when you were a student at the university\n• recommend the best way for him/her to look for accommodation\n• warn him/her of mistakes students make when choosing accommodation\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your email as follows:\nDear …,"
+      },
+      "4-2": {
+        "page": 99,
+        "prompt": "Some people say that now is the best time in history to be living. What is your opinion about this? What other time in history would be interesting to live in?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam17-g": {
+    "sha256": "704703831a00f93e6058a07d8da10ba25b3cade46ae5935ec5c2357b9ae71de4",
+    "tasks": {
+      "1-1": {
+        "page": 32,
+        "prompt": "Your English-speaking friend who lives in your town has asked for your advice about learning a new sport. Write an email to your friend. In your email\n• recommend a new sport that would be suitable for your friend to learn\n• explain how your friend could learn this sport\n• suggest that you both learn this sport together\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "1-2": {
+        "page": 33,
+        "prompt": "In the future, people may no longer be able to pay for things in shops using cash. All payments may have to be made by card or using phones. Do you think this will happen one day? Why do you think some people might not be happy to give up using cash?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 54,
+        "prompt": "The parents of your Australian friend Chris have invited you to a surprise birthday party for him/her. Write a letter to Chris’s parents. In your letter\n• say why you think Chris will enjoy the surprise party\n• explain why you won't be able to attend the party\n• give details of a plan to see Chris at a different time\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Mr and Mrs Collins,"
+      },
+      "2-2": {
+        "page": 55,
+        "prompt": "In some countries, more and more people are hiring a personal fitness trainer, rather than playing sports or doing exercise classes. What are the reasons for this? Is this a positive or a negative development?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 76,
+        "prompt": "You recently booked a part-time course at a college. You now need to cancel your booking. Write a letter to the college administrator. In your letter\n• say which part-time course you booked\n• explain why you need to cancel your booking\n• ask about booking a different course\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "3-2": {
+        "page": 77,
+        "prompt": "It is better to buy just a few expensive clothes, rather than lots of cheaper clothes. Do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 98,
+        "prompt": "You have bought some clothing online and are not satisfied with your purchase. Write a letter to the company that you bought the clothing from. In your email\n• give details of the purchase\n• describe the problem\n• explain why you need a replacement urgently\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "4-2": {
+        "page": 99,
+        "prompt": "Some people think that it’s a good idea to socialise with work colleagues during evenings and weekends. Other people think it’s important to keep working life completely separate from social life. Discuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  },
+  "cam18-g": {
+    "sha256": "a8eaa02c7c0c186d2c5acbc3e78156a52eedb62bcb94c33abcb0b3a9f15065e5",
+    "tasks": {
+      "1-1": {
+        "page": 31,
+        "prompt": "Your English-speaking friend has asked for your help with a college project he/she is doing about celebrating New Year in different countries. Write a letter to your friend. In your letter\n• say how important New Year is to people in your country\n• describe how New Year is celebrated in your country\n• explain what you like about New Year celebrations in your country\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "1-2": {
+        "page": 32,
+        "prompt": "Some people say that it is better to work for a large company than a small one. Do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "2-1": {
+        "page": 56,
+        "prompt": "You are soon going to spend three months doing work experience in an organisation. Write a letter to the manager of the organisation where you are going to do work experience. In your letter\n• thank the manager for the opportunity to do work experience\n• explain what you hope to learn from the work experience\n• ask some questions about the work experience you are going to do\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "2-2": {
+        "page": 57,
+        "prompt": "When we meet someone for the first time, we generally decide very quickly what kind of person we think they are and if we like them or not. Is this a good thing or a bad thing?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "3-1": {
+        "page": 79,
+        "prompt": "You recently bought some train tickets for a journey a week in advance. When you went to the station to catch the train, you were told you could not use the tickets and the staff were very unhelpful to you. Write a letter to the train company. In your letter\n• describe the problem you had with the tickets\n• say why you were unhappy with the staff\n• suggest what action the train company should take\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear Sir or Madam,"
+      },
+      "3-2": {
+        "page": 80,
+        "prompt": "In the past, most working people had only one job. However, nowadays, more and more people have more than one job at the same time. What are the reasons for this development? What are the advantages and disadvantages of having more than one job?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      },
+      "4-1": {
+        "page": 102,
+        "prompt": "You recently attended a training course for your work. Your employer has asked you for your feedback on the training course. Write a letter to your employer. In your letter\n• remind your employer what the course was about\n• explain why the course was useful to you in your work\n• suggest why the course may not be suitable for some of your other colleagues\n\nWrite at least 150 words.\nYou do NOT need to write any addresses.\nBegin your letter as follows:\nDear …,"
+      },
+      "4-2": {
+        "page": 103,
+        "prompt": "Some people dislike changes in their society and in their own lives, and want things to stay the same. Why do some people want things to stay the same? Why should change be regarded as something positive?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    }
+  }
+}

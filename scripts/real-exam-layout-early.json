@@ -1,0 +1,91 @@
+{
+  "cam3-a": {
+    "1-listening": {
+      "types": {
+        "1": [
+          "fill",
+          ""
+        ]
+      }
+    },
+    "2-reading": {
+      "types": {
+        "6": [
+          "matching",
+          [
+            "French",
+            "Spanish",
+            "Mediterranean",
+            "South African",
+            "Australian native",
+            "South African ball roller"
+          ]
+        ]
+      }
+    },
+    "3-reading": {
+      "types": {
+        "7": [
+          "matching",
+          [
+            "AT",
+            "EC",
+            "FA",
+            "SE",
+            "TS"
+          ]
+        ]
+      }
+    },
+    "4-listening": {
+      "types": {
+        "1": [
+          "fill",
+          ""
+        ],
+        "36": [
+          "matching",
+          [
+            "W",
+            "D",
+            "C"
+          ]
+        ],
+        "24": [
+          "matching",
+          [
+            "A",
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "questionTypes": {
+        "16": [
+          "matching",
+          [
+            "A",
+            "B",
+            "C"
+          ]
+        ]
+      }
+    },
+    "4-reading": {
+      "types": {
+        "1": [
+          "matching",
+          [
+            "Singapore",
+            "Tokyo",
+            "London",
+            "New York",
+            "Mexico City",
+            "Cambridge",
+            "Los Angeles"
+          ]
+        ]
+      }
+    }
+  }
+}

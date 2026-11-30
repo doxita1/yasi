@@ -21,7 +21,7 @@ import {
   trainingOverviewHtml,
   studyDays,
 } from "./exam-desk.js";
-import { trainingCounts, studioSections } from "./training-catalog.js";
+import { trainingCounts, studioSections, loadRealExamCounts } from "./training-catalog.js";
 import { minutesFor } from "./pacing.js";
 import { skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart } from "./progress.js";
 import { buildSmartPlan } from "./smart-planner.js";
@@ -52,6 +52,7 @@ const TABS = [
   [
     "雅思训练",
     [
+      ["pastpapers", "book", "剑雅真题库"],
       ["reading", "book", "限时阅读"],
       ["listening", "headphones", "听力精练"],
       ["writing", "pen", "写作批改"],
@@ -476,6 +477,7 @@ async function render() {
       review: "复习本",
       report: "学习报告",
       mocks: "模拟考试",
+      pastpapers: "剑雅真题库",
       settings: "学习设置",
       day: "学习日",
       learn: "课程练习",
@@ -512,6 +514,11 @@ async function render() {
   main.dataset.route = route().join("/") || "home";
   try {
     const week = Number(a) || undefined;
+    if (page === "pastpapers") {
+      const { mountRealExams } = await import("./real-exams.js");
+      if (run === version) dispose = mountRealExams(main, route().slice(1));
+      return;
+    }
     if (page === "plan") {
       const { mountPlanView } = await import("./plan-view.js");
       if (run === version) dispose = mountPlanView(main);
@@ -643,6 +650,12 @@ async function render() {
             ? report()
             : deskHtml();
     if (page === "home") dispose = bindDesk(main);
+    if (main.querySelector('[data-training="pastpapers"]')) {
+      loadRealExamCounts().then(() => {
+        if (run !== version) return;
+        main.querySelector('[data-training="pastpapers"] b').textContent = trainingCounts.pastpapers;
+      }).catch(() => {});
+    }
     if (page === "report") {
       main
         .querySelector(".column")

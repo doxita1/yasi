@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { answerVariants, gradeExam, normalizeAnswer } from "../public/real-exams-grader.js";
+
+const dirArg = process.argv.indexOf("--dir");
+const root = dirArg >= 0 ? path.resolve(process.argv[dirArg + 1]) : fileURLToPath(new URL("../public/real-exams/", import.meta.url));
+const keys = fileURLToPath(new URL("./real-exam-keys/", import.meta.url));
+const json = file => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+const load = name => json(path.join(root, name));
+const range = n => Array.from({length:n}, (_, i) => i + 1);
+const badText = /[\u0000-\u0008\u000B-\u001F\u007F\uFFFD]|erosicm|\bJetter\b|If you score|Answer Keys?|examination conditions/i;
+const damagedDisplay = value => /[{}~^\\\uFFFD]|[a-z][0-9][a-z]|[a-z][@_|][a-z]|\bo{4,}\b|\berosicm\b|\bJetter\b/i
+  .test(value.replace(/\b[\w.%+-]+@[\w.-]+\.[a-z]{2,}\b/gi,""));
+const overlap = (a,b) => a.some(v => b.includes(v));
+const figures = new Set();
+
+function safeRelative(value) {
+  assert.equal(typeof value, "string");
+  assert.ok(value.length && !/[:\\\x00]/.test(value) && value.split("/").every(s => s && s !== "." && s !== ".."), value);
+}
+
+function figure(file) {
+  const rel = file.replace(/^\/real-exams\//, "");
+  safeRelative(rel);
+  if (!figures.has(rel)) {
+    assert.match(rel, /^(?:supplements\/)?figures\/.+\.(?:png|webp|jpg)$/);
+    assert.ok(existsSync(path.join(root,rel)), "Missing original figure " + rel);
+    figures.add(rel);
+  }
+}
+
+function verifyPaper(paper, kind, official) {
+  const qs = paper.questions;
+  assert.deepEqual(qs.map(q => q.number), range(40), "Numbering");
+  assert.deepEqual(paper.parts.map(p => p.number), range(kind === "reading" ? 3 : 4), "Part numbering");
+  assert.ok(official && official.answers.length === 40, "Missing independent printed-key transcription");
+  for (const p of paper.parts) {
+    p.figures?.forEach(figure);
+    if (kind === "reading") assert.ok(p.text?.length > 500, "Missing selectable passage " + p.number);
+    if (kind === "listening") {
+      assert.ok(p.audioscript?.split(/\s+/).length > 220, "Missing transcript for part " + p.number);
+      assert.ok(p.audioscriptPages?.length && p.audioscriptPages.every(n => Number.isInteger(n) && n > 0), "Missing transcript folios");
+    }
+  }
+  const groupIds = new Set();
+  const groupNumbers = [];
+  for (const g of paper.groups) {
+    assert.ok(!groupIds.has(g.id) && g.instruction.trim() && (g.text || g.figures?.length), "Incomplete/duplicate group " + g.id);
+    assert.ok(!damagedDisplay(g.instruction) && !damagedDisplay(g.text),"Damaged selectable text in group "+g.id);
+    groupIds.add(g.id);
+    const instruction = g.instruction.replace(/[–—]/g,"-");
+    const declared = /(?:correct|appropriate) letters?[, ]+([A-Z])\s*-\s*([A-Z])(?=\W|$)/.exec(instruction);
+    const upper = instruction.toUpperCase();
+    for (let n = g.first; n <= g.last; n++) {
+      groupNumbers.push(n);
+      const q = qs[n-1];
+      assert.equal(q?.group,g.id);
+      assert.equal(q.part,g.part);
+      assert.ok(!damagedDisplay(q.prompt) && !/[\u0000-\u0008\u000b-\u001f]/.test(q.prompt),"Damaged question text: Q"+n);
+      if (q.prompt.startsWith("请作答上方原题")) assert.ok(g.figures?.length,"Missing original question image: Q"+n);
+      assert.ok(g.sourcePages.includes(q.sourcePage),"Numbered question outside its PDF group: "+n);
+      assert.ok(["text-layer","printed-heading","page-ocr","page-image"].includes(q.numberEvidence),"Missing printed question witness: "+n);
+      if (declared) {
+        const start = declared[1].charCodeAt(0), end = declared[2].charCodeAt(0);
+        assert.deepEqual(q.options,Array.from({length:end-start+1},(_,i)=>String.fromCharCode(start+i)),"Options conflict with printed response instruction: Q"+n);
+      }
+      if (/\bTRUE\b/.test(upper) && /\bFALSE\b/.test(upper) && upper.includes("NOT GIVEN")) assert.equal(q.type,"tfng");
+      if (/\bYES\b/.test(upper) && /\bNO\b/.test(upper) && upper.includes("NOT GIVEN")) assert.equal(q.type,"ynng");
+    }
+    g.figures.forEach(figure);
+  }
+  assert.deepEqual(groupNumbers,range(40),"Question group coverage");
+  const correct = {}, wrong = {}, groups = new Map();
+  for (const q of qs) {
+    const tag = "Q" + q.number + " " + q.answer;
+    assert.ok(q.prompt.trim() && q.sourcePage > 0 && q.answerPage === paper.answerPage, tag);
+    assert.ok(!badText.test(q.answer) && !/[\p{Script=Han}{}]/u.test(q.answer), tag);
+    assert.equal(q.unorderedGroup ?? null,official.unordered[q.number] ?? null,tag);
+    const variants = answerVariants(q.answer);
+    assert.deepEqual(variants.sort(),answerVariants(official.answers[q.number-1]).sort(),tag);
+    assert.ok(variants.length && variants.every(v => v.length <= 120 && !/[()]/.test(v)), tag);
+    if (q.type === "tfng" || q.type === "ynng") {
+      const options = q.type === "tfng" ? ["TRUE","FALSE","NOT GIVEN"] : ["YES","NO","NOT GIVEN"];
+      assert.ok(options.includes(q.answer), tag);
+      assert.deepEqual(new Set(q.options),new Set(options), tag);
+    } else if (q.type === "matching" || q.type === "choice") {
+      assert.ok(q.options.length >= 2 && new Set(q.options).size === q.options.length,tag);
+      const opts = q.options.map(normalizeAnswer);
+      for (const v of variants) {
+        const members = q.selectionCount ? v.split(/\s+/) : [v];
+        assert.ok(members.length === (q.selectionCount || 1) && members.every(val => opts.includes(val)) && new Set(members).size === members.length,tag);
+      }
+    } else {
+      assert.equal(q.type,"fill",tag);
+      assert.ok(variants.every(v => v.length <= 110 && v.split(" ").length <= 16),tag);
+      assert.ok(!/^(?:TRUE|FALSE|NOT GIVEN|YES|NO)$/.test(q.answer),tag);
+    }
+    correct[q.number] = variants[0];
+    wrong[q.number] = "this answer is deliberately incorrect 00491";
+    if (q.unorderedGroup) {
+      if (!groups.has(q.unorderedGroup)) groups.set(q.unorderedGroup,[]);
+      groups.get(q.unorderedGroup).push(q);
+    }
+    // Exercise *every* permitted spelling with the same public grader used by the UI.
+    for (const variant of variants) {
+      assert.equal(gradeExam([q],{[q.number]:"  " + variant.toUpperCase() + "  "}).score,1,tag);
+    }
+    if (q.options?.length && !q.selectionCount) {
+      const distractor = q.options.find(option => !variants.includes(normalizeAnswer(option)));
+      if (distractor) assert.equal(gradeExam([q],{[q.number]:distractor}).score,0,tag);
+    }
+  }
+  assert.equal(gradeExam(qs,correct).score,40,"Official paper must score 40/40");
+  assert.equal(gradeExam(qs,wrong).score,0,"Wrong paper must score 0/40");
+  assert.equal(gradeExam(qs,{}).score,0,"Empty responses");
+  for (const members of groups.values()) {
+    assert.ok(members.length > 1);
+    assert.equal(new Set(members.map(q => q.part)).size,1);
+    const rotated = {...correct}, duplicate = {...correct};
+    for (const [i,q] of members.entries()) {
+      rotated[q.number] = correct[members[(i+1)%members.length].number];
+      duplicate[q.number] = correct[members[0].number];
+    }
+    assert.equal(gradeExam(qs,rotated).score,40);
+    const available = members.filter(q => overlap(answerVariants(q.answer),[duplicate[q.number]])).length;
+    assert.equal(gradeExam(qs,duplicate).score,40-members.length+available);
+  }
+}
+
+export function verifyRealExams() {
+  figures.clear();
+  const index = load("index.json"), results = [], books = new Set(), files = new Set();
+  const errors = [];
+  for (const b of index.books) {
+    assert.match(b.id,/^cam\d+-[ag]$/);
+    assert.ok(!books.has(b.id) && !files.has(b.shard));
+    books.add(b.id); files.add(b.shard);
+    safeRelative(b.shard);safeRelative(b.sourcePath);
+    const shard = load(b.shard);
+    assert.equal(shard.id,b.id);assert.equal(shard.sourcePath,b.sourcePath);
+    assert.deepEqual(shard.tests.map(t => t.number),b.tests.map(t => t.number));
+    assert.equal(new Set(shard.tests.map(t => t.number)).size,shard.tests.length);
+    const counts = {book:b.id,tests:shard.tests.length,listening:0,reading:0,writing:0,speaking:0,checked:0};
+    for (const [i,t] of shard.tests.entries()) {
+      const entry = b.tests[i];
+      assert.deepEqual(Object.keys(t.readOnly ?? {}).sort(),Object.keys(entry.readOnly ?? {}).sort());
+      for (const [kind,original] of Object.entries(t.readOnly ?? {})) {
+        assert.ok(!t[kind] && original.reason && original.pages?.length, `${b.id} T${t.number} ${kind}: read-only original`);
+        safeRelative(original.sourcePath);
+        for (const page of original.pages) {
+          assert.ok(Number.isInteger(page.number) && page.number > 0);
+          figure(page.figure);
+        }
+      }
+      for (const [part,mp3] of Object.entries(entry.audio ?? {})) {
+        assert.match(part,/^[1-4]$/);safeRelative(mp3);assert.match(mp3,/\.mp3$/i);
+      }
+      for (const [kind,field] of Object.entries({listening:"questions",reading:"questions",writing:"tasks",speaking:"parts"})) {
+        const paper = t[kind], n = paper?.[field]?.length ?? 0;
+        assert.equal(n,entry.counts[kind],`${b.id}/${t.number}/${kind} index`);
+        if (!paper) continue;
+        try {
+          if (["listening","reading"].includes(kind)) {
+            const sourceBook = paper.sourceBook ?? b.id;
+            const ledger = json(path.join(keys,sourceBook+".json"));
+            const firstPage = Math.min(...Object.keys(ledger.keys).map(Number));
+            assert.equal(paper.answerPage, firstPage + 2*i + Number(kind === "reading"),"Printed test/key page linkage");
+            verifyPaper(paper,kind,ledger.keys[paper.answerPage]);
+            counts.checked += n;
+            counts[kind]++;
+          } else {
+            counts[kind] += n;
+            const count = kind === "writing" ? 2 : paper.sourceFormat === "legacy" ? 1 : 3;
+            assert.deepEqual(paper[field].map(item => item.number),range(count));
+            for (const item of paper[field]) {
+              assert.ok(item.prompt?.trim() && item.sourcePages?.length);
+              if (item.figure) figure(item.figure);
+              item.sampleFigures?.forEach(figure);
+            }
+          }
+        } catch (error) {
+          errors.push(`${b.id} Test ${t.number} ${kind}: ${error.message}`);
+        }
+      }
+    }
+    results.push(counts);
+  }
+  assert.deepEqual(readdirSync(root).filter(f => /^cam.*\.json$/.test(f)).sort(),[...files].sort());
+  const {essays} = load(index.essays.shard);
+  assert.equal(essays.length,index.essays.count);
+  assert.equal(new Set(essays.map(e => e.id)).size,essays.length);
+  const byYear = {};
+  for (const e of essays) {
+    assert.ok(e.prompt.trim().length > 30 && e.topic && e.sourcePages.length && e.sourceHeading,e.id);
+    assert.ok(!e.date || e.date.startsWith(e.year+"-"),e.id);
+    safeRelative(e.sourcePath);
+    byYear[e.year] = (byYear[e.year] || 0) + 1;
+  }
+  assert.deepEqual(byYear,index.essays.years);
+  for (const scan of index.scans) {
+    safeRelative(scan.sourcePath);scan.audioPaths.forEach(safeRelative);
+    assert.ok(Number.isInteger(scan.textPages) && scan.pages >= scan.textPages);
+  }
+  if (index.supplements) {
+    safeRelative(index.supplements.shard);
+    const {papers} = load(index.supplements.shard);
+    assert.equal(papers.length,index.supplements.count);
+    assert.equal(new Set(papers.map(p=>p.id)).size,papers.length);
+    for (const paper of papers) {
+      safeRelative(paper.sourcePath);
+      for (const pages of [paper.reading,paper.writing]) {
+        assert.ok(pages.length && pages.every(p=>Number.isInteger(p.number) && p.number>0));
+        assert.deepEqual(pages.map(p=>p.number),pages.map(p=>p.number).sort((a,b)=>a-b));
+        pages.forEach(p=>figure(p.figure));
+      }
+    }
+  }
+  if (errors.length) throw Error(errors.join("\n"));
+  return {results,essays:essays.length,figures:figures.size,scans:index.scans.length};
+}
+
+if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
+  const {results,...summary} = verifyRealExams();
+  if (process.argv.includes("--record")) {
+    const report=load("quality-report.json");
+    report.verification={
+      papers:results.reduce((sum,b)=>sum+b.listening+b.reading,0),
+      checked:results.reduce((sum,b)=>sum+b.checked,0),
+      passRate:results.some(b=>b.checked) ? 1 : null,
+      books:results.map(b=>({...b,passRate:b.checked ? 1 : null})),
+    };
+    const destination=path.join(root,"quality-report.json");
+    const temporary=destination+`.${process.pid}.tmp`;
+    writeFileSync(temporary,JSON.stringify(report)+"\n");
+    renameSync(temporary,destination);
+  }
+  console.table(results);
+  console.log("PASS",summary);
+}

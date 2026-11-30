@@ -100,7 +100,7 @@ export function mountCoach(container) {
   const configAbort = new AbortController();
   const handoff = takeStudioCoachInput();
   let mode = handoff?.mode || "sentence",
-    genre = "essay",
+    genre = handoff?.genre || "essay",
     scene = 0,
     active = true,
     busy = false,
@@ -113,7 +113,7 @@ export function mountCoach(container) {
   };
   if (handoff) drafts[mode] = handoff.text;
   let sourceContext = handoff?.context || "";
-  const translationInput = () => mode === "polish" && handoff?.mode === mode && Boolean(sourceContext);
+  const translationInput = () => mode === "polish" && handoff?.mode === mode && !handoff.genre && Boolean(sourceContext);
   const chats = scenes.map(() => []);
   const reports = { sentence: { local: analyzeSentence(drafts.sentence) } };
   let provider, preferences, configError = "", configLoaded = false;
@@ -372,7 +372,8 @@ export function mountCoach(container) {
         '<div class="coach-select"><label for="coach-scene">对话场景</label><select id="coach-scene" data-coach-scene>' +
         scenes.map((s, i) => option(i, s.label, scene)).join("") +
         "</select></div>";
-    if (translationInput()) controls = '<p class="coach-help">' + esc(sourceContext) + "</p>";
+    if (mode === "polish" && handoff?.mode === mode && sourceContext)
+      controls = '<p class="coach-help">' + esc(sourceContext) + "</p>";
     return (
       controls +
       '<label class="coach-input-label" for="coach-input">' +
@@ -450,7 +451,7 @@ export function mountCoach(container) {
     if (mode === "sentence") local = analyzeSentence(input);
     if (mode === "polish") {
       local = translationInput() ? analyzeSentence(input) : analyzeWriting(input, genre);
-      context = translationInput() ? sourceContext : "写作文体：" + genres[genre];
+      context = (handoff?.mode === mode && sourceContext) || "写作文体：" + genres[genre];
     }
     if (mode === "sentence" && handoff?.mode === "sentence") context = sourceContext;
     if (mode === "diagnose") local = diagnoseLearning(getState());

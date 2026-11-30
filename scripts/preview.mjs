@@ -10,6 +10,7 @@ import { checkOpenAINetwork, handleApi } from "../server/api.js";
 import { runScheduledNotifications } from "../server/notifications.js";
 import { previewWebhookTransport } from "./notification-webhook.mjs";
 import { startProxyChild } from "./preview-network.mjs";
+import { serveLocalExamAudio } from "./local-exam-audio.mjs";
 const childExit = await startProxyChild();
 if (childExit !== null) process.exit(childExit);
 if (process.argv.includes("--check-openai-network")) {
@@ -134,6 +135,7 @@ const mime = {
   ".svg": "image/svg+xml",
   ".jpg": "image/jpeg",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
@@ -148,6 +150,7 @@ const server = http
         res.writeHead(403).end();
         return;
       }
+      if (await serveLocalExamAudio(req, res)) return;
       const base = "http://" + req.headers.host,
         url = new URL(req.url, base);
       if (

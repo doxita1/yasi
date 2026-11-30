@@ -12,11 +12,12 @@ import { units } from "./material-lessons.js";
 import { sentences, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations, translationLevels } from "./translation-data.js";
-import { studioSections } from "./training-catalog.js";
+import { loadRealExamIndex, studioSections } from "./training-catalog.js";
 import { getAccountScope, getState, saveFocusSession } from "./sync.js";
 import { cycleTheme, getAppearance, THEME_LABELS } from "./theme.js";
 
 const sections = {
+  pastpapers: ["剑雅真题库", "book"],
   words: ["核心词库", "words"],
   reading: ["限时阅读", "book"],
   listening: ["听力精练", "headphones"],
@@ -155,7 +156,7 @@ function bindSearch(root, dialog) {
   const count = dialog.querySelector("[data-search-count]");
   const trigger = root.querySelector("[data-study-search]");
   const batch = 30;
-  let index, shortcuts, results = [], active = 0, limit = batch, returnFocus;
+  let index, shortcuts, examSearch, results = [], active = 0, limit = batch, returnFocus;
 
   function markActive(scroll = false) {
     list.querySelector('[aria-selected="true"]')?.setAttribute("aria-selected", "false");
@@ -193,6 +194,26 @@ function bindSearch(root, dialog) {
       section, title, href: "#/" + section, detail: index.filter((e) => e.section === section && e.href !== "#/" + section).length + " 项内容",
     }));
     input.value = "";
+    examSearch ??= loadRealExamIndex().then(library => {
+      const entries = [];
+      function add(title, detail, path, extra = "") {
+        entries.push({section: "pastpapers", title, detail, href: "#/pastpapers" + path,
+          name: normalize(title), terms: normalize([title, detail, extra, "剑雅真题库 剑桥雅思 Cambridge IELTS"].join(" "))});
+      }
+      add("剑雅真题库", "阅读、听力、写作、口语", "");
+      for (const book of library.books) for (const test of book.tests) {
+        for (const [skill, label] of Object.entries({listening:"听力",reading:"阅读",writing:"写作",speaking:"口语"})) {
+          if (test.counts[skill] || test.readOnly?.[skill]) add("剑" + book.number + " " + book.category + " · Test " + test.number + " · " + label,
+            book.title + " · " + (test.counts[skill] ? test.counts[skill] + " 题" : "查阅原卷"), "/" + book.id + "/" + test.number + "/" + skill,
+            skill === "reading" ? (test.titles || []).join(" ") : "");
+        }
+      }
+      if (library.essays.count) add("历年雅思大作文真题", "2015–2020 · " + library.essays.count + " 题", "/essays");
+      index.push(...entries);
+      const shortcut = shortcuts.find(entry => entry.section === "pastpapers");
+      shortcut.detail = entries.length - 1 + " 项内容";
+      if (dialog.open) filter();
+    }).catch(() => { examSearch = undefined; });
     filter();
     returnFocus = document.activeElement;
     dialog.showModal();

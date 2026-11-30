@@ -311,6 +311,7 @@ try {
   await (await import("./smart-planner-browser.mjs")).verifySmartPlanner(browser);
   await (await import("./cet4-browser.mjs")).verifyCet4Flow(browser);
   await (await import("./ted-browser.mjs")).verifyTedFlow(browser, base);
+  await (await import("./real-exams-browser.mjs")).verifyRealExams(browser, base);
   assert.deepEqual(errors, []);
   console.log(
     "PASS · desktop/mobile resume, future day, core practice without AI, microphone upload, decoded lesson audio, two-account isolation, conflict drafts, 26-week library.",

@@ -116,6 +116,24 @@ Wave 11 使用同一 Windows 语音引擎。运行 `node scripts/generate-ted-au
 
 ## 教材与评估
 
-站内案例、问题、解析和译例由本项目编写。精读采用的剑桥真题例句和 TED 演讲短引附有出处，本地合成音频按所示英文朗读。课程库的延伸阅读列出可用性核验和适用场景。雅思样题用于了解真实题型与评分标准，本站练习反馈供自学参考。[IELTS 官方样题](https://ielts.org/take-a-test/preparation-resources/sample-test-questions) · [官方评分](https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail) · [British Council 职场课程](https://learnenglish.britishcouncil.org/free-resources/business/business/magazine/flexible-working) · [British Council 语法](https://learnenglish.britishcouncil.org/free-resources/grammar/b1-b2/present-perfect)
+### 本地剑雅真题重建
+
+真题中心位于 `#/pastpapers`。已生成的题目按册存放在 `public/real-exams/`。浏览器按需读取对应分片和题图。本地预览或浏览器选择的音频目录提供原版听力，仓库中只保存 MP3 相对于资料根目录的路径。
+
+重建使用 Python、PyMuPDF、Pillow 和 Node.js。将本机资料放在 `E:\yasi`，也可用 `--root` 指定资料根目录。首次重建需准备英文 Tesseract 模型。以下 PowerShell 命令取得固定版本并核对 SHA-256。
+
+```powershell
+New-Item -ItemType Directory -Force .local/tessdata | Out-Null
+Invoke-WebRequest https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata -OutFile .local/tessdata/eng.traineddata
+if ((Get-FileHash .local/tessdata/eng.traineddata).Hash -ne '7D4322BD2A7749724879683FC3912CB542F19906C83BCC1A52132556427170B2') { throw '英文 OCR 模型校验失败' }
+python scripts/extract-real-exams.py --root E:\yasi
+node scripts/verify-real-exams.mjs
+```
+
+脚本逐册读取 PDF，按本地版本的内容指纹核对官方答案页，保留题号、题组、原书页码与图题。生成目录在自动验收后替换正式索引。各册导入情况和待核验内容见 `public/real-exams/quality-report.json`。历年大作文按资料中的年份和日期整理，同一日期的不同考题分别保留，缺印日期的题目注明所在页。
+
+剑 1 至剑 10 合订本中的 19 套 G 类阅读与写作附卷可从目录单独打开。剑 1、2 的早期听读卷以及原书指令与答案相冲突的两套剑 11 阅读卷可按物理页码查阅原题。
+
+自编训练区的案例、问题、解析和译例由本项目编写。剑雅真题中心使用目录标明的本地原书。精读采用的剑桥真题例句和 TED 演讲短引附有出处，本地合成音频按所示英文朗读。课程库的延伸阅读列出可用性核验和适用场景。雅思样题用于了解真实题型与评分标准，本站练习反馈供自学参考。[IELTS 官方样题](https://ielts.org/take-a-test/preparation-resources/sample-test-questions) · [官方评分](https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail) · [British Council 职场课程](https://learnenglish.britishcouncil.org/free-resources/business/business/magazine/flexible-working) · [British Council 语法](https://learnenglish.britishcouncil.org/free-resources/grammar/b1-b2/present-perfect)
 
 首页伦敦插画由 ImageGen 根据本项目设计生成，使用淡黄色纸纹、深绿色套色和钟楼河景。

@@ -1,0 +1,726 @@
+{
+ "cam10-a": {
+  "15": {
+   "method": "mask"
+  },
+  "16": {
+   "method": "mask"
+  },
+  "42": {
+   "method": "regions",
+   "rects": [
+    [
+     16,
+     251,
+     230,
+     671
+    ],
+    [
+     235,
+     251,
+     319,
+     321
+    ],
+    [
+     235,
+     322,
+     451,
+     671
+    ]
+   ],
+   "prefix": "The fact that people go to the Louvre museum in Paris to see the original painting Mona Lisa when they can see a reproduction anywhere leads us to question some assumptions about the role of museums of fine art in today's world"
+  },
+  "43": {
+   "method": "regions",
+   "rects": [
+    [
+     48,
+     32,
+     266,
+     630
+    ],
+    [
+     270,
+     32,
+     484,
+     630
+    ]
+   ],
+   "start": "National Gallery"
+  },
+  "65": {
+   "method": "regions",
+   "rects": [
+    [
+     52,
+     218,
+     269,
+     670
+    ],
+    [
+     270,
+     342,
+     479,
+     670
+    ]
+   ],
+   "prefix": "Ancient voyagers who settled the far-flung islands of the Pacific Ocean"
+  },
+  "66": {
+   "method": "regions",
+   "rects": [
+    [
+     14,
+     34,
+     228,
+     630
+    ],
+    [
+     232,
+     34,
+     448,
+     630
+    ]
+   ]
+  },
+  "11": {
+   "method": "mask"
+  },
+  "38": {
+   "method": "mask",
+   "start": "Gifted children and learning"
+  },
+  "10": {
+   "method": "mask",
+   "start": "Stepwells"
+  }
+ },
+ "cam11-a": {
+  "20": {
+   "method": "mask"
+  },
+  "21": {
+   "method": "mask",
+   "replace": {
+    "outer cogs ~": "outer cogs ?"
+   }
+  },
+  "64": {
+   "method": "mask",
+   "start": "The history of the world",
+   "replace": {
+    "Jrom ancient": "from ancient"
+   }
+  }
+ },
+ "cam12-a": {
+  "17": {
+   "method": "mask",
+   "start": "Cork"
+  },
+  "18": {
+   "method": "mask"
+  },
+  "47": {
+   "method": "mask"
+  },
+  "48": {
+   "method": "mask"
+  },
+  "21": {
+   "method": "regions",
+   "rects": [
+    [
+     54,
+     203,
+     301,
+     786
+    ],
+    [
+     305,
+     203,
+     571,
+     786
+    ]
+   ]
+  },
+  "22": {
+   "method": "regions",
+   "rects": [
+    [
+     43,
+     76,
+     289,
+     783
+    ],
+    [
+     293,
+     76,
+     555,
+     783
+    ]
+   ]
+  }
+ },
+ "cam12-g": {
+  "73": {
+   "method": "mask"
+  },
+  "74": {
+   "method": "mask"
+  },
+  "75": {
+   "method": "mask"
+  }
+ },
+ "cam14-a": {
+  "39": {
+   "method": "mask"
+  },
+  "40": {
+   "method": "mask"
+  },
+  "84": {
+   "method": "mask"
+  }
+ },
+ "cam14-g": {
+  "93": {
+   "method": "mask"
+  },
+  "94": {
+   "method": "mask",
+   "replace": {
+    "seasons ~": "seasons ?",
+    "Romansh ~": "Romansh ?"
+   }
+  },
+  "89": {
+   "method": "mask"
+  }
+ },
+ "cam4-a": {
+  "19": {
+   "method": "regions",
+   "rects": [
+    [
+     48,
+     153,
+     317,
+     320
+    ],
+    [
+     48,
+     320,
+     463,
+     631
+    ]
+   ]
+  },
+  "20": {
+   "method": "mask"
+  },
+  "75": {
+   "method": "regions",
+   "rects": [
+    [
+     40,
+     286,
+     253,
+     627
+    ],
+    [
+     257,
+     286,
+     461,
+     627
+    ]
+   ]
+  },
+  "76": {
+   "method": "regions",
+   "rects": [
+    [
+     39,
+     31,
+     256,
+     628
+    ],
+    [
+     260,
+     31,
+     461,
+     628
+    ]
+   ]
+  },
+  "89": {
+   "method": "regions",
+   "rects": [
+    [
+     121,
+     251,
+     245,
+     415
+    ],
+    [
+     36,
+     415,
+     245,
+     635
+    ],
+    [
+     247,
+     251,
+     458,
+     635
+    ]
+   ],
+   "prefix": "Limits to human sporting performance are not yet in sight"
+  },
+  "90": {
+   "method": "regions",
+   "rects": [
+    [
+     45,
+     33,
+     254,
+     633
+    ],
+    [
+     258,
+     33,
+     471,
+     633
+    ]
+   ]
+  },
+  "93": {
+   "method": "regions",
+   "rects": [
+    [
+     38,
+     275,
+     465,
+     629
+    ]
+   ],
+   "start": "Archaeology is partly"
+  },
+  "94": {
+   "method": "mask"
+  },
+  "24": {
+   "method": "regions",
+   "rects": [
+    [
+     46,
+     154,
+     453,
+     189
+    ],
+    [
+     45,
+     378,
+     459,
+     637
+    ]
+   ]
+  },
+  "47": {
+   "method": "regions",
+   "rects": [
+    [
+     40,
+     185,
+     373,
+     286
+    ],
+    [
+     38,
+     285,
+     465,
+     635
+    ]
+   ]
+  }
+ },
+ "cam5-a": {
+  "21": {
+   "method": "mask",
+   "replace": {
+    "D s~Prior": "D Prior"
+   }
+  },
+  "22": {
+   "method": "mask"
+  },
+  "72": {
+   "method": "mask"
+  },
+  "73": {
+   "method": "mask"
+  },
+  "90": {
+   "method": "regions",
+   "rects": [
+    [
+     31,
+     155,
+     245,
+     636
+    ],
+    [
+     257,
+     155,
+     470,
+     636
+    ]
+   ]
+  },
+  "91": {
+   "method": "regions",
+   "rects": [
+    [
+     29,
+     31,
+     245,
+     562
+    ],
+    [
+     260,
+     31,
+     476,
+     562
+    ]
+   ]
+  },
+  "17": {
+   "method": "regions",
+   "rects": [
+    [
+     39,
+     219,
+     245,
+     630
+    ],
+    [
+     249,
+     219,
+     469,
+     630
+    ]
+   ],
+   "replace": {
+    "published in 775": "published in 1775",
+    "published in i775": "published in 1775"
+   }
+  },
+  "18": {
+   "method": "regions",
+   "rects": [
+    [
+     43,
+     32,
+     252,
+     632
+    ],
+    [
+     256,
+     32,
+     474,
+     632
+    ]
+   ]
+  },
+  "44": {
+   "method": "regions",
+   "rects": [
+    [
+     28,
+     192,
+     473,
+     637
+    ]
+   ],
+   "prefix": "John McCrone reviews recent research on humour"
+  },
+  "49": {
+   "method": "regions",
+   "rects": [
+    [
+     27,
+     141,
+     247,
+     606
+    ],
+    [
+     251,
+     141,
+     470,
+     606
+    ],
+    [
+     25,
+     607,
+     469,
+     641
+    ]
+   ]
+  },
+  "50": {
+   "method": "regions",
+   "rects": [
+    [
+     27,
+     34,
+     248,
+     624
+    ],
+    [
+     252,
+     34,
+     468,
+     624
+    ]
+   ],
+   "replace": {
+    "interest in language ~": "interest in language ?"
+   }
+  },
+  "25": {
+   "method": "mask"
+  }
+ },
+ "cam6-a": {
+  "87": {
+   "method": "regions",
+   "rects": [
+    [
+     29,
+     159,
+     474,
+     637
+    ]
+   ],
+   "prefix": "Pharmaceuticals is one of the most profitable industries in North America. But do the drugs industry?s sales and marketing strategies go too far?",
+   "replace": {
+    "chicken-or-egg question ~": "chicken-or-egg question ?"
+   }
+  },
+  "88": {
+   "method": "mask"
+  },
+  "72": {
+   "method": "mask",
+   "start": "In government laboratories"
+  },
+  "73": {
+   "method": "mask"
+  },
+  "23": {
+   "method": "regions",
+   "rects": [
+    [
+     33,
+     280,
+     467,
+     649
+    ]
+   ],
+   "prefix": "The vast expansion in international trade owes much to a revolution in the business of moving freight"
+  },
+  "28": {
+   "method": "regions",
+   "rects": [
+    [
+     30,
+     174,
+     467,
+     648
+    ]
+   ],
+   "prefix": "The threat posed by climate change in the Arctic and the problems faced by Canada's Inuit people"
+  },
+  "45": {
+   "method": "mask",
+   "start": "Elderly people"
+  },
+  "90": {
+   "method": "mask",
+   "start": "Children in developing countries"
+  },
+  "64": {
+   "method": "mask"
+  },
+  "65": {
+   "method": "mask"
+  }
+ },
+ "cam7-a": {
+  "28": {
+   "method": "mask"
+  },
+  "29": {
+   "method": "mask"
+  },
+  "70": {
+   "method": "regions",
+   "rects": [
+    [
+     34,
+     195,
+     186,
+     316
+    ],
+    [
+     34,
+     317,
+     252,
+     649
+    ],
+    [
+     334,
+     195,
+     468,
+     316
+    ],
+    [
+     256,
+     317,
+     468,
+     649
+    ]
+   ]
+  },
+  "71": {
+   "method": "regions",
+   "rects": [
+    [
+     15,
+     38,
+     244,
+     644
+    ],
+    [
+     248,
+     38,
+     467,
+     644
+    ]
+   ]
+  },
+  "75": {
+   "method": "mask"
+  },
+  "76": {
+   "method": "mask"
+  },
+  "97": {
+   "method": "mask"
+  },
+  "98": {
+   "method": "mask"
+  },
+  "23": {
+   "method": "mask",
+   "start": "A Bats"
+  },
+  "31": {
+   "method": "mask",
+   "start": "Educating Psyche by"
+  },
+  "94": {
+   "method": "mask",
+   "start": "No one knows"
+  }
+ },
+ "cam8-a": {
+  "17": {
+   "method": "mask"
+  },
+  "18": {
+   "method": "mask"
+  },
+  "25": {
+   "method": "mask"
+  },
+  "26": {
+   "method": "mask"
+  },
+  "49": {
+   "method": "mask"
+  },
+  "50": {
+   "method": "mask"
+  },
+  "92": {
+   "method": "mask",
+   "start": "The continuous and reckless",
+   "replace": {
+    "a 'threat to agricultural": "a threat to agricultural"
+   }
+  },
+  "93": {
+   "method": "mask"
+  }
+ },
+ "cam9-a": {
+  "14": {
+   "method": "mask"
+  },
+  "15": {
+   "method": "mask"
+  },
+  "17": {
+   "method": "regions",
+   "rects": [
+    [
+     20,
+     158,
+     238,
+     644
+    ],
+    [
+     242,
+     158,
+     466,
+     644
+    ]
+   ]
+  },
+  "18": {
+   "method": "regions",
+   "rects": [
+    [
+     43,
+     34,
+     256,
+     642
+    ],
+    [
+     260,
+     34,
+     478,
+     642
+    ]
+   ]
+  },
+  "9": {
+   "method": "mask"
+  }
+ },
+ "cam16-g": {
+  "72": {
+   "method": "mask"
+  }
+ },
+ "cam3-a": {
+  "92": {
+   "method": "mask"
+  },
+  "93": {
+   "method": "mask"
+  }
+ }
+}
