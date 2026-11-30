@@ -371,7 +371,7 @@ export function deskHtml() {
         ${aLink("mocks", trainingCounts.mocks + " 轮模拟考试 " + icon("right", 14), "miniAction")}</div>${pathCards(actions)}</section>
       <section><div class="deskSectionHead"><h2 class="cardTitle">英语拓展与私教工坊</h2></div>${pathCards(extensionPaths)}</section>
       <div class="deskDaily"><section class="panel homeWords"><span class="tileIcon vocab">${icon("words", 22)}</span><div>
-        <h2 class="cardTitle">${aLink("words", "雅思核心词汇")}</h2><p>练词义、听音拼写和语境用词。</p>
+        <h2 class="cardTitle">${aLink("words", "四级夯基 → 雅思核心词汇")}</h2><p>从校园和生活词汇起步，练词义、听音拼写和语境用词。</p>
         <div class="paperOptions">${button("words/start", "开始练词", true)}${aLink("words/errors", "单词错题本 →", "miniAction")}${aLink("words/all", "浏览词库 →", "miniAction")}</div>
       </div></section><section class="panel sideCard"><div class="sideCardHead"><h2 class="cardTitle">错题与薄弱点</h2>${icon("target", 18)}</div>
         <p class="pageNote">专项客观题正确率 <b>${graded ? Math.round(100 * correct / graded) + "%" : "—"}</b> · 已交专项 ${submitted.length} 次</p>

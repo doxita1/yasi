@@ -1,4 +1,5 @@
-import { bank, wordStatus } from "./core-word-bank.js";
+import { bank, topics, wordStatus } from "./core-word-bank.js";
+import { cet4GrammarUnits } from "./cet4-grammar.js";
 import { getDay, weekTitles } from "./curriculum.js";
 import { readingsForTrack } from "./reading-lab.js";
 import { listeningSets } from "./input-listening.js";
@@ -110,8 +111,9 @@ const catalogues = { academic: catalogue("academic"), general: catalogue("genera
 const foundationTranslations = translations.filter(t => t.level === "L0").map(t => unit("translation/" + t.id, t.zh));
 const bridgeSentences = sentences.filter(s => s.topic === "四级衔接阶梯").map(s => unit("sentences/read/" + s.id, s.title));
 const essays = writingBank("all").filter(w => w.kind === "essay").map(w => unit("writing/0/" + w.id, w.title));
-// Agreement and countability precede modifiers, complex clauses and argument structure.
-const foundationOrder = [7, 8, 17, 11, 18, 12, 3, 19, 26, 5, 9, 10, 2, 6, 4, 13, 15, 20, 1, 16, 21, 22, 23, 24, 25, 27, 14, 28];
+const foundationGrammar = cet4GrammarUnits.map(lesson => unit("accuracy/" + lesson.id, lesson.title));
+const foundationWords = topics.filter(topic => topic.kind === "四级夯基")
+  .map(topic => unit("words/" + topic.id + "/train", topic.title));
 
 function addCetPractice(add, timeline, library, attempts, done, variant, hasReview, goalMinutes) {
   const offset = timeline.elapsedDays - timeline.milestones[timeline.stageIndex].startDay + 1 + variant;
@@ -123,10 +125,11 @@ function addCetPractice(add, timeline, library, attempts, done, variant, hasRevi
     return ordered.find(item => !finished(item)) ?? ordered[0];
   }
   if (timeline.stageIndex === 0) {
-    const n = sequence(foundationOrder, number => drillScore(attempts["accuracy:" + (number - 1)]?.drills) === 6);
-    add("grammar", unit("accuracy/" + n + "/q1", library.grammar[n - 1].title), "完成本单元 6 道阶梯强化题", 5);
-    add("realenglish", sequence(foundationTranslations, item => done.has(item.href)), "L0 汉译英 · 先写准主干，再核对词伙", 4);
-    add("vocabulary", unit("words/start", "核心词汇练习"), "练习词义、拼写和搭配", 3);
+    const lesson = sequence(cet4GrammarUnits, item =>
+      drillScore(attempts["accuracy:" + item.id]?.drills, item.questions.length) === item.questions.length);
+    add("grammar", unit("accuracy/" + lesson.id, lesson.title), "读正误对照，完成 4 道选择与 4 道填空", 5);
+    add("vocabulary", foundationWords[offset % foundationWords.length], "练四级主题词，听发音并拼写", 4);
+    add("realenglish", sequence(foundationTranslations, item => done.has(item.href)), "L0 汉译英 · 先写准主干，再核对词伙", 3);
     if (goalMinutes >= 15 && offset % 3 === 2) {
       const skill = Math.floor(offset / 3) % 2 ? "reading" : "listening";
       add(skill, choose(friendlyTed[skill], skill, done, Math.floor(offset / 6)),
@@ -226,8 +229,11 @@ export function isOpenMistake(key, card, attempts = {}) {
   }
   if (card.lastQuickGrade === "again") return true;
   if (card.lastQuickGrade === "hit" || card.lastQuickGrade === "self") return false;
-  if (card.drillId && /^accuracy\/\d+$/.test(card.labRoute)) {
-    const record = attempts["accuracy:" + (Number(card.labRoute.split("/")[1]) - 1)]?.drills?.[card.drillId];
+  const grammarRoute = /^accuracy\/(cet4-\d+|\d+)$/.exec(card.labRoute);
+  if (card.drillId && grammarRoute) {
+    const unit = grammarRoute[1];
+    const key = "accuracy:" + (unit.startsWith("cet4-") ? unit : Number(unit) - 1);
+    const record = attempts[key]?.drills?.[card.drillId];
     return !(record?.checked && record.correct);
   }
   if (card.lastDictation) return !["一次听准", "重听后正确"].includes(card.lastDictation);
@@ -243,6 +249,7 @@ function attemptInfo(a, key) {
   if (!route && ["writing", "speaking"].includes(output) && a.topicId)
     route = output + "/" + (a.contextWeek || 0) + "/" + a.topicId;
   if (!route && /^accuracy:\d+$/.test(key)) route = "accuracy/" + (Number(key.split(":")[1]) + 1);
+  if (!route && /^accuracy:cet4-\d+$/.test(key)) route = key.replace(":", "/");
   const [section, unit, topic] = route.split("/");
   let skill = a.labArea || section || a.skill || a.outputMode;
   if (!route && Number.isInteger(a.day) && a.blockId)
@@ -283,8 +290,10 @@ function collectActivity(state, now, today, formatter) {
     if (a.drills) {
       const drillDates = Object.values(a.drills).filter(q => q?.checked).map(q => q.updatedAt);
       drillDates.forEach(mark);
-      if (drillScore(a.drills) === 6 && dateLabel(drillDates.sort().at(-1), formatter) === today)
-        completedToday.add(href + "/q1");
+      const cet = href.startsWith("#/accuracy/cet4-");
+      const count = cet ? 8 : 6;
+      if (drillScore(a.drills, count) === count && dateLabel(drillDates.sort().at(-1), formatter) === today)
+        completedToday.add(cet ? href : href + "/q1");
     }
     if (!dailySeconds.length && Number.isFinite(a.elapsedSeconds) && a.elapsedSeconds > 0) {
       const date = dateLabel(a.completedAt || lastSave || a.startedAt, formatter);
@@ -399,8 +408,10 @@ export function buildSmartPlan(state = {}, { now = new Date(), batch = 0, timeZo
   const mistakes = Object.entries(review).filter(([key, r]) =>
     !vocabularyReviewKeys.has(key) && isOpenMistake(key, r, state.attempts));
   const abilities = Object.entries(stats).map(([id, s]) => {
-    const vocabulary = id === "vocabulary", total = vocabulary ? bank.length : library[id].length;
-    const completed = vocabulary ? words.mastered : library[id].filter((entry) => done.has(identityFor(id, entry))).length;
+    const vocabulary = id === "vocabulary";
+    const items = id === "grammar" ? [...foundationGrammar, ...library.grammar] : library[id];
+    const total = vocabulary ? bank.length : items.length;
+    const completed = vocabulary ? words.mastered : items.filter((entry) => done.has(identityFor(id, entry))).length;
     return { id, label: skillNames[id], ...s, completed, total, percent: Math.round(100 * completed / total),
       accuracy: s.graded ? Math.round(100 * s.correct / s.graded) : null };
   });

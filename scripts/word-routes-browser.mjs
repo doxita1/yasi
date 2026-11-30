@@ -34,8 +34,9 @@ export async function verifyWordRoutes(page, base) {
       const filterBar = tab.getByRole("group", { name: "词书分类" });
       const search = tab.getByRole("searchbox", { name: "查找词书" });
       await search.waitFor();
-      assert.equal(await books.count(), 54);
-      for (const [kind, count] of [["词头", 16], ["学术搭配", 12], ["场景表达", 26]]) {
+      assert.equal(await books.count(), 66);
+      assert.deepEqual(await filterBar.getByRole("button").allTextContents(), ["全部", "四级夯基", "词头", "学术搭配", "场景表达"]);
+      for (const [kind, count] of [["四级夯基", 12], ["词头", 16], ["学术搭配", 12], ["场景表达", 26]]) {
         const button = filterBar.getByRole("button", { name: kind, exact: true });
         await button.click();
         assert.equal(await button.getAttribute("aria-pressed"), "true");
@@ -56,7 +57,7 @@ export async function verifyWordRoutes(page, base) {
         assert.equal(await books.getAttribute("href"), "#/words/architecture/train");
       }
       await search.fill("");
-      assert.equal(await books.count(), 54);
+      assert.equal(await books.count(), 66);
       assert.ok(await tab.locator(".cw-topics").evaluate((el) =>
         el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
       ));

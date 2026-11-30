@@ -1,5 +1,6 @@
 import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { getDay } from "./curriculum.js";
+import { findWordByTerm } from "./core-word-bank.js";
 import { accountFetch as fetch } from "./account-request.js";
 import {
   getState,
@@ -1230,8 +1231,10 @@ export function mountPlayer(
 
 export function mountReview(container, { onNavigate, onUpdate } = {}) {
   const fromStudio = w => /^(?:sentences|realenglish|translation)\/[a-z0-9/-]+$/.test(w.labRoute || "") ||
-    (/^q[1-6]$/.test(w.drillId) && /^accuracy\/\d+$/.test(w.labRoute));
-  const inNotebook = w => !w.labRoute || w.savedExpression === true || fromStudio(w);
+    (/^q[1-6]$/.test(w.drillId) && /^accuracy\/\d+$/.test(w.labRoute)) ||
+    (/^q[1-8]$/.test(w.drillId) && /^accuracy\/cet4-(?:[1-9]|1[0-2])$/.test(w.labRoute));
+  const inNotebook = w => !w.labRoute || w.savedExpression === true || fromStudio(w) ||
+    (w.corePractice && w.labRoute.startsWith("words/card/"));
   let filter = "due",
     target = null,
     tier = "看得懂",
@@ -1291,7 +1294,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
             ${w.problem?.explanation ? '<p>' + safe(w.problem.explanation) + '</p>' : ""}</div>
             <div class="ep-actions">${button("remember", "独立答出", "ep-primary") + button("again", "需要再练")}</div>`
             : button("reveal", "对照答案", "ep-primary")}
-          <p><a class="miniAction" href="#/${safe(w.labRoute)}${/^q[1-6]$/.test(w.drillId) ? "/" + w.drillId : ""}">回到原练习 →</a></p></section></main>`;
+          <p><a class="miniAction" href="#/${safe(w.labRoute)}${/^accuracy\/\d+$/.test(w.labRoute) && /^q[1-6]$/.test(w.drillId) ? "/" + w.drillId : ""}">回到原练习 →</a></p></section></main>`;
         return;
       }
       if (w.problem) {
@@ -1486,7 +1489,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
     if (!text) return;
     stop();
     const id = playId,
-      url = await audioSource(text);
+      url = (!w.problem && findWordByTerm(text)?.url) || await audioSource(text);
     if (disposed || id !== playId) return;
     const t = container.querySelector("[data-message]");
     const fallback = () => {

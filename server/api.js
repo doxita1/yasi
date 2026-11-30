@@ -178,7 +178,7 @@ async function attempt(request, db, user) {
   );
   return json(JSON.parse(saved.value));
 }
-function mergeAttempt(previous, incoming) {
+function mergeAttempt(previous, incoming, progressKey) {
   if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
     fail(400, "invalid_attempt");
   if (!previous) return incoming;
@@ -227,7 +227,8 @@ function mergeAttempt(previous, incoming) {
   combined.answers = answers;
   if (previous.drills || incoming.drills) {
     combined.drills = {};
-    for (let i = 1; i <= 6; i++) {
+    const questionCount = /^attempt\.accuracy:cet4-(?:[1-9]|1[0-2])$/.test(progressKey) ? 8 : 6;
+    for (let i = 1; i <= questionCount; i++) {
       const key = "q" + i, saved = previous.drills?.[key], next = incoming.drills?.[key];
       if (!next && !saved) continue;
       // An explicit blank from a retry is a newer edit on this question.
@@ -310,7 +311,7 @@ async function mergeProgress(db, user, key, value) {
     const previous = current ? JSON.parse(current.value) : undefined;
     let merged;
     if (key.startsWith("attempt.")) {
-      merged = mergeAttempt(previous, value);
+      merged = mergeAttempt(previous, value, key);
     } else {
       if (!value || typeof value !== "object" || Array.isArray(value))
         fail(400, "invalid_review");

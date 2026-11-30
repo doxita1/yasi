@@ -484,7 +484,7 @@ async function render() {
       listening: "听力精练",
       writing: "写作批改",
       speaking: "口语考场",
-      words: a === "errors" ? "单词错题本" : "雅思核心词汇",
+      words: a === "errors" ? "单词错题本" : "四级夯基 → 雅思核心词汇",
       quickreview: "每日复习",
       materials: "资料精练",
       dictation: "词汇听写",

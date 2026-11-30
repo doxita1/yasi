@@ -7,6 +7,7 @@ import {
   saveReview,
   subscribe,
 } from "./sync.js";
+import { cet4GrammarUnits } from "./cet4-grammar.js";
 import { cleanAnswer } from "./mock-format.js";
 import { grammarDrills, drillLevels, drillScore, isDrillAnswerCorrect } from "./grammar-drills.js";
 // Title, English label, context, gap, accepted forms, error, revision, explanation, transfer task.
@@ -335,17 +336,18 @@ export function isGrammarAnswerCorrect(unit, value) {
 }
 
 function mountGrammarCatalogue(container) {
-  const categories = ["全部", ...Object.keys(grammarCategories)];
+  const foundation = "四级基础入门";
+  const categories = ["全部", foundation, ...Object.keys(grammarCategories)];
   const status = { completed: "已完成", active: "进行中", new: "未开始" };
   container.innerHTML =
-    '<header class="pageHead"><div><span class="eyebrow">IELTS LANGUAGE ACCURACY</span><h1>语法与论证精度</h1><p>用图表概览、研究结论和议论文改稿检验语法选择。</p></div></header>' +
+    '<header class="pageHead"><div><span class="eyebrow">CET-4 → IELTS</span><h1>语法与论证精度</h1><p>从四级第 1 课「五大基本句型」开始，再用雅思图表和议论文练习改稿。</p></div></header>' +
     '<div class="filters" role="group" aria-label="按语法分类筛选">' +
     categories
       .map((category) =>
         `<button type="button" class="pill" data-grammar-category="${esc(category)}">${esc(category)}</button>`
       )
       .join("") +
-    '</div><div class="weeksGrid" data-grammar-cards></div>';
+    '</div><div class="grammarCatalogue" data-grammar-cards></div>';
   const buttons = container.querySelectorAll("[data-grammar-category]");
   const cards = container.querySelector("[data-grammar-cards]");
 
@@ -355,20 +357,34 @@ function mountGrammarCatalogue(container) {
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
-    const indices = category === "全部"
-      ? grammarUnits.keys()
-      : grammarCategories[category];
     const { attempts } = getState();
-    cards.innerHTML = Array.from(indices, (ix) => {
-      const [title, label, context] = grammarUnits[ix];
-      const attempt = attempts["accuracy:" + ix];
+    const sections = [];
+    function card(segment, title, label, context, attempt, count, contextLang) {
       const state = attempt?.completed ? "completed" : attempt ? "active" : "new";
-      return `<a class="panel paperCard" href="#/accuracy/${ix + 1}">
-        <div class="sectionRow"><span class="roundNum" lang="en">${esc(label)}</span>
+      return `<a class="panel paperCard" href="#/accuracy/${segment}">
+        <div class="sectionRow"><span class="roundNum">${esc(label)}</span>
           <span class="practiceStatus" data-state="${state}">${status[state]}</span></div>
-        <h2>${esc(title)}</h2><p lang="en">${esc(context)}</p>
-        <span class="grammarCardCount">共 9 项 · 强化 ${drillScore(attempt?.drills)}/6</span></a>`;
-    }).join("");
+        <h3>${esc(title)}</h3><p lang="${contextLang}">${esc(context)}</p>
+        <span class="grammarCardCount">共 9 项 · 强化 ${drillScore(attempt?.drills, count)}/${count}</span></a>`;
+    }
+    function section(title, items) {
+      return `<section><h2>${esc(title)}<small>（${items.length} 单元）</small></h2>
+        <div class="weeksGrid">${items.join("")}</div></section>`;
+    }
+    if (category === "全部" || category === foundation) {
+      const items = cet4GrammarUnits.map((lesson, i) => card(lesson.id, lesson.title, "第 " + (i + 1) + " 课",
+        lesson.rule, attempts["accuracy:" + lesson.id], lesson.questions.length, "zh-CN"));
+      sections.push(section(foundation, items));
+    }
+    if (category !== foundation) {
+      const indices = category === "全部" ? grammarUnits.keys() : grammarCategories[category];
+      const items = Array.from(indices, ix => {
+        const [title, label, context] = grammarUnits[ix];
+        return card(ix + 1, title, label, context, attempts["accuracy:" + ix], grammarDrills[ix].questions.length, "en");
+      });
+      sections.push(section(category === "全部" ? "雅思进阶与论证精度" : category, items));
+    }
+    cards.innerHTML = sections.join("");
   }
 
   function filter(event) {
@@ -383,8 +399,8 @@ function mountGrammarCatalogue(container) {
 function microLessonHtml(lesson) {
   const pairs = lesson.contrasts.map(([wrong, right, note]) => `
     <div class="grammarContrast">
-      <p><span class="grammarMistake">四级 ❌</span><span lang="en">${esc(wrong)}</span></p>
-      <p><span class="grammarCorrection">雅思 ✅</span><span lang="en">${esc(right)}</span></p>
+      <p><span class="grammarMistake">错句 ❌</span><span lang="en">${esc(wrong)}</span></p>
+      <p><span class="grammarCorrection">改正 ✅</span><span lang="en">${esc(right)}</span></p>
       <small>${esc(note)}</small>
     </div>`).join("");
   return `<details class="panel panelBody grammarLesson" open>
@@ -407,42 +423,48 @@ function drillQuestionHtml(question, i, record) {
   </fieldset>`;
 }
 
-function drillPanelHtml(lesson, drills) {
+function drillPanelHtml(lesson, drills, levels) {
+  const count = lesson.questions.length;
+  const perLevel = count / levels.length;
+  const score = drillScore(drills, count);
   return `<section class="panel panelBody grammarDrills" aria-labelledby="grammar-drill-heading">
     <h2 id="grammar-drill-heading" tabindex="-1">阶梯强化题组</h2>
-    <div class="grammarMeter"><strong data-drill-score>阶梯强化 ${drillScore(drills)} / 6</strong>
-      <progress max="6" value="${drillScore(drills)}" aria-label="阶梯强化答对题数"></progress></div>
-    ${drillLevels.map((level, tier) => `<section class="grammarTier" data-drill-tier="${tier}">
+    <div class="grammarMeter"><strong data-drill-score>阶梯强化 ${score} / ${count}</strong>
+      <progress max="${count}" value="${score}" aria-label="阶梯强化答对题数"></progress></div>
+    ${levels.map((level, tier) => `<section class="grammarTier" data-drill-tier="${tier}">
       <h3>${esc(level)}</h3>
-      ${lesson.questions.slice(tier * 2, tier * 2 + 2).map((q, j) => {
-        const i = tier * 2 + j;
+      ${lesson.questions.slice(tier * perLevel, (tier + 1) * perLevel).map((q, j) => {
+        const i = tier * perLevel + j;
         return drillQuestionHtml(q, i, drills?.["q" + (i + 1)]);
       }).join("")}
     </section>`).join("")}
     <div class="inlineBtns"><button class="btn green" type="button" data-drill-all>全部批改</button>
       <button class="btn" type="button" data-drill-retry>重做错题</button>
-      <button class="btn" type="button" data-drill-show-all hidden>查看全部 6 题</button></div>
+      <button class="btn" type="button" data-drill-show-all hidden>查看全部 ${count} 题</button></div>
     <output class="formStatus" data-drill-status aria-live="polite"></output>
   </section>`;
 }
 
 export function mountGrammarRoom(container, { unit, question } = {}) {
+  const foundation = cet4GrammarUnits.find(lesson => lesson.id === unit);
   const ix = Number(unit) - 1;
-  if (!Number.isInteger(ix) || ix < 0 || ix >= grammarUnits.length)
+  if (!foundation && (!Number.isInteger(ix) || ix < 0 || ix >= grammarUnits.length))
     return mountGrammarCatalogue(container);
-  const u = grammarUnits[ix],
-    key = "accuracy:" + ix,
-    draft = key + ":edit",
-    transfer = key + ":transfer";
-  const lesson = grammarDrills[ix];
+  const u = grammarUnits[ix];
+  const lesson = foundation || grammarDrills[ix];
+  const attemptId = foundation?.id ?? ix;
+  const route = "accuracy/" + (foundation?.id ?? (ix + 1));
+  const key = "accuracy:" + attemptId, draft = key + ":edit", transfer = key + ":transfer";
+  const levels = foundation ? ["基础辨析 · 四选一", "语境填空 · 写出表达"] : drillLevels;
+  const completionMessage = foundation ? "已完成 · 新句子可继续修改。" : "已完成 · 改稿和新句子可继续修改。";
   const ids = lesson.questions.map((_, i) => "q" + (i + 1));
   let retryIds;
   let a = getState().attempts[key] || {};
   const save = (patch) => {
     a = saveAttempt(key, {
       labArea: "grammar",
-      labTitle: u[0],
-      labRoute: "accuracy/" + (ix + 1),
+      labTitle: lesson.title,
+      labRoute: route,
       startedAt: getState().attempts[key]?.startedAt || new Date().toISOString(),
       ...patch,
     });
@@ -450,11 +472,25 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
   function render() {
     container.innerHTML =
       '<a class="miniAction" href="#/accuracy">← 全部语法练习</a><header class="pageHead"><div><span class="eyebrow">' +
-      esc(u[1]) +
-      "</span><h1>" +
-      esc(u[0]) +
-      '</h1><div class="grammarJump"><span>共 9 项</span><button class="miniAction" type="button" data-grammar-ladder>阶梯强化 6 题 ↓</button><button class="miniAction" type="button" data-grammar-core>原题三练 ↓</button></div></div></header>' +
-      microLessonHtml(lesson) + drillPanelHtml(lesson, a.drills) +
+      esc(foundation ? "四级基础入门 · " + lesson.label : u[1]) +
+      "</span><h1>" + esc(lesson.title) +
+      `</h1><div class="grammarJump"><span>共 9 项</span><button class="miniAction" type="button" data-grammar-ladder>阶梯强化 ${ids.length} 题 ↓</button>
+        <button class="miniAction" type="button" data-grammar-core>${foundation ? "基础造句" : "原题三练"} ↓</button></div></div></header>` +
+      microLessonHtml(lesson) + drillPanelHtml(lesson, a.drills, levels) +
+      (foundation ? foundationTransferHtml() : originalExercisesHtml());
+  }
+
+  function foundationTransferHtml() {
+    return `<section class="panel panelBody rowSet" data-grammar-original tabindex="-1">
+      <h2>基础造句迁移</h2><p>${esc(lesson.transfer.prompt)}</p>
+      <label class="field">你的新句子（自动保存）<textarea data-transfer lang="en" rows="3">${esc(getDraft(transfer) || "")}</textarea></label>
+      <details><summary>对照参考例句</summary><p lang="en">${esc(lesson.transfer.example)}</p></details>
+      <div class="inlineBtns"><button type="button" class="btn green" data-finish>保存本次练习</button><a href="#/accuracy" class="miniAction">全部练习 →</a></div>
+      <output data-status class="formStatus">${a.completed ? completionMessage : ""}</output></section>`;
+  }
+
+  function originalExercisesHtml() {
+    return (
       '<section class="panel panelBody rowSet" data-grammar-original tabindex="-1"><h2>原题三练</h2><p class="scenarioText" lang="en">' +
       esc(u[2]) +
       '</p><div><span class="roundNum">01　语境填空</span><h3 lang="en">' +
@@ -484,8 +520,8 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
       '</p><label class="field">你的新句子<textarea data-transfer rows="3">' +
       esc(getDraft(transfer) || "") +
       '</textarea></label></div><div class="inlineBtns"><button class="btn green" data-finish>保存本次练习</button><a href="#/accuracy" class="miniAction">全部练习 →</a></div><output data-status class="formStatus">' +
-      (a.completed ? "已完成 · 改稿和新句子可继续修改。" : "") +
-      "</output></section>";
+      (a.completed ? completionMessage : "") +
+      "</output></section>");
   }
 
   const drillRecord = (id) => getState().attempts[key]?.drills?.[id];
@@ -496,8 +532,8 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
     save({ drills: { ...getState().attempts[key]?.drills, ...records } });
   }
   function updateScore() {
-    const score = drillScore(getState().attempts[key]?.drills);
-    container.querySelector("[data-drill-score]").textContent = `阶梯强化 ${score} / 6`;
+    const score = drillScore(getState().attempts[key]?.drills, ids.length);
+    container.querySelector("[data-drill-score]").textContent = `阶梯强化 ${score} / ${ids.length}`;
     container.querySelector(".grammarMeter progress").value = score;
     container.querySelector("[data-drill-retry]").disabled =
       !ids.some(id => drillRecord(id)?.checked && !drillRecord(id).correct);
@@ -533,10 +569,10 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
       const item = drillItem(id);
       const correct = isDrillAnswerCorrect(item, record.value);
       records[id] = { value: record.value, checked: true, correct, updatedAt };
-      const reviewKey = `accuracy-${ix}-${id}`;
+      const reviewKey = `accuracy-${attemptId}-${id}`;
       if (!correct && !getState().review[reviewKey])
         saveReview(reviewKey, {
-          word: u[0] + " · " + id.toUpperCase(),
+          word: lesson.title + " · " + id.toUpperCase(),
           meaning: item.explanation,
           example: item.prompt + " → " + item.answers.join(" / "),
           category: "语法阶梯强化",
@@ -548,7 +584,7 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
             userAnswer: record.value,
             ...(item.type === "choice" ? { options: item.options, answer: item.options.indexOf(item.answers[0]) } : {}),
           },
-          labRoute: "accuracy/" + (ix + 1),
+          labRoute: route,
           drillId: id,
           due: new Date(Date.now() + 86400000).toISOString(),
         });
@@ -624,27 +660,25 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
           word: u[0],
           meaning: u[7],
           example: u[6],
-          labRoute: "accuracy/" + (ix + 1),
+          labRoute: route,
           due: new Date(Date.now() + 86400000).toISOString(),
         });
       container.querySelector("[data-result]").textContent =
         (ok ? "答对。" : "请重新检查。") + " 可接受表达：" + u[4].join(" / ");
     }
     if (e.target.closest("[data-finish]")) {
-      if (
-        !a.checked ||
-        !getDraft(draft)?.trim() ||
-        !getDraft(transfer)?.trim()
-      ) {
-        container.querySelector("[data-status]").textContent =
-          "先核对填空，再完成改稿和迁移题。";
+      const objectiveDone = foundation ? ids.every(id => drillRecord(id)?.checked) : a.checked && getDraft(draft)?.trim();
+      if (!objectiveDone || !getDraft(transfer)?.trim()) {
+        container.querySelector("[data-status]").textContent = foundation
+          ? "请先批改 8 道强化题，再写下你的新句子。"
+          : "先核对填空，再完成改稿和迁移题。";
         return;
       }
       save({
         completed: true,
         completedAt: a.completedAt || new Date().toISOString(),
       });
-      container.querySelector("[data-status]").textContent = "已完成 · 改稿和新句子可继续修改。";
+      container.querySelector("[data-status]").textContent = completionMessage;
     }
   }
   container.addEventListener("input", input);
@@ -656,13 +690,19 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
   if (ids.includes(question)) targetFor(question).scrollIntoView({ block: "start" });
   const unsubscribe = subscribe(state => {
     const remote = state.attempts[key];
-    if (state.syncStatus !== "synced" || !remote || remote === a) return;
+    if (state.syncStatus !== "synced") return;
+    const transferField = container.querySelector("[data-transfer]");
+    const savedText = getDraft(transfer) || "";
+    if (transferField.value !== savedText) transferField.value = savedText;
+    if (!remote || remote === a) return;
     const previous = a;
     a = remote;
+    if (a.completed !== previous.completed)
+      container.querySelector("[data-status]").textContent = a.completed ? completionMessage : "";
     for (const id of ids) {
       if (a.drills?.[id]?.updatedAt !== previous.drills?.[id]?.updatedAt) restoreDrill(id);
     }
-    if (a.gap !== previous.gap || a.checked !== previous.checked || a.correct !== previous.correct) {
+    if (!foundation && (a.gap !== previous.gap || a.checked !== previous.checked || a.correct !== previous.correct)) {
       container.querySelector("[data-gap]").value = a.gap || "";
       container.querySelector("[data-result]").textContent = a.checked
         ? (a.correct ? "答对。" : "请重新检查。") + " 可接受表达：" + u[4].join(" / ")

@@ -21,8 +21,8 @@ import { accountFetch } from "./account-request.js";
 import { aiResponse, aiErrorText } from "./ai-response.js";
 import { esc, icon } from "./icons.js";
 
-const title = "雅思核心词汇";
-const topicKinds = ["词头", "学术搭配", "场景表达"];
+const title = "四级夯基 → 雅思核心词汇";
+const topicKinds = ["四级夯基", "词头", "学术搭配", "场景表达"];
 const day = 86400000;
 const routeFor = (scope) =>
   scope.startsWith("w-") ? "words/card/" + scope : "words/" + scope + "/train";
@@ -61,13 +61,12 @@ function suggestedScope() {
   const last = records().find(([, a]) => !a.completed);
   if (last) return last[1].scope;
   const review = getReview();
-  return (
-    topics.find(
-      (t) =>
-        t.kind === "词头" &&
-        t.words.some((id) => !wordStatus(byId.get(id), review).attempted),
-    ) || topics[0]
-  ).id;
+  for (const kind of ["四级夯基", "词头"]) {
+    const next = topics.find((t) => t.kind === kind &&
+      t.words.some((id) => !wordStatus(byId.get(id), review).attempted));
+    if (next) return next.id;
+  }
+  return topics[0].id;
 }
 export function mountCoreWords(
   container,
@@ -152,7 +151,7 @@ export function mountCoreWords(
       pageHead(
         "VOCABULARY STUDIO",
         title,
-        "先用核心词头打基础，再进入学术搭配和生活场景。",
+        "从校园、出行和工作中的 192 个四级基础词开始，再练雅思词头、学术搭配和场景表达。每个词都能听发音、读句辨义和闭卷拼写。",
       ) +
       '<div class="cw-home"><section class="panel panelBody cw-feature"><span class="eyebrow">每组最多 3 个词</span><h2>' +
       esc(routeName(next)) +
@@ -200,7 +199,8 @@ export function mountCoreWords(
       b.setAttribute("aria-pressed", String(selected));
     }
     let count = 0;
-    const sections = [];
+    let foundation = "";
+    const ielts = [];
     for (const kind of topicKinds) {
       if (catalogueTab !== "全部" && kind !== catalogueTab) continue;
       const cards = [];
@@ -223,16 +223,18 @@ export function mountCoreWords(
       }
       if (cards.length) {
         count += cards.length;
-        sections.push(
-          `<section class="cw-group"><h3>${kind} <small>${cards.length} 本</small></h3>` +
-          `<div class="cw-grid">${cards.join("")}</div></section>`,
-        );
+        const section = `<section class="cw-group"><h3>${kind} <small>${cards.length} 本</small></h3>` +
+          `<div class="cw-grid">${cards.join("")}</div></section>`;
+        if (kind === "四级夯基") foundation = section;
+        else ielts.push(section);
       }
     }
     q("[data-topic-count]").textContent = count
       ? "共 " + count + " 本词书" + (count === topics.length ? " · " + bank.length + " 个独立词条" : "")
       : "没有匹配的词书。试试其他关键词，或切换到全部分类。";
-    q("[data-topic-results]").innerHTML = sections.join("");
+    q("[data-topic-results]").innerHTML = foundation + (ielts.length
+      ? '<section class="cw-group"><h2 class="cardTitle">雅思核心词汇</h2>' + ielts.join("") + "</section>"
+      : "");
   }
   function errorEntry(w, s) {
     const r = latestReview(w, getReview()),
@@ -406,7 +408,9 @@ export function mountCoreWords(
         esc(w.example) +
         '</p><p>句中 <b lang="en">' +
         esc(w.term) +
-        '</b> 表示什么意思？</p><div class="cw-choices">' +
+        '</b> 表示什么意思？</p>' +
+        (a ? "" : button("listen", "▶ 听发音")) +
+        '<div class="cw-choices">' +
         optionsFor(w, run.seed)
           .map(
             (o) =>
@@ -588,7 +592,7 @@ export function mountCoreWords(
     }
   }
   async function play() {
-    const { id } = run.questions[run.index];
+    const { id, mode } = run.questions[run.index];
     stop();
     const t = audioTicket;
     try {
@@ -596,7 +600,7 @@ export function mountCoreWords(
       if (!active || t !== audioTicket) return;
       audio = new Audio(url);
       await audio.play();
-      if (active && t === audioTicket && !run.answers[run.index]) {
+      if (active && t === audioTicket && mode === "audio" && !run.answers[run.index]) {
         persist({ plays: (run.plays || 0) + 1 });
         const b = q("[data-cw=listen]");
         if (b) b.textContent = "▶ 再听一次（已播 " + run.plays + " 次）";

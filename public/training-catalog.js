@@ -4,6 +4,7 @@ import { listeningSets } from "./input-listening.js";
 import { readingSets } from "./reading-lab.js";
 import { grammarUnits } from "./advanced-grammar.js";
 import { grammarDrills } from "./grammar-drills.js";
+import { cet4GrammarUnits } from "./cet4-grammar.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
 import { mockRounds } from "./mock-production.js";
@@ -28,14 +29,14 @@ for (const week of weekTitles.keys()) {
 }
 
 export const trainingCounts = {
-  headwords: new Set(topics.filter((t) => t.kind === "词头").flatMap((t) => t.words)).size,
+  headwords: new Set(topics.filter((t) => ["词头", "四级夯基"].includes(t.kind)).flatMap((t) => t.words)).size,
   words: bank.length,
   listening: listeningSets.length,
   tedListening: listeningSets.filter(s => s.collection === "ted").length,
   reading: readingSets.length,
   tedReading: readingSets.filter(s => s.collection === "ted").length,
-  grammar: grammarUnits.length,
-  grammarDrills: grammarDrills.reduce((n, lesson) => n + lesson.questions.length, 0),
+  grammar: grammarUnits.length + cet4GrammarUnits.length,
+  grammarDrills: [...grammarDrills, ...cet4GrammarUnits].reduce((n, lesson) => n + lesson.questions.length, 0),
   writing: writingTitles.size,
   independentWriting: independentWriting.length,
   speaking: speakingTitles.size,

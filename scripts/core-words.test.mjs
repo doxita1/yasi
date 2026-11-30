@@ -8,7 +8,9 @@ import {
   bank,
   topics,
   findTopic,
+  findWordByTerm,
   byId,
+  audioUrl,
   optionsFor,
   maskedSentence,
   wordStatus,
@@ -18,7 +20,7 @@ import {
   seenLegacy,
 } from "../public/core-word-bank.js";
 
-test("the three word-book categories contain 192 headwords, 120 collocations and the original 936 course entries", () => {
+test("the four word-book categories retain the original headwords, collocations and course entries", () => {
   const base = fileURLToPath(new URL("../public/", import.meta.url)),
     manifest = JSON.parse(readFileSync(path.join(base, "audio/manifest.json")));
   const head = topics.filter((t) => t.kind === "词头"),
@@ -38,7 +40,7 @@ test("the three word-book categories contain 192 headwords, 120 collocations and
     new Set(bank.map((w) => w.term.toLowerCase())).size,
     bank.length,
   );
-  assert.equal(bank.length, 1245);
+  assert.equal(bank.length, 1245 + 192);
   assert.equal(byId.size, bank.length);
   for (const w of bank) {
     assert.ok(w.reviewKeys.length && w.example && w.gloss, w.term);
@@ -78,6 +80,42 @@ test("all original bank indices, card IDs, scopes and shared progress keys remai
   );
   const fingerprint = createHash("sha256").update(JSON.stringify(oldIdentities)).digest("hex");
   assert.equal(fingerprint, "0a681825b690a75a942f29654e44f0fbd8d0049dd1e6d2cc6c23ba8455b33f1e");
+  const wave11Identities = bank.slice(0, 1245).map(({ id, topic, index, reviewKeys }) =>
+    [id, topic, index, ...reviewKeys],
+  );
+  assert.equal(createHash("sha256").update(JSON.stringify(wave11Identities)).digest("hex"),
+    "44bbe5bf8179776e40112b6791c2148438262650112ec554efc027011b24fc99");
+});
+test("12 CET4 books append 16 unique headwords each with their own review and audio routes", async () => {
+  const cet4 = topics.filter((t) => t.kind === "四级夯基");
+  assert.deepEqual(cet4.map((t) => t.id), [
+    "cet4-campus", "cet4-daily", "cet4-people", "cet4-lifestyle", "cet4-travel", "cet4-shopping",
+    "cet4-career", "cet4-digital", "cet4-nature", "cet4-opinion", "cet4-action", "cet4-connectors",
+  ]);
+  assert.deepEqual(cet4.flatMap((t) => t.words), bank.slice(1245).map((w) => w.id));
+  for (const [i, t] of cet4.entries()) {
+    assert.equal(t.words.length, 16, t.id);
+    assert.equal(sequence(t.id, selectWords(t.id, {}), {}).length, 9);
+    for (const [j, id] of t.words.entries()) {
+      const w = byId.get(id);
+      assert.equal(w.index, 1245 + i * 16 + j);
+      assert.equal(w.topic, t.id);
+      assert.match(w.term, /^[a-z]+$/);
+      assert.equal(w.id, "w-" + w.term);
+      assert.deepEqual(w.reviewKeys, ["core:" + w.term]);
+      assert.equal(findWordByTerm(" " + w.term.toUpperCase() + " "), w);
+      assert.ok(w.pos && w.gloss && w.collocation, w.term);
+      assert.equal(w.gap.match(/____/g)?.length, 1, w.term);
+      const headword = new RegExp("\\b" + w.term + "\\b", "i");
+      assert.match(w.collocation, headword);
+      assert.doesNotMatch(w.gap, headword, "The recall prompt reveals " + w.term);
+      assert.equal(maskedSentence(w), w.gap);
+      assert.equal(w.example, w.gap.replace("____", w.term));
+      assert.equal(await audioUrl(w), "/cet4-audio/" + w.term + ".mp3");
+      for (const mode of ["recall", "audio"]) assert.ok(checkAnswer(w, mode, w.term, 1).right);
+    }
+  }
+  assert.ok(checkAnswer(findWordByTerm("neighbour"), "audio", "neighbor", 1).right);
 });
 test("active recall, close spelling distinctions, due times and missing dimensions drive selection", () => {
   const sample = byId.get(findTopic("evidence").words[0]),

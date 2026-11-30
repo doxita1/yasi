@@ -6,6 +6,7 @@ import { readingSets } from "../public/reading-lab.js";
 import { listeningSets } from "../public/input-listening.js";
 import { lexisModules } from "../public/input-lexis.js";
 import { grammarUnits } from "../public/advanced-grammar.js";
+import { cet4GrammarUnits } from "../public/cet4-grammar.js";
 import { writingBank, speakingBank } from "../public/output-content.js";
 import { units } from "../public/material-lessons.js";
 import { setIndex } from "../public/input-routes.js";
@@ -17,16 +18,16 @@ test("search contains every entry exactly once and uses each library's address",
   const catalogs = { words: bank, reading: readingSets, listening: listeningSets, lexis: lexisModules,
     accuracy: grammarUnits, writing: writingBank("all"), speaking: speakingBank(), materials: units };
   const counts = Object.fromEntries(Object.entries(catalogs).map(([key, rows]) => [key, rows.length]));
-  assert.deepEqual(counts, { words: 1245, reading: 20, listening: 16, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 14 });
+  assert.deepEqual(counts, { words: 1437, reading: 20, listening: 16, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 14 });
   assert.equal(urls.size, index.length);
   const studios = { sentences: 1 + 60 + 24, realenglish: 1 + 18 + 84 + 12, translation: 1 + 80 };
   const drills = index.filter(e => /^#\/accuracy\/\d+\/q[1-6]$/.test(e.href));
   assert.equal(drills.length, 168);
-  assert.equal(index.length, drills.length + Object.values({ ...counts, ...studios }).reduce((total, count) => total + count, 0));
+  assert.equal(index.length, drills.length + cet4GrammarUnits.length + Object.values({ ...counts, ...studios }).reduce((total, count) => total + count, 0));
   for (const [section, count] of Object.entries(studios))
     assert.equal(index.filter(entry => entry.section === section).length, count);
   for (const [section, rows] of Object.entries(catalogs)) {
-    const found = index.filter((e) => e.section === section && !drills.includes(e));
+    const found = index.filter((e) => e.section === section && !drills.includes(e) && !e.href.startsWith("#/accuracy/cet4-"));
     assert.equal(found.length, rows.length);
     found.forEach(({href, title, detail}, i) => {
       assert.ok(title && detail);
@@ -45,6 +46,16 @@ test("search contains every entry exactly once and uses each library's address",
       }
     });
   }
+});
+
+test("Ctrl+K finds all 192 CET-4 headwords and 12 foundation lessons by their real titles", () => {
+  const words = bank.filter(w => w.topic.startsWith("cet4-"));
+  assert.equal(words.length, 192);
+  for (const w of words)
+    assert.equal(searchStudyIndex(index, w.term)[0].href, "#/words/card/" + w.id);
+  assert.equal(searchStudyIndex(index, "四级基础入门").filter(entry => entry.section === "accuracy").length, 12);
+  for (const lesson of cet4GrammarUnits)
+    assert.equal(searchStudyIndex(index, lesson.title)[0].href, "#/accuracy/" + lesson.id);
 });
 
 test("word, Chinese definition, collocation and prompt searches return ranked real content", () => {

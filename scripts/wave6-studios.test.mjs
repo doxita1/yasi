@@ -138,7 +138,7 @@ test("Ctrl+K resolves every studio item and all 168 grammar drills to canonical 
   const urls = new Set(index.map(e => e.href));
   assert.equal(searchStudyIndex(index, "四级夯实句型").filter(e => e.section === "translation").length, 16);
   assert.ok(searchStudyIndex(index, "Adichie").some(e => e.href === "#/sentences/read/s51"));
-  assert.equal(trainingCounts.grammarDrills, 168);
+  assert.equal(trainingCounts.grammarDrills, 168 + 96);
   grammarDrills.forEach((lesson, i) => lesson.questions.forEach((q, j) => {
     const href = "#/accuracy/" + (i + 1) + "/q" + (j + 1);
     assert.ok(searchStudyIndex(index, q.prompt).some(r => r.href === href), href);

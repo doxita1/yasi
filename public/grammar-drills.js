@@ -3,10 +3,10 @@ import { cleanAnswer } from "./mock-format.js";
 
 export const drillLevels = ["四级夯基 · 易错单选", "雅思 6.5 · 语境填空", "雅思 7.0+ · 病句排查与高分句升级"];
 
-function choice(prompt, options, key, explanation) {
+export function choice(prompt, options, key, explanation) {
   return { type: "choice", prompt, options, answers: [options[key]], explanation };
 }
-function gap(prompt, answers, explanation) {
+export function gap(prompt, answers, explanation) {
   return { type: "gap", prompt, answers, explanation };
 }
 function unit(title, rule, contrasts, questions) {
@@ -19,8 +19,8 @@ export function isDrillAnswerCorrect(question, value) {
   return Boolean(answer) && question.answers.some(form => cleanAnswer(form) === answer);
 }
 
-export function drillScore(drills = {}) {
-  return Array.from({ length: 6 }, (_, i) => drills?.["q" + (i + 1)])
+export function drillScore(drills = {}, count = 6) {
+  return Array.from({ length: count }, (_, i) => drills?.["q" + (i + 1)])
     .filter(record => record?.checked && record.correct).length;
 }
 

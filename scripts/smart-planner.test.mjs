@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { buildSmartPlan, dailyQuote, planTimeline } from "../public/smart-planner.js";
+import { buildSmartPlan, dailyQuote, isOpenMistake, planTimeline } from "../public/smart-planner.js";
 import { bank, seenLegacy } from "../public/core-word-bank.js";
 import { grammarUnits } from "../public/advanced-grammar.js";
 import { listeningSets } from "../public/input-listening.js";
@@ -95,9 +95,9 @@ test("the 120-day CET-4 pathway has contiguous stages and practice drawn from th
     assert.ok(p.tasks.every(t => t.minutes >= 1) && p.tasks.reduce((a,t) => a + t.minutes, 0) <= 5);
     if (n <= 30) {
       assert.equal(p.stageIndex, 0);
-      assert.match(urls[0], /^#\/accuracy\/\d+\/q1$/);
-      assert.match(urls[1], /^#\/translation\/tr-(49|5\d|6[0-4])$/);
-      assert.equal(urls[2], "#/words/start");
+      assert.equal(urls[0], "#/accuracy/cet4-" + ((n - 1) % 12 + 1));
+      assert.match(urls[1], /^#\/words\/cet4-[a-z]+\/train$/);
+      assert.match(urls[2], /^#\/translation\/tr-(49|5\d|6[0-4])$/);
     } else if (n <= 60) {
       assert.equal(p.stageIndex, 1);
       assert.match(urls[0], /^#\/sentences\/read\/s(4[1-9]|50)$/);
@@ -114,11 +114,15 @@ test("the 120-day CET-4 pathway has contiguous stages and practice drawn from th
       assert.ok(urls.includes("#/mistakes"));
     }
   }
-  assert.equal(day(1).tasks[0].href, "#/accuracy/7/q1");
-  const drills = Object.fromEntries(Array.from({ length: 6 }, (_, i) => ["q" + (i + 1), { checked: true, correct: true, updatedAt: now.toISOString() }]));
-  const finished = day(1, { attempts: { "accuracy:6": { drills } } });
-  assert.notEqual(finished.tasks[0].href, "#/accuracy/7/q1");
-  assert.ok(finished.completedTodayHrefs.includes("#/accuracy/7/q1"));
+  assert.equal(day(1).tasks[1].href, "#/words/cet4-campus/train");
+  assert.equal(new Set(Array.from({length: 12}, (_, i) => day(i + 1).tasks[1].href)).size, 12);
+  const drills = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ["q" + (i + 1), { checked: true, correct: true, updatedAt: now.toISOString() }]));
+  const finished = day(1, { attempts: { "accuracy:cet4-1": { drills } } });
+  assert.equal(finished.tasks[0].href, "#/accuracy/cet4-2");
+  assert.ok(finished.completedTodayHrefs.includes("#/accuracy/cet4-1"));
+  const partial = day(1, { attempts: { "accuracy:cet4-1": { drills: { ...drills, q8: { ...drills.q8, correct: false } } } } });
+  assert.equal(partial.tasks[0].href, "#/accuracy/cet4-1");
+  assert.ok(!partial.completedTodayHrefs.includes("#/accuracy/cet4-1"));
   assert.notDeepEqual(day(1).tasks, day(1, {}, 1).tasks);
 });
 
@@ -329,6 +333,28 @@ test("two devices can independently edit, check and retry drills without losing 
   assert.equal(db.saved(key).gap, "are");
   assert.equal(db.saved(key).correct, false);
   assert.equal(db.saved(key).gapUpdatedAt, at(14));
+});
+
+test("CET-4 device merges preserve q7, q8 and a newer retry alongside the original numeric unit", async t => {
+  const db = progressFixture(t), key = "attempt.accuracy:cet4-1", route = "accuracy/cet4-1";
+  const answer = (value, day, correct) => ({ value, checked: Boolean(value), correct, updatedAt: "2028-02-" + day });
+  const q7 = answer("first draft", 10, true), q8 = answer("needs work", 11, false);
+  const put = async (drills, day) => assert.equal((await db.put(key, {
+    labArea: "grammar", labRoute: route, drills, updatedAt: "2028-02-" + day,
+  })).status, 200);
+  assert.equal((await db.put("attempt.accuracy:0", { gap: "legacy", completed: true })).status, 200);
+  await put({ q8 }, 11);
+  await put({ q7 }, 10);
+  assert.deepEqual(db.saved(key).drills, { q7, q8 });
+  const open = () => isOpenMistake("accuracy-cet4-1-q8", { labRoute: route, drillId: "q8" }, { "accuracy:cet4-1": db.saved(key) });
+  assert.equal(open(), true);
+  const retry = answer("", 12, false);
+  await put({ q8: retry }, 12);
+  await put({ q7, q8 }, 13);
+  assert.deepEqual(db.saved(key).drills, { q7, q8: retry });
+  await put({ q8: answer("correction", 14, true) }, 14);
+  assert.equal(open(), false);
+  assert.deepEqual(db.saved("attempt.accuracy:0"), { gap: "legacy", completed: true });
 });
 
 test("partial sentence quizzes from two devices merge into a complete three-question score", async t => {

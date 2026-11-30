@@ -1,10 +1,11 @@
 import { esc, icon } from "./icons.js";
-import { bank } from "./core-word-bank.js";
+import { bank, findTopic } from "./core-word-bank.js";
 import { readingSets } from "./reading-lab.js";
 import { listeningSets } from "./input-listening.js";
 import { lexisModules } from "./input-lexis.js";
 import { canonicalInputUnit } from "./input-routes.js";
 import { grammarUnits } from "./advanced-grammar.js";
+import { cet4GrammarUnits } from "./cet4-grammar.js";
 import { grammarDrills, drillLevels } from "./grammar-drills.js";
 import { writingBank, speakingBank } from "./output-content.js";
 import { units } from "./material-lessons.js";
@@ -39,7 +40,10 @@ export function buildStudyIndex() {
       terms: normalize([title, detail, extra, sections[section][0], section].join(" ")),
     });
   }
-  for (const w of bank) add("words", "card/" + w.id, w.term, w.gloss, w.collocation);
+  for (const w of bank) {
+    const topic = findTopic(w.topic);
+    add("words", "card/" + w.id, w.term, w.gloss, [w.collocation, topic.kind, topic.title].join(" "));
+  }
   function addPassage(section, route, set, tags) {
     const t = set.ted;
     if (t) {
@@ -52,6 +56,8 @@ export function buildStudyIndex() {
   listeningSets.forEach((s, i) => addPassage("listening", canonicalInputUnit("listening", i), s, "Part " + s.part + " " + s.id));
   lexisModules.forEach((s, i) => add("lexis", canonicalInputUnit("lexis", i), s.title, s.focus,
     s.terms.map((t) => t.term + " " + t.gloss).join(" ")));
+  for (const lesson of cet4GrammarUnits)
+    add("accuracy", lesson.id, lesson.title, lesson.label, "四级基础入门 " + lesson.rule);
   grammarUnits.forEach(([cn, en], i) => {
     const lesson = grammarDrills[i];
     add("accuracy", i + 1, cn, en, "共9项 微课精讲 " + lesson.rule);

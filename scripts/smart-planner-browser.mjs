@@ -92,7 +92,8 @@ export async function verifySmartPlanner(browser) {
       assert.equal(await form.locator('input[value="cet4_to_ielts"]').isChecked(), true);
       await page.goto(base + "/#/home");
       await taskLinks.first().waitFor();
-      assert.ok((await queue()).some(href => href.startsWith("#/accuracy/")));
+      assert.ok((await queue()).some(href => /^#\/accuracy\/cet4-(?:[1-9]|1[0-2])$/.test(href)));
+      assert.ok((await queue()).some(href => /^#\/words\/cet4-[a-z]+\/train$/.test(href)));
       assert.ok((await queue()).some(href => /^#\/translation\/tr-(49|5\d|6[0-4])$/.test(href)));
       await page.goto(base + "/#/mocks/3");
       assert.equal(await page.locator('[data-mock="round:2"]').getAttribute("aria-pressed"), "true");

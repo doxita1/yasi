@@ -1,4 +1,5 @@
 import { headwordTopics, legacyHeadwordTopicCount } from "./core-headwords.js";
+import { cet4Topics } from "./cet4-words.js";
 import { dictationCards, dictationVerdict } from "./input-dictation.js";
 import { weekTitles } from "./curriculum.js";
 import { lexisModules } from "./input-lexis.js";
@@ -47,16 +48,16 @@ function append(id, title, kind, focus, terms) {
   }
   topics.push({ id, title, kind, focus, words });
 }
-function appendHeadwords(t, extension) {
+function appendHeadwords(t, extension, kind = "词头", audioDirectory = "core-audio") {
   append(
     t.id,
     t.title,
-    "词头",
+    kind,
     t.focus,
     t.rows.map((w) => ({
       ...w,
       reviewKey: "core:" + w.term,
-      url: "/core-audio/" + w.term + extension,
+      url: "/" + audioDirectory + "/" + w.term + extension,
     })),
   );
 }
@@ -88,7 +89,10 @@ for (const t of headwordTopics.slice(legacyHeadwordTopicCount))
   appendHeadwords(t, ".mp3");
 for (let i = legacyAcademicCount; i < lexisModules.length; i++)
   appendAcademic(lexisModules[i], i);
+for (const t of cet4Topics)
+  appendHeadwords(t, ".mp3", "四级夯基", "cet4-audio");
 export const findTopic = (id) => topics.find((t) => t.id === id);
+export const findWordByTerm = (term) => canonical.get(norm(term));
 
 export async function audioUrl(word) {
   if (word.url) return word.url;
@@ -194,6 +198,7 @@ export function optionsFor(word, salt) {
 const variants = (t) =>
   String(t || "")
     .replace(/\benrollment\b/gi, "enrolment")
+    .replace(/\bneighbor\b/gi, "neighbour")
     .replace(/\bartifact\b/gi, "artefact");
 export function checkAnswer(word, mode, answer, plays) {
   if (mode === "meaning")

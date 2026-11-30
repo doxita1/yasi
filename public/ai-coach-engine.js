@@ -1,4 +1,4 @@
-import { bank, wordStatus } from "./core-word-bank.js";
+import { bank, findWordByTerm, wordStatus } from "./core-word-bank.js";
 import { getDay } from "./curriculum.js";
 import { isOpenMistake, objectiveScore } from "./smart-planner.js";
 
@@ -96,7 +96,6 @@ const sentences = (text) =>
       [...segmenter.segment(line)].map((s) => s.segment.trim()),
     )
     .filter((s) => tokens(s).length);
-const wordIndex = new Map(bank.map((w) => [w.term.toLowerCase(), w]));
 function wordInBank(w) {
   const word = w.toLowerCase();
   const base = word.replace(/(?:ing|ed|es|s)$/, "");
@@ -107,7 +106,7 @@ function wordInBank(w) {
     base,
     base + "e",
   ]
-    .map((key) => wordIndex.get(key))
+    .map(findWordByTerm)
     .find(Boolean);
 }
 
@@ -162,7 +161,9 @@ function readSentence(sentence) {
         .filter(Boolean),
     ),
   ]
-    .sort((a, b) => b.term.length - a.term.length)
+    // Keep the IELTS close-reading keywords first and fill spare slots with foundation words.
+    .sort((a, b) => Number(a.topic.startsWith("cet4-")) - Number(b.topic.startsWith("cet4-")) ||
+      b.term.length - a.term.length)
     .slice(0, 3);
   const keyWords = vocab
     .map((w) => w.term + " · " + (w.gloss || w.nuance || w.definition))

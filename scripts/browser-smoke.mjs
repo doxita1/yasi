@@ -275,7 +275,7 @@ try {
   ).verifyReadingFlow(p, m, base);
   await open(m, "accuracy");
   const grammarCards = m.locator("[data-grammar-cards] .paperCard");
-  assert.equal(await grammarCards.count(), 28);
+  assert.equal(await grammarCards.count(), 40);
   const grammarFilter = m.getByRole("button", { name: "基础与语态", exact: true });
   await grammarFilter.click();
   assert.equal(await grammarFilter.getAttribute("aria-pressed"), "true");
@@ -309,6 +309,7 @@ try {
   await (await import("./study-room-browser.mjs")).verifyStudyRoom(browser, base);
   await (await import("./wave6-browser.mjs")).verifyStudioFlows(browser, base);
   await (await import("./smart-planner-browser.mjs")).verifySmartPlanner(browser);
+  await (await import("./cet4-browser.mjs")).verifyCet4Flow(browser);
   await (await import("./ted-browser.mjs")).verifyTedFlow(browser, base);
   assert.deepEqual(errors, []);
   console.log(

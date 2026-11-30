@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { cet4GrammarUnits } from "../public/cet4-grammar.js";
 import {
   grammarCategories,
   grammarUnits,
@@ -117,4 +118,50 @@ test("drill scores support old attempts, drafts, checked answers and individual 
   assert.equal(drillScore(drills), 1);
   drills.q1 = { value: "is", checked: true, correct: true };
   assert.equal(drillScore(drills), 2);
+});
+
+test("12 separately keyed CET-4 lessons have 96 distinct, explained and gradable questions", () => {
+  const ids = Array.from({ length: 12 }, (_, i) => "cet4-" + (i + 1));
+  assert.deepEqual(cet4GrammarUnits.map(lesson => lesson.id), ids);
+  const prompts = new Set();
+  for (const lesson of cet4GrammarUnits) {
+    assert.match(lesson.title, /\p{Script=Han}/u);
+    assert.match(lesson.rule, /\p{Script=Han}/u);
+    assert.match(lesson.transfer.prompt, /\p{Script=Han}/u);
+    assert.match(lesson.transfer.example, /[a-z]/i);
+    assert.ok([3, 4].includes(lesson.contrasts.length));
+    for (const [wrong, right, note] of lesson.contrasts) {
+      assert.ok(wrong.trim() && right.trim() && wrong !== right);
+      assert.match(note, /\p{Script=Han}/u);
+    }
+    assert.deepEqual(lesson.questions.map(q => q.type),
+      ["choice", "choice", "choice", "choice", "gap", "gap", "gap", "gap"]);
+    assert.ok(lesson.questions.some(q => q.answers.length > 1), lesson.title);
+    const records = {};
+    for (const [i, question] of lesson.questions.entries()) {
+      assert.ok(!prompts.has(question.prompt));
+      prompts.add(question.prompt);
+      assert.match(question.explanation, /\p{Script=Han}/u);
+      assert.equal(isDrillAnswerCorrect(question, ""), false);
+      assert.equal(isDrillAnswerCorrect(question, "unrelated answer"), false);
+      assert.ok(question.answers.length > 0);
+      if (i < 4) {
+        assert.equal(question.options.length, 4);
+        assert.equal(new Set(question.options).size, 4);
+        assert.deepEqual(question.options.filter(option => isDrillAnswerCorrect(question, option)), question.answers);
+      } else {
+        assert.match(question.prompt, /___/);
+        for (const form of question.answers) {
+          const value = "　" + form.toUpperCase().replaceAll("'", "’") + "　";
+          assert.ok(isDrillAnswerCorrect(question, value), question.prompt + " / " + value);
+        }
+      }
+      records["q" + (i + 1)] = { value: question.answers[0], checked: true, correct: isDrillAnswerCorrect(question, question.answers[0]) };
+    }
+    assert.equal(drillScore(records, 8), 8);
+    records.q8 = { value: "", checked: false, correct: false };
+    assert.equal(drillScore(records, 8), 7);
+    assert.equal(drillScore(records), 6);
+  }
+  assert.equal(prompts.size, 96);
 });
