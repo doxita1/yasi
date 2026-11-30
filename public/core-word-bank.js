@@ -1,5 +1,6 @@
 import { headwordTopics, legacyHeadwordTopicCount } from "./core-headwords.js";
 import { cet4Topics } from "./cet4-words.js";
+import { examVocabTopics } from "./exam-vocab.js";
 import { dictationCards, dictationVerdict } from "./input-dictation.js";
 import { weekTitles } from "./curriculum.js";
 import { lexisModules } from "./input-lexis.js";
@@ -91,6 +92,8 @@ for (let i = legacyAcademicCount; i < lexisModules.length; i++)
   appendAcademic(lexisModules[i], i);
 for (const t of cet4Topics)
   appendHeadwords(t, ".mp3", "四级夯基", "cet4-audio");
+for (const t of examVocabTopics)
+  appendHeadwords(t, ".mp3", t.kind, "exam-vocab-audio");
 export const findTopic = (id) => topics.find((t) => t.id === id);
 export const findWordByTerm = (term) => canonical.get(norm(term));
 

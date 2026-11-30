@@ -22,7 +22,7 @@ import { aiResponse, aiErrorText } from "./ai-response.js";
 import { esc, icon } from "./icons.js";
 
 const title = "四级夯基 → 雅思核心词汇";
-const topicKinds = ["四级夯基", "词头", "学术搭配", "场景表达"];
+const topicKinds = ["四级夯基", "词头", "学术搭配", "场景表达", "真题高频", "题目疑难"];
 const day = 86400000;
 const routeFor = (scope) =>
   scope.startsWith("w-") ? "words/card/" + scope : "words/" + scope + "/train";
@@ -61,7 +61,7 @@ function suggestedScope() {
   const last = records().find(([, a]) => !a.completed);
   if (last) return last[1].scope;
   const review = getReview();
-  for (const kind of ["四级夯基", "词头"]) {
+  for (const kind of ["四级夯基", "词头", "真题高频", "题目疑难"]) {
     const next = topics.find((t) => t.kind === kind &&
       t.words.some((id) => !wordStatus(byId.get(id), review).attempted));
     if (next) return next.id;
@@ -151,7 +151,7 @@ export function mountCoreWords(
       pageHead(
         "VOCABULARY STUDIO",
         title,
-        "从校园、出行和工作中的 192 个四级基础词开始，再练雅思词头、学术搭配和场景表达。每个词都能听发音、读句辨义和闭卷拼写。",
+        "从 192 个四级基础词起步，也可以按话题练剑雅听读答案词、阅读同义替换和题目疑难词。每个词都能听发音、读句辨义和闭卷拼写。",
       ) +
       '<div class="cw-home"><section class="panel panelBody cw-feature"><span class="eyebrow">每组最多 3 个词</span><h2>' +
       esc(routeName(next)) +

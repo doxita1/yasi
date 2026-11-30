@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 
-async function decodeWordBank(page) {
-  const count = await page.evaluate(async () => {
+async function decodeWordBank(page, directory, expectedCount) {
+  const count = await page.evaluate(async directory => {
     const { bank, audioUrl } = await import("/core-word-bank.js");
-    const words = bank.filter(word => word.topic.startsWith("cet4-"));
+    const prefix = "/" + directory + "/";
+    const words = bank.filter(word => word.url?.startsWith(prefix));
     const context = new OfflineAudioContext(1, 1, 22_050);
     async function decode(word) {
       const url = await audioUrl(word);
-      if (url !== "/cet4-audio/" + word.term + ".mp3") throw Error("Incorrect audio URL for " + word.term);
+      if (url !== prefix + word.term + ".mp3") throw Error("Incorrect audio URL for " + word.term);
       const response = await fetch(url);
       if (!response.ok) throw Error(url + " returned HTTP " + response.status);
       const clip = await context.decodeAudioData(await response.arrayBuffer());
@@ -22,8 +23,8 @@ async function decodeWordBank(page) {
       await Promise.all(words.slice(i, i + 12).map(decode));
     }
     return words.length;
-  });
-  assert.equal(count, 192);
+  }, directory);
+  assert.equal(count, expectedCount);
 }
 
 export async function checkMobileThemes(page) {
@@ -74,12 +75,13 @@ export async function verifyCet4Words(page, base) {
   const previousTheme = await page.locator("html").getAttribute("data-theme");
   try {
     assert.deepEqual(await categories.getByRole("button").allTextContents(),
-      ["全部", "四级夯基", "词头", "学术搭配", "场景表达"]);
+      ["全部", "四级夯基", "词头", "学术搭配", "场景表达", "真题高频", "题目疑难"]);
     await categories.getByRole("button", { name: "四级夯基" }).click();
     assert.equal(await page.locator(".cw-topic").count(), 12);
     assert.equal(await page.locator(".cw-topic").first().getAttribute("href"), "#/words/cet4-campus/train");
     await checkMobileThemes(page);
-    await decodeWordBank(page);
+    await decodeWordBank(page, "cet4-audio", 192);
+    await decodeWordBank(page, "exam-vocab-audio", 1280);
 
     await page.getByRole("link", { name: "查找全部词条" }).click();
     await page.locator("#main [data-search]").fill("campus");
@@ -110,7 +112,7 @@ export async function verifyCet4Words(page, base) {
     await page.locator('[data-key="' + word.reviewKey + '"]').click();
     await page.locator('[data-tier="听得出"]').click();
     await checkPlayback(page, page.locator("[data-act=hear]"), expected);
-    console.log("PASS · 192 CET-4 words decoded, pronunciation/dictation/notebook playback, three themes at 390px");
+    console.log("PASS · decoded 192 CET-4 and 1,280 exam pronunciations, dictation/notebook playback, three themes at 390px");
   } finally {
     await page.evaluate(async theme => (await import("/theme.js")).setAppearance({ theme }), previousTheme);
     if (previousViewport) await page.setViewportSize(previousViewport);

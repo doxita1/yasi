@@ -34,9 +34,9 @@ export async function verifyWordRoutes(page, base) {
       const filterBar = tab.getByRole("group", { name: "词书分类" });
       const search = tab.getByRole("searchbox", { name: "查找词书" });
       await search.waitFor();
-      assert.equal(await books.count(), 66);
-      assert.deepEqual(await filterBar.getByRole("button").allTextContents(), ["全部", "四级夯基", "词头", "学术搭配", "场景表达"]);
-      for (const [kind, count] of [["四级夯基", 12], ["词头", 16], ["学术搭配", 12], ["场景表达", 26]]) {
+      assert.equal(await books.count(), 106);
+      assert.deepEqual(await filterBar.getByRole("button").allTextContents(), ["全部", "四级夯基", "词头", "学术搭配", "场景表达", "真题高频", "题目疑难"]);
+      for (const [kind, count] of [["四级夯基", 12], ["词头", 16], ["学术搭配", 12], ["场景表达", 26], ["真题高频", 24], ["题目疑难", 16]]) {
         const button = filterBar.getByRole("button", { name: kind, exact: true });
         await button.click();
         assert.equal(await button.getAttribute("aria-pressed"), "true");
@@ -57,7 +57,7 @@ export async function verifyWordRoutes(page, base) {
         assert.equal(await books.getAttribute("href"), "#/words/architecture/train");
       }
       await search.fill("");
-      assert.equal(await books.count(), 66);
+      assert.equal(await books.count(), 106);
       assert.ok(await tab.locator(".cw-topics").evaluate((el) =>
         el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
       ));
@@ -118,6 +118,21 @@ export async function verifyWordRoutes(page, base) {
       await question.locator("[data-answer]").first().waitFor();
       assert.equal(new URL(tab.url()).hash, route);
       assert.match(await step.innerText(), /第\s*2\s*\//);
+      for (const [kind, topic, term] of [
+        ["真题高频", "exam-listening-01", "bedsit"], ["题目疑难", "exam-trap-01", "yield"],
+      ]) {
+        await tab.locator('[data-nav="words"]').click();
+        await filterBar.getByRole("button", { name: kind, exact: true }).click();
+        await tab.locator('a[href="#/words/' + topic + '/train"]').click();
+        const word = await tab.evaluate(async term =>
+          (await import("/core-word-bank.js")).findWordByTerm(term), term);
+        await question.getByRole("button", { name: word.gloss, exact: true }).click();
+        const [clip] = await Promise.all([
+          tab.waitForResponse(r => new URL(r.url()).pathname === word.url),
+          question.locator(".readFeedback [data-cw=listen]").click(),
+        ]);
+        assert.ok(clip.ok(), word.url);
+      }
       assert.deepEqual(browserErrors, []);
       console.log(
         "PASS · dashboard and navigation word routes, saved wrong answer, reload/resume, A/B word-book isolation",

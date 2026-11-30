@@ -30,7 +30,7 @@ for (const week of weekTitles.keys()) {
 }
 
 export const trainingCounts = {
-  headwords: new Set(topics.filter((t) => ["词头", "四级夯基"].includes(t.kind)).flatMap((t) => t.words)).size,
+  headwords: new Set(topics.filter((t) => ["词头", "四级夯基", "真题高频", "题目疑难"].includes(t.kind)).flatMap((t) => t.words)).size,
   words: bank.length,
   listening: listeningSets.length,
   tedListening: listeningSets.filter(s => s.collection === "ted").length,

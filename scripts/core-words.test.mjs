@@ -20,7 +20,7 @@ import {
   seenLegacy,
 } from "../public/core-word-bank.js";
 
-test("the four word-book categories retain the original headwords, collocations and course entries", () => {
+test("the expanded word bank retains the original headwords, collocations and course entries", () => {
   const base = fileURLToPath(new URL("../public/", import.meta.url)),
     manifest = JSON.parse(readFileSync(path.join(base, "audio/manifest.json")));
   const head = topics.filter((t) => t.kind === "词头"),
@@ -40,7 +40,7 @@ test("the four word-book categories retain the original headwords, collocations 
     new Set(bank.map((w) => w.term.toLowerCase())).size,
     bank.length,
   );
-  assert.equal(bank.length, 1245 + 192);
+  assert.equal(bank.length, 2717);
   assert.equal(byId.size, bank.length);
   for (const w of bank) {
     assert.ok(w.reviewKeys.length && w.example && w.gloss, w.term);
@@ -85,6 +85,22 @@ test("all original bank indices, card IDs, scopes and shared progress keys remai
   );
   assert.equal(createHash("sha256").update(JSON.stringify(wave11Identities)).digest("hex"),
     "44bbe5bf8179776e40112b6791c2148438262650112ec554efc027011b24fc99");
+  const manifest = JSON.parse(readFileSync(new URL("../public/audio/manifest.json", import.meta.url)));
+  const preWave16 = bank.slice(0, 1437).map(({ id, term, topic, index, reviewKeys, url }) =>
+    [id, term, topic, index, reviewKeys, url || "/audio/" + manifest[term]],
+  );
+  assert.equal(createHash("sha256").update(JSON.stringify(preWave16)).digest("hex"),
+    "58bee5fb564ff6a6c8de610dd7d10c3b67eb81873948d1b1c32da3486770c987");
+});
+test("Wave 16 fixes the book and card order used to resume exam vocabulary practice", () => {
+  const books = topics.filter(t => ["真题高频", "题目疑难"].includes(t.kind));
+  const cards = bank.slice(1437, 2717);
+  assert.equal(books.length, 40);
+  assert.ok(books.every(t => t.words.length === 32));
+  assert.deepEqual(books.flatMap(t => t.words), cards.map(w => w.id));
+  const identities = cards.map(w => [w.id, w.topic, w.index, w.reviewKeys, w.url]);
+  assert.equal(createHash("sha256").update(JSON.stringify(identities)).digest("hex"),
+    "d1f46ed08cd324cc19ba368656a9783ba9369a377c191b881fb351245128de5c");
 });
 test("12 CET4 books append 16 unique headwords each with their own review and audio routes", async () => {
   const cet4 = topics.filter((t) => t.kind === "四级夯基");
@@ -92,7 +108,7 @@ test("12 CET4 books append 16 unique headwords each with their own review and au
     "cet4-campus", "cet4-daily", "cet4-people", "cet4-lifestyle", "cet4-travel", "cet4-shopping",
     "cet4-career", "cet4-digital", "cet4-nature", "cet4-opinion", "cet4-action", "cet4-connectors",
   ]);
-  assert.deepEqual(cet4.flatMap((t) => t.words), bank.slice(1245).map((w) => w.id));
+  assert.deepEqual(cet4.flatMap((t) => t.words), bank.slice(1245, 1437).map((w) => w.id));
   for (const [i, t] of cet4.entries()) {
     assert.equal(t.words.length, 16, t.id);
     assert.equal(sequence(t.id, selectWords(t.id, {}), {}).length, 9);
