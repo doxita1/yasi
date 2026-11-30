@@ -1,6 +1,12 @@
-// Bind requests from this page to the account that originally opened it.
-// The Sites gateway remains the sole authority for authentication.
+// Pin API traffic to the identity whose data the page is currently displaying.
 let pageOwner;
+export const getPageOwner = () => pageOwner;
+export function setPageOwner(owner) {
+  pageOwner = owner || null;
+}
+export function notifyAccountStale() {
+  window.dispatchEvent(new Event("accountstale"));
+}
 export async function accountFetch(input, init = {}) {
   const url = new URL(
     input instanceof Request ? input.url : input,
@@ -12,11 +18,14 @@ export async function accountFetch(input, init = {}) {
   const headers = new Headers(
     init.headers || (input instanceof Request ? input.headers : undefined),
   );
-  if (!session && pageOwner) headers.set("X-Yasi-Account", pageOwner);
+  const owner = pageOwner;
+  if (!session && owner !== undefined) headers.set("X-Yasi-Account", owner ?? "");
   const response = await globalThis.fetch(input, { ...init, headers });
-  if (session && response.ok && pageOwner === undefined) {
-    const identity = await response.clone().json();
-    pageOwner = identity.authenticated ? identity.userId : null;
+  if (!session && owner !== pageOwner)
+    throw new DOMException("页面已切换账号", "AbortError");
+  if (response.status === 409) {
+    const problem = await response.clone().json().catch(() => null);
+    if (problem?.error === "account_changed" && owner === pageOwner) notifyAccountStale();
   }
   return response;
 }

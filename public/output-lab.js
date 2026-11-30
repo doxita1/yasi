@@ -7,6 +7,7 @@ import {
   getDraft,
   resolveConflict,
   putAudio,
+  startAccountRecording,
   getAudio,
 } from "./sync.js";
 import { accountFetch } from "./account-request.js";
@@ -770,7 +771,7 @@ export function mountOutputLab(
           }
         }
       };
-      device.start();
+      startAccountRecording(device);
       if (
         stage === 2 &&
         (!record.timer || record.timer.label !== "陈述" || record.timer.expired)

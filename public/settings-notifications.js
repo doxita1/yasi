@@ -305,6 +305,7 @@ export function mountNotifications(root) {
       validSelections();
       out.textContent = "正在生成今日日报…";
       const synced = await flushSync();
+      if (!active) return;
       const data = await request("/preview", "POST", { sections: selection("sections"), timezone: f.timezone.value.trim() });
       if (!active) return;
       q("[data-mail-subject]").textContent = data.subject;
@@ -319,6 +320,7 @@ export function mountNotifications(root) {
       let feedback;
       try {
         await flushSync();
+        if (!active) return;
         const result = await request("/test", "POST");
         feedback = result.sent === true ? "测试日报已发送，请查收。" : "本次投递已跳过，请刷新设置后重试。";
       } catch (e) { feedback = e.message; }

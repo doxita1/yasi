@@ -83,3 +83,28 @@ CREATE TABLE IF NOT EXISTS notification_logs (
 CREATE UNIQUE INDEX IF NOT EXISTS notification_cron_token_idx ON notification_config (cron_token_hash);
 CREATE INDEX IF NOT EXISTS notification_enabled_idx ON notification_config (enabled, owner);
 CREATE INDEX IF NOT EXISTS notification_log_owner_idx ON notification_logs (owner, sent_at);
+CREATE TABLE IF NOT EXISTS local_accounts (
+  account_id TEXT PRIMARY KEY NOT NULL,
+  username TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  avatar_color TEXT NOT NULL DEFAULT 'forest',
+  password_hash TEXT NOT NULL,
+  created_by_host TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS local_accounts_username_unique ON local_accounts (username);
+CREATE TABLE IF NOT EXISTS account_sessions (
+  token_hash TEXT PRIMARY KEY NOT NULL,
+  account_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_sessions_account_idx ON account_sessions (account_id, expires_at);
+CREATE TABLE IF NOT EXISTS account_profiles (
+  owner TEXT PRIMARY KEY NOT NULL,
+  display_name TEXT NOT NULL,
+  avatar_color TEXT NOT NULL DEFAULT 'forest',
+  updated_at TEXT NOT NULL
+);

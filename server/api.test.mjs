@@ -14,6 +14,9 @@ test("anonymous session, protected data, same-origin writes, account separation"
   assert.deepEqual(await (await call("session")).json(), {
     authenticated: true,
     userId: "alice",
+    hostUserId: "alice",
+    activeAccountId: "primary",
+    accounts: [{ id: "primary", username: null, displayName: "主账号", avatarColor: "forest" }],
   });
   assert.equal(
     (

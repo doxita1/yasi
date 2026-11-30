@@ -7,6 +7,7 @@ import {
   getDraft,
   getAudio,
   putAudio,
+  startAccountRecording,
   resolveConflict,
 } from "./sync.js";
 import { accountFetch } from "./account-request.js";
@@ -711,7 +712,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
           resolve();
         }
       };
-      device.start();
+      startAccountRecording(device);
       render();
       announce("正在录音。");
     } catch {

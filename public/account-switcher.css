@@ -1,0 +1,299 @@
+[data-account-switcher] {
+  position: relative;
+  flex: none;
+}
+[data-account-surface] [hidden] { display: none; }
+
+.timebar .acctTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: 180px;
+  height: 36px;
+  padding: 3px 9px 3px 3px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.acctTrigger:is(:hover, [aria-expanded=true]) {
+  background: var(--green-soft);
+  border-color: var(--line-strong);
+}
+.acctTriggerName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .8rem;
+  font-weight: 650;
+}
+.acctTrigger > svg { flex: none; color: var(--muted); }
+.acctTrigger[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+
+[data-tone] { --avatar-bg: #d6e6d9; --avatar-ink: #28543a; }
+[data-tone=sage] { --avatar-bg: #e0e4ce; --avatar-ink: #515d34; }
+[data-tone=blue] { --avatar-bg: #d8e6ed; --avatar-ink: #385c72; }
+[data-tone=plum] { --avatar-bg: #e8dfec; --avatar-ink: #654972; }
+[data-tone=amber] { --avatar-bg: #f1dfbd; --avatar-ink: #775424; }
+[data-tone=rose] { --avatar-bg: #efdcd9; --avatar-ink: #824f50; }
+[data-theme=night] [data-tone=forest] { --avatar-bg: #294d39; --avatar-ink: #b9dec2; }
+[data-theme=night] [data-tone=sage] { --avatar-bg: #384631; --avatar-ink: #cedbb0; }
+[data-theme=night] [data-tone=blue] { --avatar-bg: #2c414d; --avatar-ink: #c2deee; }
+[data-theme=night] [data-tone=plum] { --avatar-bg: #47394e; --avatar-ink: #dfc9e7; }
+[data-theme=night] [data-tone=amber] { --avatar-bg: #4e4029; --avatar-ink: #ecd2a2; }
+[data-theme=night] [data-tone=rose] { --avatar-bg: #50383a; --avatar-ink: #f1ccca; }
+.acctAvatar, .acctColor {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--avatar-ink);
+  background: var(--avatar-bg);
+  border: 1px solid color-mix(in srgb, var(--avatar-ink) 17%, transparent);
+  border-radius: 50%;
+}
+.acctAvatar {
+  width: 37px;
+  height: 37px;
+  font: 650 1rem/1 var(--serif);
+}
+.acctTrigger .acctAvatar { width: 27px; height: 27px; font-size: .82rem; }
+.acctPopover, .acctDialog {
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: 0 16px 52px -14px rgb(var(--shadow-color) / 31%), 0 4px 14px rgb(var(--shadow-color) / 8%);
+}
+.acctPopover {
+  position: absolute;
+  z-index: 16;
+  top: calc(100% + 10px);
+  inset-inline-end: 0;
+  width: min(354px, calc(100vw - 24px));
+  max-height: calc(100dvh - 78px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.acctCurrent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 13px;
+  padding: 19px;
+  background: linear-gradient(116deg, var(--green-soft), var(--surface) 87%);
+  border-bottom: 1px solid var(--line);
+}
+.acctCurrent > .acctAvatar { width: 48px; height: 48px; font-size: 1.25rem; }
+.acctCurrentCopy { flex: 1; min-width: 3rem; }
+.acctCurrentCopy > span:first-child { color: var(--muted); font-size: .69rem; }
+.acctIdentity { display: block; text-align: start; min-width: 0; }
+.acctIdentity strong, .acctIdentity small {
+  display: block;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acctIdentity strong { font-size: .88rem; font-weight: 650; color: var(--ink); }
+.acctIdentity small { color: var(--muted); font-size: .73rem; }
+.acctCurrentCopy strong { font-size: 1.15rem; }
+.acctSync {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: .69rem;
+  white-space: nowrap;
+}
+.acctSync::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.acctSection { padding: 17px; }
+.acctSectionHead, .acctDialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.acctSection h2, .acctSectionHead h2, .acctCard h2, .acctDialog h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.acctSection h2 { font-family: var(--letter); font-size: .85rem; }
+.acctSectionHead small { color: var(--muted); font-size: .73rem; }
+.acctList {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 15px;
+}
+.acctList li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+.acctList li:has([data-account-switch]:enabled:hover) { background: var(--surface-2); }
+.acctList li.is-current {
+  border-color: color-mix(in srgb, var(--green) 22%, var(--line));
+  background: var(--green-soft);
+}
+.acctList [data-account-switch] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+}
+.acctList [data-account-switch]:disabled { opacity: 1; }
+.acctCheck {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--on-green);
+}
+.acctRemove, [data-account-all] {
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: .73rem;
+}
+.acctRemove { margin-inline-end: 4px; padding: 9px 7px; }
+.acctRemove:hover, [data-account-all]:hover { color: var(--clay-ink); text-decoration: underline; }
+.acctAdd { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.acctAdd button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 7px 4px;
+  font-size: .79rem;
+  font-weight: 600;
+  color: var(--green);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.acctAdd button:hover, .acctClose:hover { border-color: var(--line-strong); background: var(--green-soft); }
+.acctAdd button > span { font: 500 1.05rem/1 var(--letter); }
+.acctFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 18px;
+  background: color-mix(in srgb, var(--paper) 42%, var(--surface));
+}
+.acctFooter a, .acctGateway {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: .76rem;
+}
+.acctFooter a:hover, .acctGateway:hover { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.acctSettings > .acctCurrent {
+  border: 1px solid var(--desk-rule);
+  border-radius: 15px;
+  padding: 19px 24px;
+  margin-block-end: 16px;
+}
+.acctSettings .acctCurrent > .acctAvatar { width: 54px; height: 54px; font-size: 1.55rem; }
+.acctSettings .acctCurrentCopy strong { font-size: 1.35rem; }
+.acctSettings .acctSync {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.acctColumns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; }
+.acctColumn { display: flex; flex-direction: column; align-items: stretch; gap: 16px; min-width: 0; }
+.acctCard { padding: clamp(16px, 1.6vw, 25px); }
+.acctCard h2, .acctDialog h2 { font-size: 1.2rem; }
+.acctCard p, .acctDialogBody > p, .acctSection p, .acctHelp {
+  margin: 6px 0 15px;
+  font-size: .81rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.acctCard .acctList { margin-block-start: 15px; }
+.acctCard .acctList [data-account-switch] { padding: 8px 10px; }
+.acctCard .acctGateway { font-weight: 600; color: var(--green); }
+.acctCardFoot { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 10px; }
+.acctCardFoot button { padding: 4px 0; }
+.acctDialog { width: min(408px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); padding: 0; }
+.acctDialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
+.acctDialogBody { padding: clamp(18px, 3vw, 26px); }
+.acctClose {
+  display: grid; place-items: center;
+  width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%;
+}
+.acctForm { display: grid; min-width: 0; gap: 12px; margin-top: 16px; }
+.acctForm > label, .acctColors legend { font-size: .82rem; font-weight: 600; }
+.acctForm > label { display: grid; gap: 5px; }
+.acctForm input:not([type=radio]) { width: 100%; font-size: .9rem; font-weight: 400; }
+.acctForm > .btn { justify-self: start; min-height: 38px; padding-inline: 18px; }
+.acctDialog .acctForm > .btn { justify-self: stretch; justify-content: center; margin-top: 2px; }
+.acctForm .acctHelp { margin: 0; }
+.acctColors { min-width: 0; border: 0; margin: 0; padding: 0; }
+.acctColors legend { padding: 0; margin-bottom: 5px; }
+.acctColors > div { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.acctColors label { position: relative; display: grid; place-items: center; width: 34px; height: 34px; cursor: pointer; }
+.acctColors input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.acctColor { width: 27px; height: 27px; pointer-events: none; }
+.acctColor svg { opacity: 0; }
+.acctColors input:checked + .acctColor { outline: 1px solid var(--avatar-ink); outline-offset: 2px; }
+.acctColors input:focus-visible + .acctColor { outline: 3px solid var(--green); outline-offset: 2px; }
+.acctColors input:checked + .acctColor svg { opacity: 1; }
+.acctError { color: var(--clay-ink); font-size: .79rem; }
+.acctError:empty, .acctToast:empty { display: none; }
+.acctToast, .acctStale {
+  position: fixed;
+  z-index: 19;
+  inset: auto 16px 20px auto;
+  max-width: calc(100vw - 32px);
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-inline-start: 3px solid var(--green);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-up);
+  font-size: .85rem;
+}
+.acctStale { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.acctStale button { color: var(--green); font-weight: 600; background: var(--green-soft); }
+
+@media (min-width: 1100px) {
+  .acctForm[data-account-form=password] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acctForm[data-account-form=password] > :is(p, output, button) { grid-column: 1 / -1; }
+}
+@media (max-width: 950px) {
+  .acctColumns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 780px) {
+  .timebar .acctTrigger { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+  .acctTriggerName, .acctTrigger > svg:last-child { display: none; }
+}
+@media (max-width: 560px) {
+  .acctPopover { max-height: calc(100dvh - 67px); }
+  .acctColumns, .acctColumn { gap: 12px; }
+  .acctSettings > .acctCurrent { padding: 14px; }
+  .settingsNav a:last-child[href="#/settings/accounts"] { grid-column: 1 / -1; }
+}

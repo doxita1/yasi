@@ -176,6 +176,7 @@ const server = http
         const headers = new Headers();
         for (const name of [
           "content-type",
+          "cookie",
           "authorization",
           "access-control-request-method",
           "access-control-request-headers",
@@ -201,7 +202,10 @@ const server = http
           }),
           env,
         );
-        res.writeHead(r.status, Object.fromEntries(r.headers));
+        const responseHeaders = Object.fromEntries(r.headers);
+        const cookies = r.headers.getSetCookie?.();
+        if (cookies?.length) responseHeaders["set-cookie"] = cookies;
+        res.writeHead(r.status, responseHeaders);
         if (r.body) Readable.fromWeb(r.body).pipe(res);
         else res.end();
         return;

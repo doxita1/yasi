@@ -1,5 +1,6 @@
 import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, requireMethod, digest, seal, unseal } from "./api-shared.js";
 import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
+import { accountResponse, handleAccountApi, resolveAccountContext } from "./accounts.js";
 import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
 
 // The hosted Sites gateway establishes the identity header. Never forward client-supplied
@@ -911,30 +912,37 @@ export async function handleApi(request, env) {
     const url = new URL(request.url);
     const path = url.pathname,
       method = request.method;
-    const user = request.headers.get("oai-authenticated-user-id") || "";
+    const hostUser = request.headers.get("oai-authenticated-user-id");
     if (path === "/api/health") {
       requireMethod(method, ["GET"]);
       if (!env.DB || !env.BUCKET || !env.AI_VAULT_KEY)
         fail(503, "service_unavailable");
-      await env.DB.prepare("SELECT model,deep_model,reasoning_effort,fast_mode FROM ai_config LIMIT 0")
-        .bind()
-        .all();
+      await Promise.all([
+        rows(env.DB, "SELECT model,deep_model,reasoning_effort,fast_mode FROM ai_config LIMIT 0"),
+        rows(env.DB, "SELECT account_id FROM local_accounts LIMIT 0"),
+        rows(env.DB, "SELECT token_hash FROM account_sessions LIMIT 0"),
+        rows(env.DB, "SELECT owner FROM account_profiles LIMIT 0"),
+      ]);
       await env.BUCKET.head("_health/empty");
       return json({ ready: true });
     }
     if (path === "/api/session") {
       requireMethod(method, ["GET"]);
-      return json(
-        user ? { authenticated: true, userId: user } : { authenticated: false },
-      );
+      if (!hostUser) return json({ authenticated: false });
     }
     if (path === "/api/notifications/dispatch")
       return await handleNotificationDispatch(request, env);
-    if (!user) fail(401, "sign_in_required");
-    const expectedOwner = request.headers.get("X-Yasi-Account");
-    if (expectedOwner && expectedOwner !== user) fail(409, "account_changed");
+    if (!hostUser || hostUser.startsWith("local:")) fail(401, "sign_in_required");
     if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
     if (!env.DB) fail(503, "database_unavailable");
+    const accountRoute = path === "/api/accounts" || path.startsWith("/api/accounts/");
+    const context = await resolveAccountContext(request, env, hostUser, path === "/api/session" || accountRoute);
+    if (path === "/api/session") return accountResponse(context);
+    const user = context.activeOwner;
+    const expectedOwner = request.headers.get("X-Yasi-Account");
+    if (path !== "/api/accounts" && expectedOwner !== null && expectedOwner !== user)
+      fail(409, "account_changed");
+    if (accountRoute) return await handleAccountApi(request, env, context, url);
     if (path === "/api/notifications" || path.startsWith("/api/notifications/"))
       return await handleNotificationApi(request, env, user, url);
     if (path === "/api/state") {

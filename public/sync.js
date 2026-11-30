@@ -1,9 +1,15 @@
-import { accountFetch as fetch } from "./account-request.js";
+import { accountFetch as fetch, notifyAccountStale, setPageOwner } from "./account-request.js";
+import { syncAppearance } from "./theme.js";
 const PREFIX = "yasi-study-v1:";
 const MAX_FLUSH_PASSES = 32;
 const listeners = new Set();
 let scope = "guest";
 let authenticated = false;
+let accountInfo = { authenticated: false, accounts: [] };
+let transitioning = false;
+let refreshAfterTransition = false;
+const vaultChangedKey = PREFIX + "vault-changed";
+const pendingRecordings = new Set();
 let initPromise,
   database,
   syncPromise,
@@ -141,13 +147,15 @@ function persist() {
   const snapshot = JSON.stringify(store);
   const id = scope;
   const written = localWrite("state:" + id, snapshot);
-  void idb("accounts", id, snapshot).then((ok) => {
+  const archived = idb("accounts", id, snapshot).then((ok) => {
     if (!ok && !written && scope === id) {
       store.syncStatus = "storage-error";
       emit();
     }
+    return written || Boolean(ok);
   });
   emit();
+  return archived;
 }
 async function req(path, options = {}) {
   const response = await fetch("/api/" + path, {
@@ -184,7 +192,7 @@ function entry(type, key, value) {
 }
 function schedule() {
   clearTimeout(flushTimer);
-  if (authenticated) flushTimer = setTimeout(() => void flushSync(), 700);
+  if (authenticated && !transitioning) flushTimer = setTimeout(() => void flushSync(), 700);
 }
 function changed() {
   store.syncStatus = authenticated ? "pending" : "local";
@@ -221,43 +229,47 @@ function mergeRemote(remote) {
     }
   }
 }
+async function openSession(session) {
+  authenticated = Boolean(session?.authenticated && session.userId);
+  accountInfo = authenticated ? session : { authenticated: false, accounts: [] };
+  setPageOwner(authenticated ? session.userId : null);
+  scope = authenticated ? "account:" + session.userId : "guest";
+  store = readScope(scope);
+  const archived = await idb("accounts", scope);
+  if (archived) {
+    try {
+      const recovered = JSON.parse(archived);
+      if ((recovered.savedAt || "") > (store.savedAt || ""))
+        store = restoreState(recovered);
+    } catch {}
+  }
+  store.syncStatus = authenticated ? "pending" : "local";
+  if (authenticated) {
+    try {
+      mergeRemote(await req("state", { signal: AbortSignal.timeout(7000) }));
+      if (Object.keys(store.queue).length) await flushSync();
+      else store.syncStatus = "synced";
+    } catch (error) {
+      store.syncStatus = "offline";
+      if (error.body?.error === "account_changed" && transitioning) refreshAfterTransition = true;
+    }
+  }
+  persist();
+}
 export function initSync() {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    let user;
+    let session;
     try {
-      user = await req("session", { signal: AbortSignal.timeout(6000) });
+      session = await req("session", { signal: AbortSignal.timeout(6000) });
     } catch {}
-    authenticated = !!(user?.authenticated && user.userId);
-    // A fresh page must confirm the current visitor before opening private local data.
-    scope = authenticated ? "account:" + user.userId : "guest";
-    store = readScope(scope);
-    const archived = await idb("accounts", scope);
-    if (archived) {
-      try {
-        const recovered = JSON.parse(archived);
-        if ((recovered.savedAt || "") > (store.savedAt || ""))
-          store = restoreState(recovered);
-      } catch {}
-    }
-    store.syncStatus = authenticated
-      ? "pending"
-      : scope === "guest"
-        ? "local"
-        : "offline";
-    if (authenticated) {
-      try {
-        mergeRemote(await req("state", { signal: AbortSignal.timeout(7000) }));
-        // A restored checkpoint needs the server's merged value before the first render.
-        if (Object.keys(store.queue).length) await flushSync();
-        else store.syncStatus = "synced";
-      } catch {
-        store.syncStatus = "offline";
-      }
-    }
-    persist();
+    // Confirm the gateway identity before opening any private local cache.
+    await openSession(session);
     schedule();
     window.addEventListener("online", () => void reconnect());
+    window.addEventListener("storage", event => {
+      if (event.key === vaultChangedKey) void reconnect();
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && scope !== "guest")
         void reconnect();
@@ -271,25 +283,40 @@ export async function refreshSync() {
   return reconnect();
 }
 async function reconnect() {
+  if (transitioning) {
+    refreshAfterTransition = true;
+    return;
+  }
+  const original = store;
+  const current = () => original === store && !transitioning;
   try {
     const session = await req("session", { signal: AbortSignal.timeout(3500) });
+    if (!current()) return;
     const next =
       session?.authenticated && session.userId
         ? "account:" + session.userId
         : "guest";
     if (next !== scope) {
-      location.reload();
+      if (!session?.authenticated) location.reload();
+      else notifyAccountStale();
       return;
+    }
+    if (JSON.stringify(session) !== JSON.stringify(accountInfo)) {
+      accountInfo = session;
+      window.dispatchEvent(new CustomEvent("accountchange", { detail: session }));
     }
     authenticated = !!session.authenticated;
     if (authenticated) {
       if (Object.keys(store.queue).length) await flushSync();
-      mergeRemote(await req("state", { signal: AbortSignal.timeout(3500) }));
+      if (!current()) return;
+      const remote = await req("state", { signal: AbortSignal.timeout(3500) });
+      if (!current()) return;
+      mergeRemote(remote);
       store.syncStatus = Object.keys(store.queue).length ? "pending" : "synced";
       persist();
     }
   } catch {
-    if (store) {
+    if (store && current()) {
       store.syncStatus = scope === "guest" ? "local" : "offline";
       emit();
     }
@@ -300,6 +327,89 @@ export function getState() {
 }
 export function getAccountScope() {
   return scope;
+}
+export function getAccountInfo() {
+  return accountInfo;
+}
+
+// Await both the final MediaRecorder event and its asynchronous audio/attempt save.
+export function startAccountRecording(recorder, ...args) {
+  const save = recorder.onstop;
+  let finished;
+  const pending = new Promise(resolve => { finished = resolve; });
+  recorder.onstop = async event => {
+    try {
+      await save.call(recorder, event);
+    } finally {
+      pendingRecordings.delete(pending);
+      finished();
+    }
+  };
+  recorder.start(...args);
+  pendingRecordings.add(pending);
+}
+
+async function transition(mayChangeOwner, mutate, suppliedSession) {
+  if (transitioning) throw new Error("账号操作正在进行，请稍候。");
+  transitioning = true;
+  try {
+    if (mayChangeOwner) {
+      window.dispatchEvent(new Event("accountwillchange"));
+      clearTimeout(flushTimer);
+      clearTimeout(retryTimer);
+      await Promise.all(pendingRecordings);
+      // For an external switch the cookie has already changed. The old queue
+      // stays persisted under its original owner until that account is reopened.
+      const drained = await flushSync();
+      if (!drained && Object.keys(store.queue).length) {
+        // Another tab may have written a newer cache while this tab was stale.
+        // Checkpoint this tab's pending entries before releasing its store.
+        if (mutate || !await persist())
+          throw Object.assign(new Error("当前账号还有待同步的学习记录，请同步完成后再切换。"), { code: "sync_pending" });
+      }
+    }
+    const session = mutate ? await mutate() : suppliedSession;
+    if (!session?.authenticated || !session.userId)
+      throw Object.assign(new Error("请先登录 ChatGPT 再使用站内账号。"), { code: "sign_in_required" });
+    if ("account:" + session.userId !== scope) {
+      await openSession(session);
+      syncAppearance(store.profile, true);
+    } else {
+      accountInfo = session;
+    }
+    window.dispatchEvent(new CustomEvent("accountchange", { detail: session }));
+    if (mutate) {
+      try { localStorage.setItem(vaultChangedKey, crypto.randomUUID()); } catch {}
+    }
+    return session;
+  } catch (error) {
+    if (mayChangeOwner) window.dispatchEvent(new Event("accountchangecancel"));
+    throw error;
+  } finally {
+    transitioning = false;
+    if (Object.keys(getState().queue).length) schedule();
+    if (refreshAfterTransition) {
+      refreshAfterTransition = false;
+      void reconnect();
+    }
+  }
+}
+
+export function switchAccountInPlace(session) {
+  return transition(session?.userId !== accountInfo.userId, null, session);
+}
+
+export function changeAccount(action, data) {
+  const mayChangeOwner = ["register", "login", "switch"].includes(action) ||
+    (action === "logout" && accountInfo.activeAccountId !== "primary" &&
+      (data.all || data.accountId === accountInfo.activeAccountId));
+  const method = ["profile", "password"].includes(action) ? "PUT" : "POST";
+  const mutate = () => req("accounts/" + action, sendJSON(method, data));
+  // Serialize cookie read/merge/write across same-origin tabs where supported.
+  const lockedMutation = () => globalThis.navigator?.locks
+    ? navigator.locks.request(vaultChangedKey, mutate)
+    : mutate();
+  return transition(mayChangeOwner, lockedMutation);
 }
 export function subscribe(fn) {
   listeners.add(fn);
@@ -432,8 +542,9 @@ export async function putAudio(key, blob) {
 }
 export async function getAudio(key) {
   if (!key) return null;
-  const id = scope + "|" + key;
+  const original = store, id = scope + "|" + key;
   const cached = (await idb("blobs", id)) || memoryAudio.get(id);
+  if (original !== store) return null;
   if (cached) return cached;
   if (!authenticated) return null;
   try {
@@ -442,6 +553,7 @@ export async function getAudio(key) {
     });
     if (!r.ok) return null;
     const blob = await r.blob();
+    if (original !== store) return null;
     await idb("blobs", id, blob);
     return blob;
   } catch {
@@ -490,7 +602,7 @@ async function flushQueueSnapshot() {
         if (!response.ok) throw new Error("录音正在等待同步");
       }
     } catch (err) {
-      if (op.type !== "draft" || err.status !== 409) throw err;
+      if (op.type !== "draft" || err.body?.error !== "draft_conflict") throw err;
       const body = err.body || {},
         cur = body.current || {};
       if (cur.text === op.value.text) {
@@ -521,7 +633,7 @@ export function flushSync() {
       // Check the current cookie before sending records queued for a browser account.
       const session = await req("session");
       if (!session.authenticated || "account:" + session.userId !== scope) {
-        authenticated = false;
+        if (session.authenticated) notifyAccountStale();
         store.syncStatus = "offline";
         emit();
         return false;

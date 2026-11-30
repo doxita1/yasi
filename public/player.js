@@ -13,6 +13,7 @@ import {
   saveDraft,
   getDraft,
   putAudio,
+  startAccountRecording,
   getAudio,
   resolveConflict,
   flushSync,
@@ -905,7 +906,7 @@ export function mountPlayer(
           }
         }
       };
-      rec.start(500);
+      startAccountRecording(rec, 500);
       const el = select('[data-act="record"]');
       if (el) el.innerHTML = "■ 停止 <span data-rec-time>00:00</span>";
     } catch (err) {

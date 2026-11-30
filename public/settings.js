@@ -3,6 +3,7 @@ import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance, THEME_LABELS } from "./theme.js";
 import { mountNotifications } from "./settings-notifications.js";
+import { mountAccountSettings } from "./account-switcher.js";
 import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
 import {
   aiResponse,
@@ -133,6 +134,7 @@ export function mountSettings(container, { section } = {}) {
   const tabs = [
     ["appearance", "外观与护眼", "leaf"], ["learning", "学习与计划", "calendar"],
     ["ai", "AI 教练", "spark"], ["notifications", "定时邮件推送", "mail"],
+    ["accounts", "账号与切换", "user"],
   ];
   const activeTab = requested ? "ai" : section;
   const quickLinks = tabs.map(([id, label, glyph]) =>
@@ -140,6 +142,10 @@ export function mountSettings(container, { section } = {}) {
   ).join("");
   const heading = `<header class="pageHead"><div><span class="eyebrow">PREFERENCES</span><h1>学习设置</h1></div></header>
     <nav class="settingsNav" aria-label="设置分类">${quickLinks}</nav>`;
+  if (section === "accounts") {
+    container.innerHTML = heading + '<div data-account-settings></div>';
+    return mountAccountSettings(container.querySelector("[data-account-settings]"));
+  }
   if (section === "notifications") {
     container.innerHTML = heading + '<div id="notificationsPanel"></div>';
     return mountNotifications(container.querySelector("#notificationsPanel"));
@@ -175,7 +181,7 @@ export function mountSettings(container, { section } = {}) {
     esc(p.dailyMinutes) +
     '" required' +
     (custom ? "" : " disabled") +
-    '></label></div><small class="pageNote" id="minutesHelp">用来安排当天的练习和复习，可随时调整。</small><button class="btn green">保存学习目标</button><output class="formStatus" aria-live="polite"></output></form><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h2 class="cardTitle">账号与访问</h2><p class="pageNote">此学习室采用邀请制，学习记录、录音和 AI 额度按账号隔离。在手机和电脑上使用同一个 ChatGPT 账号即可续练。</p><a class="btn" href="/signout-with-chatgpt?return_to=/" target="_top">退出当前账号</a></section><section class="panel panelBody"><h2 class="cardTitle">' +
+    '></label></div><small class="pageNote" id="minutesHelp">用来安排当天的练习和复习，可随时调整。</small><button class="btn green">保存学习目标</button><output class="formStatus" aria-live="polite"></output></form><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h2 class="cardTitle">账号与访问</h2><p class="pageNote">使用 ChatGPT 进入学习室后，可在右上角切换站内账号。原有学习记录保存在主账号。</p><div class="inlineBtns"><a class="btn" href="#/settings/accounts">管理站内账号</a><a class="btn" href="/signout-with-chatgpt?return_to=/" target="_top">切换 ChatGPT 登录</a></div></section><section class="panel panelBody"><h2 class="cardTitle">' +
     icon("spark", 17) +
     ' AI 教练</h2><p class="pageNote">基础课程随时可练。需要个性化反馈时，选择服务商并添加个人密钥。</p><div id="aiForm"></div></section></div>';
   const unbindAppearance = bindAppearance(container.querySelector(".appearanceCard"));
@@ -340,6 +346,7 @@ export function mountSettings(container, { section } = {}) {
     async function save(data = formSettings()) {
       if (field.value) data.apiKey = field.value;
       cfg = await request("ai/settings", "PUT", data);
+      if (!active) return;
       field.value = "";
       updateProfile({ provider });
     }
@@ -380,6 +387,7 @@ export function mountSettings(container, { section } = {}) {
           options.fastMode !== (stored?.fastMode ?? false)
         )
           await save(options);
+        if (!active) return;
         const r = await request("ai/test", "POST", {
           provider, depth, reasoningEffort: options.reasoningEffort, fastMode: options.fastMode,
         });

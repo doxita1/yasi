@@ -9,6 +9,7 @@ import {
 } from "./sync.js";
 import { mountPlayer, mountReview, isSharedBlock } from "./player.js";
 import { mountSettings } from "./settings.js";
+import { mountAccountSwitcher } from "./account-switcher.js";
 import { resourcePanel } from "./resources.js";
 import {
   deskHtml,
@@ -420,7 +421,7 @@ function shell() {
     '<b id="crumb"></b></div><div class="timebar"><div data-study-toolbar></div><span class="calendarDate">' +
     monthDay(new Date(), true) +
     "</span>" +
-    '<a href="#/settings" class="avatar" aria-label="账号与学习设置">' + icon("user", 16) + '</a>' +
+    '<div data-account-switcher></div>' +
     '</div></header><main class="content" id="main" tabindex="-1"></main></div></div>';
   const sideTheme = document.querySelector(".sideTheme");
   function updateThemeLabel() {
@@ -455,14 +456,15 @@ function shell() {
   setDrawer(false);
 }
 let dispose = () => {},
-  version = 0;
-async function render() {
-  if (version > 0) {
-    const hash = location.hash;
-    await refreshSync();
-    if (hash !== location.hash) return;
-  }
+  version = 0,
+  suspended = false;
+async function render(refresh = true) {
+  if (suspended) return;
   const run = ++version;
+  if (run > 1 && refresh) {
+    await refreshSync();
+    if (run !== version) return;
+  }
   dispose?.();
   dispose = () => {};
   indexAttempts();
@@ -681,7 +683,33 @@ document.querySelector("#main").innerHTML =
 await initSync();
 syncAppearance(state().profile);
 document.querySelector(".sideTheme").disabled = false;
-mountStudyToolbar(document.querySelector("[data-study-toolbar]"));
+const toolbar = document.querySelector("[data-study-toolbar]");
+let unbindToolbar = mountStudyToolbar(toolbar);
+mountAccountSwitcher(document.querySelector("[data-account-switcher]"));
+window.addEventListener("accountwillchange", () => {
+  suspended = true;
+  version++;
+  const main = document.querySelector("#main");
+  main.inert = true;
+  // Closing a mounted lesson checkpoints debounced drafts, clocks and recorders.
+  // The management form can stay mounted to show login/validation errors.
+  if (main.dataset.route !== "settings/accounts") {
+    dispose?.();
+    dispose = null;
+  }
+  unbindToolbar();
+});
+function resumePage(event) {
+  if (!suspended) return;
+  suspended = false;
+  const main = document.querySelector("#main");
+  main.inert = false;
+  unbindToolbar = mountStudyToolbar(toolbar);
+  if (event.type === "accountchange" || !dispose || main.dataset.route !== (route().join("/") || "home"))
+    void render(false);
+}
+window.addEventListener("accountchange", resumePage);
+window.addEventListener("accountchangecancel", resumePage);
 window.addEventListener("hashchange", render);
 subscribe(() => {
   syncAppearance(state().profile);

@@ -1,5 +1,5 @@
 import { esc, icon } from "./icons.js";
-import { getState, getDraft, saveDraft, saveAttempt, putAudio, getAudio, getAccountScope } from "./sync.js";
+import { getState, getDraft, saveDraft, saveAttempt, putAudio, getAudio, getAccountScope, startAccountRecording } from "./sync.js";
 import { openStudioCoach } from "./studio-tools.js";
 import { back, figures } from "./real-exams.js";
 
@@ -115,7 +115,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
         }
       };
       rec.onerror = () => { stopCapture(); message("录音中断，请检查麦克风。"); };
-      rec.start(); captureBusy = false; draw();
+      startAccountRecording(rec); captureBusy = false; draw();
     } catch (error) {
       stream?.getTracks().forEach(t => t.stop());
       recorder = undefined; captureBusy = false;

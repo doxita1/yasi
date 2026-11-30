@@ -314,6 +314,7 @@ try {
   await (await import("./real-exams-browser.mjs")).verifyRealExams(browser, base);
   await (await import("./home-browser.mjs")).verifyWave15Home(browser);
   await (await import("./exam-vocab-browser.mjs")).verifyExamVocab(browser);
+  await (await import("./accounts-browser.mjs")).verifyAccounts(browser, base);
   assert.deepEqual(errors, []);
   console.log(
     "PASS · desktop/mobile resume, future day, core practice without AI, microphone upload, decoded lesson audio, two-account isolation, conflict drafts, 26-week library.",

@@ -57,8 +57,8 @@ function apply(next) {
 }
 
 // A synced account preference takes priority over the cached first-paint values.
-export function syncAppearance(profile) {
-  const next = validated(profile?.appearance, getAppearance());
+export function syncAppearance(profile, reset = false) {
+  const next = validated(profile?.appearance, reset ? defaults : getAppearance());
   apply(next);
   return { ...next };
 }

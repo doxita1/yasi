@@ -1,6 +1,6 @@
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { esc, icon } from "./icons.js";
-import { getAccountScope, getAudio, getDraft, getState, putAudio, saveAttempt, saveDraft, saveReview } from "./sync.js";
+import { getAccountScope, getAudio, getDraft, getState, putAudio, saveAttempt, saveDraft, saveReview, startAccountRecording } from "./sync.js";
 
 const tabs = {
   debates: { label: "思辨对谈库", icon: "globe", items: debates },
@@ -270,7 +270,7 @@ export function mountRealEnglish(container, { tab = "debates", item: itemId } = 
         }
       };
       device.onerror = () => { release(stream); status("录音中断，请检查麦克风后重试。"); };
-      device.start(300);
+      startAccountRecording(device, 300);
       recorder = device;
       button.textContent = "停止并回听";
       status("正在录音…");

@@ -2,17 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { flushSync, getState, initSync, saveAttempt } from "../public/sync.js";
 
-function mockBrowser(t, fetchApi, snapshot) {
+function mockBrowser(t, fetchApi, snapshot, session = () => ({ authenticated: true, userId: "wave2" })) {
+  const storage = new Map();
+  if (snapshot) storage.set("yasi-study-v1:state:account:wave2", JSON.stringify(snapshot));
   const browserGlobals = {
     location: new URL("https://study.test/"),
     window: new EventTarget(),
     document: new EventTarget(),
     localStorage: {
-      getItem: (key) =>
-        key === "yasi-study-v1:state:account:wave2" && snapshot
-          ? JSON.stringify(snapshot)
-          : null,
-      setItem() {},
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
     },
   };
   for (const [key, value] of Object.entries(browserGlobals)) {
@@ -27,7 +26,7 @@ function mockBrowser(t, fetchApi, snapshot) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(globalThis, "fetch", (path, options) =>
     path === "/api/session"
-      ? Response.json({ authenticated: true, userId: "wave2" })
+      ? Response.json(session())
       : fetchApi(path, options),
   );
 }
@@ -75,6 +74,46 @@ test("flushSync waits for a progress write replaced while its request is in flig
   ]);
   release.resolve();
   await checked;
+});
+
+test("an account change during a draft PUT preserves the old queue until its owner returns", async t => {
+  const primary = { authenticated: true, userId: "alice", activeAccountId: "primary" };
+  const local = { authenticated: true, userId: "local:acct_b", activeAccountId: "acct_b" };
+  let session = primary, writes = 0;
+  mockBrowser(t, (path, options) => {
+    if (path === "/api/state") return Response.json({});
+    if (path === "/api/accounts/switch") {
+      assert.equal(options.headers.get("X-Yasi-Account"), local.userId);
+      session = primary;
+      return Response.json(session);
+    }
+    assert.equal(path, "/api/drafts/essay");
+    assert.equal(options.headers.get("X-Yasi-Account"), primary.userId);
+    if (++writes === 1) {
+      session = local;
+      return Response.json({ error: "account_changed" }, { status: 409 });
+    }
+    assert.equal(JSON.parse(options.body).text, "Working draft");
+    return Response.json({ revision: 1 });
+  }, undefined, () => session);
+  const sync = await import("../public/sync.js?staleDraft");
+  await sync.initSync();
+  let notified = false;
+  window.addEventListener("accountstale", () => { notified = true; });
+  sync.saveDraft("essay", "Working draft");
+  assert.equal(await sync.flushSync(), false);
+  assert.ok(notified);
+  assert.ok(sync.getState().queue["draft/essay"]);
+  assert.deepEqual(sync.getState().conflicts, []);
+  // The switching tab just checkpointed its own copy of Alice's state.
+  localStorage.setItem("yasi-study-v1:state:account:alice", "{}");
+  await sync.switchAccountInPlace(session);
+  assert.equal(sync.getDraft("essay"), undefined);
+  assert.deepEqual(sync.getState().queue, {});
+  await sync.changeAccount("switch", { accountId: "primary" });
+  assert.equal(writes, 2);
+  assert.equal(sync.getDraft("essay"), "Working draft");
+  assert.deepEqual(sync.getState().queue, {});
 });
 
 test("initSync reconciles queued local edits with another device's completed attempt before returning", async (t) => {
