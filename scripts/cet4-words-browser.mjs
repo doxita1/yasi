@@ -46,7 +46,7 @@ export async function checkMobileThemes(page) {
   }
 }
 
-async function checkPlayback(page, button, expectedPath) {
+export async function checkPlayback(page, button, expectedPath) {
   // The app creates detached Audio instances. Observe the native play call and check
   // that the media clock advances; resolving a mocked play() would mask decode failures.
   await page.evaluate(() => {

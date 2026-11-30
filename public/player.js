@@ -1,6 +1,7 @@
 import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { getDay } from "./curriculum.js";
 import { findWordByTerm } from "./core-word-bank.js";
+import { fromStudio, inNotebook } from "./review-notebook.js";
 import { accountFetch as fetch } from "./account-request.js";
 import {
   getState,
@@ -1230,11 +1231,6 @@ export function mountPlayer(
 }
 
 export function mountReview(container, { onNavigate, onUpdate } = {}) {
-  const fromStudio = w => /^(?:sentences|realenglish|translation|pastpapers)\/[a-z0-9/-]+$/.test(w.labRoute || "") ||
-    (/^q[1-6]$/.test(w.drillId) && /^accuracy\/\d+$/.test(w.labRoute)) ||
-    (/^q[1-8]$/.test(w.drillId) && /^accuracy\/cet4-(?:[1-9]|1[0-2])$/.test(w.labRoute));
-  const inNotebook = w => !w.labRoute || w.homeWarmup === true || w.savedExpression === true || fromStudio(w) ||
-    (w.corePractice && w.labRoute.startsWith("words/card/"));
   let filter = "due",
     target = null,
     tier = "看得懂",
@@ -1399,6 +1395,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
             button("reveal", "对照答案", "ep-primary") +
             "</div>") +
         (w.savedExpression && w.labRoute ? '<p><a class="miniAction" href="#/' + safe(w.labRoute) + '">回到原练习 →</a></p>' : "") +
+        (w.savedPaperWord ? '<p><a class="miniAction" href="#/' + safe(w.savedPaperWord) + '">回到收藏时的练习 →</a></p>' : "") +
         "</section></main>";
       return;
     }

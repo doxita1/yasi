@@ -1,5 +1,5 @@
 import { esc, icon } from "./icons.js";
-import { bank, findTopic } from "./core-word-bank.js";
+import { bank, findTopic, topics } from "./core-word-bank.js";
 import { readingSets } from "./reading-lab.js";
 import { listeningSets } from "./input-listening.js";
 import { lexisModules } from "./input-lexis.js";
@@ -32,7 +32,7 @@ const kindLabels = { chart: "图表", map: "地图", process: "流程", letter: 
 const normalize = (value) => value.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'")
   .trim().toLowerCase().replace(/\s+/g, " ");
 
-export function buildStudyIndex() {
+export function buildStudyIndex({ includeWordBooks = false } = {}) {
   const index = [];
   function add(section, unit, title, detail, extra = "") {
     index.push({
@@ -44,6 +44,12 @@ export function buildStudyIndex() {
   for (const w of bank) {
     const topic = findTopic(w.topic);
     add("words", "card/" + w.id, w.term, w.gloss, [w.collocation, topic.kind, topic.title].join(" "));
+  }
+  if (includeWordBooks) {
+    for (const book of topics) {
+      add("words", book.id + "/train", book.title,
+        book.kind + "词书 · " + book.words.length + " 词", [book.focus, book.id].join(" "));
+    }
   }
   function addPassage(section, route, set, tags) {
     const t = set.ted;
@@ -196,7 +202,7 @@ function bindSearch(root, dialog) {
   }
   function open() {
     if (dialog.open) { input.focus(); return; }
-    index ??= buildStudyIndex();
+    index ??= buildStudyIndex({ includeWordBooks: true });
     shortcuts ??= Object.entries(sections).map(([section, [title]]) => ({
       section, title, href: "#/" + section, detail: index.filter((e) => e.section === section && e.href !== "#/" + section).length + " 项内容",
     }));

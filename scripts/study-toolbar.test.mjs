@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildStudyIndex, searchStudyIndex, restoreFocus, updateFocus } from "../public/study-toolbar.js";
-import { bank } from "../public/core-word-bank.js";
+import { bank, byId, topics } from "../public/core-word-bank.js";
 import { readingSets } from "../public/reading-lab.js";
 import { listeningSets } from "../public/input-listening.js";
 import { lexisModules } from "../public/input-lexis.js";
@@ -60,6 +60,21 @@ test("Ctrl+K finds all 192 CET-4 headwords and 12 foundation lessons by their re
   assert.equal(searchStudyIndex(index, "四级基础入门").filter(entry => entry.section === "accuracy").length, 12);
   for (const lesson of cet4GrammarUnits)
     assert.equal(searchStudyIndex(index, lesson.title)[0].href, "#/accuracy/" + lesson.id);
+});
+
+test("Ctrl+K opens each new book by title and its cards by headword or Chinese definition", () => {
+  const withBooks = buildStudyIndex({ includeWordBooks: true });
+  const books = topics.filter(t => t.kind === "真题高频" || t.kind === "题目疑难");
+  assert.equal(books.length, 40);
+  for (const book of books) {
+    assert.ok(searchStudyIndex(withBooks, book.title).slice(0, 10)
+      .some(e => e.href === "#/words/" + book.id + "/train"), book.title);
+    const word = byId.get(book.words.at(-1));
+    for (const query of [word.term, word.gloss]) {
+      assert.ok(searchStudyIndex(withBooks, query).slice(0, 10)
+        .some(e => e.href === "#/words/card/" + word.id), query);
+    }
+  }
 });
 
 test("word, Chinese definition, collocation and prompt searches return ranked real content", () => {

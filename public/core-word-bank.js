@@ -94,6 +94,16 @@ for (const t of cet4Topics)
   appendHeadwords(t, ".mp3", "四级夯基", "cet4-audio");
 for (const t of examVocabTopics)
   appendHeadwords(t, ".mp3", t.kind, "exam-vocab-audio");
+
+const countTopicWords = (...kinds) =>
+  new Set(topics.filter(t => kinds.includes(t.kind)).flatMap(t => t.words)).size;
+export const wordBankCounts = {
+  words: bank.length,
+  books: topics.length,
+  frequent: countTopicWords("真题高频"),
+  difficult: countTopicWords("题目疑难"),
+  headwords: countTopicWords("词头", "四级夯基", "真题高频", "题目疑难"),
+};
 export const findTopic = (id) => topics.find((t) => t.id === id);
 export const findWordByTerm = (term) => canonical.get(norm(term));
 

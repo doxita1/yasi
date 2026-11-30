@@ -1,4 +1,4 @@
-import { bank, topics } from "./core-word-bank.js";
+import { wordBankCounts } from "./core-word-bank.js";
 import { weekTitles } from "./curriculum.js";
 import { listeningSets } from "./input-listening.js";
 import { readingSets } from "./reading-lab.js";
@@ -30,8 +30,11 @@ for (const week of weekTitles.keys()) {
 }
 
 export const trainingCounts = {
-  headwords: new Set(topics.filter((t) => ["词头", "四级夯基", "真题高频", "题目疑难"].includes(t.kind)).flatMap((t) => t.words)).size,
-  words: bank.length,
+  headwords: wordBankCounts.headwords,
+  words: wordBankCounts.words,
+  wordBooks: wordBankCounts.books,
+  frequentWords: wordBankCounts.frequent,
+  difficultWords: wordBankCounts.difficult,
   listening: listeningSets.length,
   tedListening: listeningSets.filter(s => s.collection === "ted").length,
   reading: readingSets.length,

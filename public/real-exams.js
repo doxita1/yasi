@@ -2,6 +2,7 @@ import { esc, icon } from "./icons.js";
 import { loadRealExamIndex } from "./training-catalog.js";
 import { getState } from "./sync.js";
 import { mountObjective } from "./real-exams-workspace.js";
+import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 import { mountWriting, mountSpeaking } from "./real-exams-output.js";
 import { assetPath, loadShard, paperKey, paperRoute, paperTitle, skills } from "./real-exams-index.js";
 export { assetPath, paperKey, paperRoute, paperTitle, skills };
@@ -216,9 +217,14 @@ export function mountRealExams(container, [bookId, number, skill, question]) {
     const test = shard.tests.find(row => row.number === +number);
     if (test?.readOnly?.[skill] && !info.counts[skill]) {
       const archive = test.readOnly[skill];
+      const hasVocab = skill === "reading" || skill === "listening";
       root.innerHTML = `${back}${titleBlock(paperTitle(book,number,skill),"查阅原卷")}
+        ${hasVocab ? '<div data-vocab-host></div>' : ""}
         <section class="panel re-panel"><p>${esc(archive.reason)}</p><code>${esc(localPath(archive.sourcePath || book.sourcePath))}</code></section>
         ${archive.pages.map(p => `<section class="panel re-panel re-archive"><h2>${esc(pageLabel(p))}</h2>${figures(p)}</section>`).join("")}`;
+      if (hasVocab) cleanup = mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), {
+        paperKey: paperRoute(book, number, skill), title: paperTitle(book, number, skill),
+      });
       return;
     }
     const paper = test?.[skill];

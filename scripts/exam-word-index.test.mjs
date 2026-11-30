@@ -30,13 +30,14 @@ test("official keys count once in the totals and take precedence within their ow
     {route: "materials/rates", label: "练习", kind: "material", exam: false, reverse: false,
       texts: ["One clinic reported the yield."], answers: []},
   ];
-  const {words, paperWords} = buildIndex(vocab, sources);
+  const {words, paperWords, paperAnswers} = buildIndex(vocab, sources);
   assert.deepEqual(words.wall, {total: 1, examCount: 1, answerCount: 1,
     refs: [["pastpapers/cam17-a/1/listening", "卷 · 答案", "real-exam"]]});
   assert.equal(words.clinic.total, 2);
   assert.equal(words.yield.examCount, 1);
   assert.equal(words.yield.answerCount, 0);
   assert.deepEqual(paperWords[sources[0].route], ["wall", "archive", "yield", "clinic"]);
+  assert.deepEqual(paperAnswers[sources[0].route], ["wall"]);
 });
 
 test("all imported study routes have source text and the published index rebuilds byte for byte", async () => {
@@ -61,7 +62,8 @@ test("all imported study routes have source text and the published index rebuild
   const repeated = {term: "making sure the beach does not have", pos: "v.", id: "test-stem", topic: ""};
   assert.equal(buildIndex([repeated], [listening]).words[repeated.id].total, 1);
   assert.ok(listening.texts.some(line => /secretary/i.test(line)));
-  const {words, paperWords} = buildIndex(bank, sources);
+  const rebuilt = buildIndex(bank, sources);
+  const {words, paperWords} = rebuilt;
   assert.deepEqual(Object.keys(paperWords), sources.filter(s => s.reverse).map(s => s.route));
   assert.equal(Object.keys(paperWords).length, 104 + 96 + 20 + 16);
   for (const [route, ids] of Object.entries(paperWords)) {
@@ -71,5 +73,5 @@ test("all imported study routes have source text and the published index rebuild
   }
   const published = await readFile(new URL("../public/exam-word-index.json", import.meta.url), "utf8");
   assert.ok(Buffer.byteLength(published) <= 1_500_000);
-  assert.ok(published === JSON.stringify({words, paperWords}) + "\n", "Run node scripts/build-exam-word-index.mjs");
+  assert.ok(published === JSON.stringify(rebuilt) + "\n", "Run node scripts/build-exam-word-index.mjs");
 });

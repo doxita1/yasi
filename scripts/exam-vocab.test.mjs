@@ -100,7 +100,7 @@ function sourceFamilies(source) {
 test("every reference and reverse-list word occurs at its clickable source, and every new book has its own evidence", async () => {
   const file = await readFile(new URL("../public/exam-word-index.json", import.meta.url));
   assert.ok(file.length <= 1_500_000, "Oversized index: " + file.length);
-  const { words, paperWords } = JSON.parse(file);
+  const { words, paperWords, paperAnswers } = JSON.parse(file);
   assert.deepEqual(Object.keys(words).sort(), [...byId.keys()].sort());
   const sources = await loadSources();
   const routes = new Map(sources.map(s => [s.route, s]));
@@ -144,6 +144,11 @@ test("every reference and reverse-list word occurs at its clickable source, and 
   for (const source of sources) {
     const answers = new Set();
     for (const text of source.answers) match(text, id => answers.add(id));
+    if (source.reverse) {
+      const drawerAnswers = new Set(answers);
+      for (const text of source.exerciseAnswers || []) match(text, id => drawerAnswers.add(id));
+      assert.deepEqual(paperAnswers[source.route], paperWords[source.route].filter(id => drawerAnswers.has(id)), source.route);
+    }
     const present = new Set(answers);
     for (const text of source.texts) match(text, id => present.add(id));
     for (const id of claims.get(source.route)) assert.ok(present.has(id), source.route + " lacks " + id);

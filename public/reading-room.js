@@ -9,6 +9,7 @@ import { getState, saveAttempt, saveReview } from "./sync.js";
 import { cleanAnswer } from "./mock-format.js";
 import { accountFetch } from "./account-request.js";
 import { mountTedReadingStudy, tedReadingInfo } from "./reading-ted-room.js";
+import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 
 const allQuestions = (set) =>
   set.groups.flatMap((g) => g.questions.map((q) => ({ ...q, group: g })));
@@ -161,6 +162,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
     waiting = Boolean(set.ted && !a.startedAt),
     studying = Boolean(set.ted && question === "study" && (waiting || a.completed)),
     stopStudy,
+    stopVocab,
     paused = !!a.completed || waiting,
     tab = "questions",
     lastTick = Date.now(),
@@ -387,13 +389,21 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
   }
   function render(followEvidence = false) {
     if (disposed) return;
+    stopVocab?.();
+    renderPassage(followEvidence);
+    stopVocab = mountExamVocabDrawer(by("[data-vocab-host]"), {
+      paperKey: route, title: set.title, isSubmitted: a.completed,
+      beforePlay: () => by("[data-reading-audio]")?.pause(),
+    });
+  }
+  function renderPassage(followEvidence) {
     stopStudy?.();
     stopStudy = undefined;
     if (studying || waiting) {
       container.innerHTML = `<div class="sectionRow tedReadNav"><a class="miniAction" href="#/reading">← 全部阅读</a>
         ${studying ? `<button class="pill" data-act="exit-study">${a.completed ? "返回交卷复盘" : "返回练习入口"}</button>` : ""}</div>
         <header class="pageHead readerHeading"><div><span class="eyebrow">ACADEMIC READING</span>
-        <h1 lang="en">${esc(set.title)}</h1><p>${esc(set.subtitle)} · ${set.minutes} 分钟 · ${total} 题</p></div></header>
+        <h1 lang="en">${esc(set.title)}</h1><p>${esc(set.subtitle)} · ${set.minutes} 分钟 · ${total} 题</p></div></header><div data-vocab-host></div>
         ${studying ? '<div data-reading-study></div>' : tedReadingInfo(set) +
           `<div class="tedReadEntry"><button class="btn green" data-act="start-timed">开始 ${set.minutes} 分钟计时</button>
           <button class="pill" data-act="study">精读双语与听读</button></div>`}`;
@@ -422,7 +432,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
       total +
       " 题 · " +
       set.minutes +
-      " 分钟</p></div></header>" +
+      " 分钟</p></div></header><div data-vocab-host></div>" +
       reviewSummary() +
       (confirmSubmit
         ? '<div class="submitBanner">已答 ' +
@@ -665,6 +675,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
   return () => {
     away();
     disposed = true;
+    stopVocab?.();
     stopStudy?.();
     clearInterval(timer);
     container.removeEventListener("click", click);

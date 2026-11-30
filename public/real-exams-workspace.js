@@ -1,6 +1,7 @@
 import { esc, icon } from "./icons.js";
 import { getState, saveAttempt, saveReview } from "./sync.js";
 import { gradeExam } from "./real-exams-grader.js";
+import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 import { downloadPaperProgress, readPaperProgress, mergePaperProgress } from "./real-exams-transfer.js";
 import { back, figures } from "./real-exams.js";
 
@@ -40,7 +41,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
   const reading = skill === "reading";
   let record = getState().attempts[meta.key] || {};
   let currentPart = record.part || paper.parts[0].number;
-  let grade, fileUrl, speechRun = 0, speaking = false;
+  let grade, fileUrl, stopVocab, speechRun = 0, speaking = false;
   const store = patch => { record = saveAttempt(meta.key, {labRoute:meta.route,labTitle:meta.title,...patch}); };
   const retrying = () => record.retryNumbers?.length && !record.showOriginal;
   const currentQuestions = () => retrying() ? paper.questions.filter(q => record.retryNumbers.includes(q.number)) : paper.questions;
@@ -155,6 +156,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       }).join("")}</details>`;
   }
   function draw() {
+    stopVocab?.();
     stopAudio();
     const questions = currentQuestions(), parts = paper.parts.filter(p => questions.some(q => q.part === p.number));
     const part = parts.find(p => p.number === currentPart) || parts[0];
@@ -187,7 +189,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     root.innerHTML = `${back}<header class="re-head"><h1>${esc(meta.title)}</h1>
       ${reading && !record.completed ? '<span class="re-clock">'+icon("clock",16)+' <b data-paper-clock>60:00</b></span>' : ""}</header>
       ${meta.sourceNote ? `<p class="re-caption">${esc(meta.sourceNote)}</p>` : ""}
-      ${score}<div class="re-tabs" role="group" aria-label="试卷分段">${parts.map(p => `<button class="btn" data-paper-part="${p.number}" aria-pressed="${p.number === currentPart}">${reading ? "Passage" : "Part"} ${p.number}</button>`).join("")}</div>
+      ${score}<div data-vocab-host></div><div class="re-tabs" role="group" aria-label="试卷分段">${parts.map(p => `<button class="btn" data-paper-part="${p.number}" aria-pressed="${p.number === currentPart}">${reading ? "Passage" : "Part"} ${p.number}</button>`).join("")}</div>
       <div class="re-spread${reading ? "" : " re-audio-spread"}">${reading ? readingPane : audioPane}
       <section class="panel re-questions">${groups.map(g => `<section class="re-group">
         <h2>${g.first && g.last ? `Questions ${g.first}–${g.last}` : "题组"}</h2>
@@ -204,6 +206,10 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       <label class="btn re-file">导入本卷进度<input data-paper-import type="file" accept="application/json,.json" aria-label="导入本卷进度 JSON"></label></div>
       </details></footer>${retryHistory()}<p class="re-status" data-re-status role="status"></p>`;
     const audio = root.querySelector("[data-paper-audio]");
+    stopVocab = mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), {
+      paperKey: meta.route, title: meta.title, isSubmitted: submitted(),
+      beforePlay() { audio?.pause(); stopSpeech(); },
+    });
     if (audio) {
       audio.onerror = () => {
         const note = root.querySelector("[data-audio-note]");
@@ -290,5 +296,5 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
   draw();
   if (deepLink) jumpTo(+deepLink[1]);
   const timer = window.setInterval(timerTick, 1000);
-  return () => { clearInterval(timer); stopAudio(); };
+  return () => { clearInterval(timer); stopAudio(); stopVocab?.(); };
 }

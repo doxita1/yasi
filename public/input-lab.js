@@ -11,6 +11,7 @@ import { esc } from "./icons.js";
 import { mountDictation } from "./input-dictation.js";
 import { canonicalInputUnit, setIndex } from "./input-routes.js";
 import { mountTedListeningPlayer } from "./ted-listening-player.js";
+import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 
 const isAudio = (mode) => mode === "listening";
 const button = (id, text, primary = false) =>
@@ -237,7 +238,7 @@ export function mountInputLab(
     stopped = false,
     playingPending = false;
   let partFilter = audioMode && routeUnit === "ted" ? "ted" : 0;
-  let studying = false, tedPlayer = null;
+  let studying = false, tedPlayer = null, stopVocab;
   let clipPromise = null,
     clipURL = null;
   const query = (s) => container.querySelector(s);
@@ -433,6 +434,16 @@ export function mountInputLab(
   }
   function draw() {
     if (stopped) return;
+    stopVocab?.();
+    drawPage();
+    if (audioMode && idx !== null) {
+      stopVocab = mountExamVocabDrawer(query("[data-vocab-host]"), {
+        paperKey: "listening/" + canonicalInputUnit(mode, idx),
+        title: packageAt().title, isSubmitted: run?.completed, beforePlay: suspend,
+      });
+    }
+  }
+  function drawPage() {
     tedPlayer?.();
     tedPlayer = null;
     if (idx === null) {
@@ -450,7 +461,7 @@ export function mountInputLab(
         ? s.ted ? "TED LISTENING / 演讲精听" : "IELTS LISTENING / PART " + s.part
         : "ACADEMIC LEXIS / " + String(idx + 1).padStart(2, "0"),
       s.ted ? "" : s.subtitle || s.focus,
-    );
+    ) + (audioMode ? '<div data-vocab-host></div>' : "");
     const info = s.ted ? tedInfo(s.ted) : "";
     if (s.ted && studying) {
       container.innerHTML = '<main class="il-main">' + home + heading + info +
@@ -898,6 +909,7 @@ export function mountInputLab(
     suspend();
     tedPlayer?.();
     stopped = true;
+    stopVocab?.();
     if (clipURL) URL.revokeObjectURL(clipURL);
     container.removeEventListener("input", answer);
     container.removeEventListener("click", click);

@@ -28,7 +28,7 @@ export function trainingOverviewHtml() {
     <a data-training="tedReading" href="#/reading/ted" aria-label="进入 ${c.tedReading} 场 TED 精读"><b>${c.tedReading}</b> 精读</a></div></div>`;
   return `<section class="panel trainingInventory"><h2 class="cardTitle">站内训练资源总览</h2><div>
     ${metrics.map(([key, path, label, count]) => `<a data-training="${key}" href="#/${path}"><span>${label}</span><b>${count}</b></a>`).join("")}
-    ${ted}</div><p>写作含 ${c.independentWriting} 道独立题与 ${c.writing - c.independentWriting} 道每周配题，A / G 类共用题只计一次。</p></section>`;
+    ${ted}</div><p>词库收录 ${c.wordBooks} 本词书，其中真题高频 ${c.frequentWords} 词、题目疑难 ${c.difficultWords} 词。写作含 ${c.independentWriting} 道独立题与 ${c.writing - c.independentWriting} 道每周配题，A / G 类共用题只计一次。</p></section>`;
 }
 
 // The links use the same keys as the exam room, including older attempts without labRoute.

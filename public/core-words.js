@@ -2,6 +2,7 @@ import {
   bank,
   byId,
   topics,
+  wordBankCounts,
   findTopic,
   modes,
   modeLabels,
@@ -20,9 +21,33 @@ import { getState, saveAttempt, saveReview } from "./sync.js";
 import { accountFetch } from "./account-request.js";
 import { aiResponse, aiErrorText } from "./ai-response.js";
 import { esc, icon } from "./icons.js";
+import { catalogueTiers, selectCatalogueWords } from "./core-word-catalog.js";
+import { isDifficultWord, loadExamWordIndex, wordPartOfSpeech } from "./exam-vocab-lookup.js";
 
 const title = "四级夯基 → 雅思核心词汇";
 const topicKinds = ["四级夯基", "词头", "学术搭配", "场景表达", "真题高频", "题目疑难"];
+const examBookNotes = {
+  reading: ["阅读考点", "从题干的同义替换定位原文"],
+  writing: ["写作论证", "历年大作文与剑雅题干用词"],
+  advanced: ["7.0–8.5 疑难", "辨析学术段落中的词义与搭配"],
+  "exam-exercise-01": ["站内题库", "限时阅读与 TED 双语精读"],
+  "exam-exercise-02": ["站内题库", "从听力对话与讲座中辨义"],
+  "exam-exercise-03": ["站内题库", "结合长难句辨认修饰关系"],
+  "exam-exercise-04": ["站内题库", "在译句与语法题中辨别用法"],
+  "exam-trap-01": ["熟词僻义", "用例句辨别一词多义"],
+  "exam-trap-02": ["易混词", "区分相近拼写与固定搭配"],
+};
+function examBookNote(topic, words) {
+  if (!topic.id.startsWith("exam-")) return null;
+  const section = topic.id.split("-")[1];
+  if (section === "listening") {
+    const answers = words.filter(w => w.tier === "answer-key").length;
+    return ["剑雅听力", `其中 ${answers} 词曾用作听力答案`];
+  }
+  return examBookNotes[topic.id] || examBookNotes[section];
+}
+const bankSummary = () =>
+  `${wordBankCounts.words.toLocaleString("zh-CN")} 词 / ${wordBankCounts.books} 本词书，含真题高频 ${wordBankCounts.frequent} 词、题目疑难 ${wordBankCounts.difficult} 词。`;
 const day = 86400000;
 const routeFor = (scope) =>
   scope.startsWith("w-") ? "words/card/" + scope : "words/" + scope + "/train";
@@ -49,6 +74,41 @@ const button = (action, label, cls = "btn") =>
   esc(label) +
   "</button>";
 const getReview = () => getState().review || {};
+const badge = (label, variant = "") => `<span class="cw-badge ${variant}">${esc(label)}</span>`;
+
+function sourceLinks(entry) {
+  if (!entry?.refs.length) return "";
+  return '<div class="cw-source-links" aria-label="题目出处">' +
+    entry.refs.slice(0, 3).map(([route, label]) =>
+      routeLink(route, label + " →", "cw-source-link")).join("") + "</div>";
+}
+
+function catalogueEntry(w, entry) {
+  const badges = [];
+  if (entry) {
+    badges.push(badge(`真题 ${entry.examCount} 次`, entry.examCount ? "cw-badge-green" : ""));
+    if (!entry.examCount && entry.total) badges.push(badge(`站内 ${entry.total} 次`));
+  }
+  if (entry?.answerCount || (!entry && w.tier === "answer-key")) {
+    const listening = entry?.refs.some(([route, label]) => route.endsWith("/listening") && label.endsWith(" · 答案"));
+    badges.push(badge(listening ? "听力答案词" : "真题答案词", "cw-badge-warm"));
+  }
+  if (isDifficultWord(w)) {
+    badges.push(badge(w.topic === "exam-trap-01" ? "熟词僻义" : w.topic === "exam-trap-02" ? "易混词" : "疑难词", "cw-badge-warm"));
+  }
+  return `<article class="cw-entry cw-word-entry" data-word-id="${esc(w.id)}">
+    <header><strong lang="en">${esc(w.term)}</strong> <i class="cw-pos">${esc(wordPartOfSpeech(w))}</i>
+      <p class="cw-definition">${esc(w.gloss)}</p><small>${esc(findTopic(w.topic).title)}</small></header>
+    <section class="cw-word-context"><div class="cw-badges">${badges.join("")}</div>${sourceLinks(entry)}</section>
+    ${routeLink("words/card/" + w.id, "练这个词", "miniAction cw-practise")}</article>`;
+}
+
+function evidenceMarkup(entry) {
+  if (!entry) return "";
+  return `<aside class="cw-evidence"><strong>真题与题目出处</strong>
+    <span>真题 ${entry.examCount} 次 · 站内题目 ${entry.total - entry.examCount} 次</span>
+    ${sourceLinks(entry)}</aside>`;
+}
 function routeName(scope) {
   return (
     findTopic(scope)?.title ||
@@ -93,7 +153,10 @@ export function mountCoreWords(
     query = "",
     listLimit = 24,
     catalogueTab = "全部",
+    wordTier = "全部",
+    wordSort = "default",
     errorFilter = "open";
+  let examIndex, indexRequest;
   const scope = unit === "card" ? view : unit;
   const training =
     (unit === "card" && byId.has(view)) ||
@@ -103,6 +166,29 @@ export function mountCoreWords(
     run,
     working = false;
   const q = (s) => container.querySelector(s);
+  // Resolving the index must not replace a live input, feedback or a later question.
+  function requestIndex() {
+    indexRequest ??= loadExamWordIndex().then(index => {
+      examIndex = index;
+      if (!active) return;
+      if (unit === "all") {
+        if (!index) {
+          wordSort = "default";
+          q("[data-word-sort]").value = wordSort;
+        }
+        catalogue();
+      }
+      else if (index) {
+        for (const target of container.querySelectorAll("[data-word-evidence]")) {
+          target.innerHTML = evidenceMarkup(index.words[target.dataset.wordEvidence]);
+        }
+      }
+    });
+  }
+  function wordEvidence(w) {
+    if (examIndex === undefined) requestIndex();
+    return `<div data-word-evidence="${esc(w.id)}">${evidenceMarkup(examIndex?.words[w.id])}</div>`;
+  }
   function stop() {
     audioTicket++;
     if (audio) {
@@ -151,7 +237,7 @@ export function mountCoreWords(
       pageHead(
         "VOCABULARY STUDIO",
         title,
-        "从 192 个四级基础词起步，也可以按话题练剑雅听读答案词、阅读同义替换和题目疑难词。每个词都能听发音、读句辨义和闭卷拼写。",
+        bankSummary(),
       ) +
       '<div class="cw-home"><section class="panel panelBody cw-feature"><span class="eyebrow">每组最多 3 个词</span><h2>' +
       esc(routeName(next)) +
@@ -209,7 +295,8 @@ export function mountCoreWords(
         const matches = needle
           ? words.filter((w) => w.term.toLowerCase().includes(needle) || w.gloss.includes(needle))
           : [];
-        const topicMatch = [t.id, t.title, kind].some((s) => s.toLowerCase().includes(needle));
+        const note = examBookNote(t, words);
+        const topicMatch = [t.id, t.title, kind, t.focus, ...(note || [])].some((s) => s.toLowerCase().includes(needle));
         if (!topicMatch && !matches.length) continue;
         const preview = (matches.length ? matches : words)
           .slice(0, 3)
@@ -217,8 +304,13 @@ export function mountCoreWords(
           .join(" · ");
         const done = words.filter((w) => wordStatus(w, review).attempted).length;
         cards.push(
-          `<a class="cw-topic" href="#/${routeFor(t.id)}"><b>${esc(t.title)}</b>` +
-          `<span lang="en">${esc(preview)}</span><small>${done} / ${words.length} 已练 →</small></a>`,
+          `<a class="cw-topic" href="#/${routeFor(t.id)}">` +
+          (note ? badge(note[0], kind === "题目疑难" ? "cw-badge-warm" : "cw-badge-green") : "") +
+          `<b>${esc(t.title)}</b>` +
+          (note ? `<small class="cw-book-note">${esc(note[1])}</small>` : "") +
+          `<span lang="en">${esc(preview)}</span>` +
+          `<small>${done} / ${words.length} 已练 →</small>` +
+          (note ? `<progress aria-label="练词进度" value="${done}" max="${words.length}"></progress>` : "") + "</a>",
         );
       }
       if (cards.length) {
@@ -262,42 +354,31 @@ export function mountCoreWords(
     );
   }
   function catalogue() {
-    const errors = unit === "errors",
-      review = getReview(),
-      needle = query.trim().toLowerCase();
-    let eligible = bank.map((w) => ({
-      w,
-      s: errors ? wordStatus(w, review) : null,
-    }));
-    if (errors)
-      eligible = eligible.filter(({ s }) =>
-        errorFilter === "past" ? s.ever && !s.open.length : s.open.length,
-      );
-    if (needle)
-      eligible = eligible.filter(
-        ({ w }) => w.term.includes(needle) || w.gloss.includes(needle),
-      );
+    const errors = unit === "errors", review = getReview();
+    let eligible = selectCatalogueWords({ query, tier: wordTier, sort: wordSort, index: examIndex });
+    if (errors) {
+      eligible = eligible.filter(w => {
+        const s = wordStatus(w, review);
+        return errorFilter === "past" ? s.ever && !s.open.length : s.open.length;
+      });
+    } else {
+      for (const item of container.querySelectorAll("[data-word-tier]")) {
+        const selected = item.dataset.wordTier === wordTier;
+        item.classList.toggle("active", selected);
+        item.setAttribute("aria-pressed", String(selected));
+      }
+      q("[data-word-sort]").disabled = examIndex === null;
+    }
     const list = eligible
       .slice(0, listLimit)
-      .map(({ w, s }) =>
-        errors
-          ? errorEntry(w, s)
-          : '<article class="cw-entry"><div><strong lang="en">' +
-            esc(w.term) +
-            "</strong><span>" +
-            esc(w.gloss) +
-            "</span></div><small>" +
-            esc(findTopic(w.topic).title) +
-            "</small>" +
-            routeLink("words/card/" + w.id, "练这个词", "miniAction") +
-            "</article>",
-      )
+      .map(w => errors ? errorEntry(w, wordStatus(w, review)) : catalogueEntry(w, examIndex?.words[w.id]))
       .join("");
     const results = q("[data-list]");
     results.innerHTML =
-      '<p class="pageNote">共 ' +
-      eligible.length +
-      " 条</p>" +
+      `<p class="pageNote cw-count" role="status">共 ${eligible.length} 条` +
+      (errors || examIndex ? "" : examIndex === null
+        ? " · 出处索引暂未载入，已显示本地词库。"
+        : " · 正在读取真题出处…") + "</p>" +
       (list ||
         "<p>" +
           esc(
@@ -318,14 +399,14 @@ export function mountCoreWords(
         errors ? "单词错题本" : "词库检索",
         errors
           ? "这里汇总词汇训练、听写和课程里可识别的词汇错误。"
-          : "输入英文或中文释义，找到一个词就可以马上练。",
+          : bankSummary(),
       ) +
       '<div class="cw-bar">' +
       routeLink("words", "← 核心词汇", "miniAction") +
       (errors
         ? routeLink("words/errors/train", "开始重练待订正词", "btn green")
         : "") +
-      '</div><section class="panel panelBody">' +
+      '</div><section class="panel panelBody' + (errors ? "" : " cw-catalogue") + '">' +
       (errors
         ? '<div class="cw-tabs">' +
           ["open", "past"]
@@ -341,11 +422,17 @@ export function mountCoreWords(
             )
             .join("") +
           "</div>"
-        : "") +
+        : '<div class="cw-catalogue-controls"><div class="cw-tabs" role="group" aria-label="词条分层">' +
+          catalogueTiers.map(tier => `<button type="button" class="pill" data-word-tier="${tier}">${tier}</button>`).join("") +
+          '</div><div class="cw-query-row">') +
       '<label class="cw-search">查找词条<input type="search" placeholder="英文或中文" data-search value="' +
       esc(query) +
-      '"></label><div data-list></div></section>';
+      '"></label>' +
+      (errors ? "" : '<label class="cw-search">排序<select data-word-sort>' +
+        '<option value="default">默认顺序</option><option value="frequency">按真题频次从高到低</option></select></label></div></div>') +
+      '<div data-list></div></section>';
     catalogue();
+    if (!errors) requestIndex();
   }
   function trainingPanel() {
     if (!run) {
@@ -387,7 +474,7 @@ export function mountCoreWords(
         run.ids
           .map((id) => {
             const w = byId.get(id);
-            return "<p><b>" + esc(w.term) + "</b>　" + esc(w.gloss) + "</p>";
+            return "<p><b>" + esc(w.term) + "</b>　" + esc(w.gloss) + "</p>" + wordEvidence(w);
           })
           .join("") +
         '<div class="cw-bar">' +
@@ -480,6 +567,7 @@ export function mountCoreWords(
         esc(guide) +
         "</p>" +
         (guide !== w.example ? '<p lang="en">' + esc(w.example) + "</p>" : "") +
+        wordEvidence(w) +
         '<div class="cw-bar">' +
         button(
           "next",
@@ -498,7 +586,7 @@ export function mountCoreWords(
       pageHead(
         "WORD PRACTICE",
         modeLabels[m],
-        routeName(scope) +
+        (unit === "card" && !a && m !== "meaning" ? "单卡练词" : routeName(scope)) +
           " · 第 " +
           (run.index + 1) +
           " / " +
@@ -655,6 +743,12 @@ export function mountCoreWords(
       showTopics();
       return;
     }
+    if (b.dataset.wordTier) {
+      wordTier = b.dataset.wordTier;
+      listLimit = 24;
+      catalogue();
+      return;
+    }
     if (b.dataset.filter) {
       errorFilter = b.dataset.filter;
       listLimit = 24;
@@ -720,7 +814,15 @@ export function mountCoreWords(
     }
     submit(run.typed.trim());
   }
+  function change(e) {
+    if (e.target.matches("[data-word-sort]")) {
+      wordSort = e.target.value;
+      listLimit = 24;
+      catalogue();
+    }
+  }
   container.addEventListener("input", typing);
+  container.addEventListener("change", change);
   container.addEventListener("click", click);
   container.addEventListener("submit", form);
   if (training) {
@@ -734,6 +836,7 @@ export function mountCoreWords(
     active = false;
     stop();
     container.removeEventListener("input", typing);
+    container.removeEventListener("change", change);
     container.removeEventListener("click", click);
     container.removeEventListener("submit", form);
   };
