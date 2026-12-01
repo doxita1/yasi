@@ -65,6 +65,14 @@ async function serve(dist) {
   async function respond(req, res) {
     try {
       const url = new URL(req.url, "http://" + req.headers.host);
+      // The loopback preview supplies the Cambridge recording from disk. Use a
+      // bundled audio sample so its metadata request works on a clean checkout.
+      if (url.pathname === "/api/local-exam-audio/cam10-a/1/1") {
+        const audio = await env.ASSETS.fetch(new Request(new URL("/input-audio/corpus-0-0.mp3", url)));
+        res.writeHead(audio.status, Object.fromEntries(audio.headers));
+        res.end(Buffer.from(await audio.arrayBuffer()));
+        return;
+      }
       const headers = new Headers(req.headers);
       let db = env.DB;
       if (url.pathname.startsWith("/api/")) {
@@ -226,7 +234,14 @@ async function benchmark(browser, dist, verify) {
       ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
       ...(verify ? [["report", "[data-report-radar]"]] : []),
       ["words", ".cw-feature h2"], ["reading", "[data-reading-cards] .readingCard"],
-      ["pastpapers", ".real-exams h1"], ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
+      ...(verify ? [["reading/ac-01-beyond-the-counter", ".readSplit .exam-separator"]] : []),
+      ["pastpapers", ".real-exams h1"],
+      ...(verify ? [
+        ["pastpapers/cam10-a/1/reading", ".re-spread .exam-separator"],
+        ["pastpapers", "[data-paper-open]", true],
+        ["pastpapers/cam10-a/1/listening", ".re-audio-spread .re-questions"],
+      ] : []),
+      ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
       ...remainingNav.filter(route => !individuallyMeasured.has(route)).map(route => [route, "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {

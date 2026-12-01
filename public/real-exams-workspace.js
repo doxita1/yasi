@@ -3,28 +3,20 @@ import { getState, saveAttempt, saveReview } from "./sync.js";
 import { gradeExam } from "./real-exams-grader.js";
 import { scoreCard } from "./real-exams-results.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
-import { downloadPaperProgress, readPaperProgress, mergePaperProgress } from "./real-exams-transfer.js";
+import { downloadPaperProgress, readPaperProgress, mergePaperProgress, paperHighlights } from "./real-exams-transfer.js";
 import { audioPickers, examAudioUrl, findLocalFile, importExamAudio, scriptNarrator } from "./real-exams-audio.js";
 import { mountVocabLens, renderStudyLinks, vocabLensToggle } from "./study-links.js";
 import { back } from "./real-exams.js";
 import { nativeText, originScan } from "./real-exams-print.js";
 import { renderObjectiveGroup } from "./real-exams-layout.js";
+import { examToolbar, examClearHighlights, examSeparator, mountExamTools, renderHighlights } from "./exam-tools.js";
 
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-function markedText(text, ranges = [], offset = 0) {
-  let start = 0, out = "";
-  for (const [original, end] of ranges) {
-    const lo = Math.max(0,original - offset), hi = Math.min(text.length,end - offset);
-    if (lo < start || hi <= lo) continue;
-    out += esc(text.slice(start, lo)) + `<mark data-re-unmark="${original}" title="点击移除划线">${esc(text.slice(lo, hi))}</mark>`;
-    start = hi;
-  }
-  return out + esc(text.slice(start));
-}
 // Keep the original separators as text nodes so offsets in saved highlights,
 // selections and transferred progress still refer to the PDF transcription.
-function passageHtml(text, ranges) {
-  const parts = text.split(/(\n[ \t]*\n+)/);
+function passageHtml(passage, highlights) {
+  const scope = String(passage.number);
+  const parts = (passage.text || "").split(/(\n[ \t]*\n+)/);
   const labelled = new Set();
   const firstB = parts.findIndex((part,i) => i % 2 === 0 && /^B\s+/.test(part));
   if (firstB > 0) {
@@ -43,30 +35,34 @@ function passageHtml(text, ranges) {
     const start = offset;
     offset += part.length;
     if (i % 2) return esc(part);
-    const label = labelled.has(i) ? `<span class="re-paragraph-label">${markedText(part[0],ranges,start)}</span>` : "";
+    const label = labelled.has(i) ? `<span class="re-paragraph-label">${renderHighlights(part[0],highlights,{scope,offset:start})}</span>` : "";
     const skip = label ? 1 : 0;
-    return `<p>${label}${markedText(part.slice(skip),ranges,start + skip)}</p>`;
+    return `<p data-exam-par="${scope}" data-exam-offset="${start}">${label}${renderHighlights(part.slice(skip),highlights,{scope,offset:start + skip})}</p>`;
   }).join("");
 }
 
-function mergeRange(ranges, start, end) {
-  const merged = [];
-  for (const [lo, hi] of [...ranges,[start,end]].sort((a,b) => a[0]-b[0])) {
-    if (merged.length && merged.at(-1)[1] >= lo) merged.at(-1)[1] = Math.max(merged.at(-1)[1],hi);
-    else merged.push([lo,hi]);
-  }
-  return merged;
-}
 export function mountObjective(root, {book, info, skill, paper, meta, question}) {
   const reading = skill === "reading";
   let record = getState().attempts[meta.key] || {};
   let currentPart = record.part || paper.parts[0].number;
+  let highlights = paperHighlights(record,paper.parts);
   let grade, fileUrl, stopVocab, lens, narrator;
   const store = patch => { record = saveAttempt(meta.key, {labRoute:meta.route,labTitle:meta.title,...patch}); };
   const retrying = () => record.retryNumbers?.length && !record.showOriginal;
   const currentQuestions = () => retrying() ? paper.questions.filter(q => record.retryNumbers.includes(q.number)) : paper.questions;
   const responses = () => (retrying() ? record.retryResponses : record.responses) || {};
   const submitted = () => retrying() ? record.retrySubmitted : record.completed;
+  const partHighlights = () => highlights.filter(mark => mark.scope === String(currentPart));
+  const tools = mountExamTools(root, reading ? {
+    getHighlights:partHighlights,
+    setHighlights(next) {
+      highlights = [...highlights.filter(mark => mark.scope !== String(currentPart)), ...next];
+      store({highlights, marks:{}});
+      const pane = root.querySelector("[data-re-passage-text]");
+      pane.innerHTML = passageHtml(paper.parts.find(p => p.number === currentPart),next);
+      lens?.refresh();
+    },
+  } : undefined);
   const status = message => {
     const node = root.querySelector("[data-re-status]");
     if (node) node.textContent = message;
@@ -106,6 +102,7 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
     const groups = new Set(paper.questions.filter(q => wrong.has(q.number) && q.unorderedGroup).map(q => q.unorderedGroup));
     const retryNumbers = paper.questions.filter(q => wrong.has(q.number) || (q.unorderedGroup && groups.has(q.unorderedGroup))).map(q => q.number);
     if (!retryNumbers.length) return;
+    tools.reset();
     currentPart = paper.questions.find(q => q.number === retryNumbers[0]).part;
     store({retryNumbers,retryResponses:{},retrySubmitted:false,part:currentPart,showOriginal:false});
     draw();
@@ -156,12 +153,12 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
     const continueRetry = record.showOriginal && record.retryNumbers?.length && !record.retrySubmitted;
     const score = grade ? scoreCard(grade, questions, {skill, category:book.category, part:currentPart, retrying:retrying(), continueRetry}) : "";
     const submitButton = '<button class="btn green re-submit" data-paper-submit>交卷打分 · 查看正确答案</button>';
-    const readingPane = `<section class="panel re-source"><header class="re-controls">
-      <span>阅读原文</span>${part.text ? '<button class="btn" data-re-font="-1" aria-label="减小原文字号">A−</button><button class="btn" data-re-font="1" aria-label="增大原文字号">A＋</button><button class="btn" data-re-mark>划线</button>' + vocabLensToggle() : ""}</header>
-      <h2 lang="en">${esc(part.title)}</h2><div data-re-passage-text lang="en" class="re-passage" style="font-size:${Number(record.font) || 17}px">${passageHtml(part.text || "", record.marks?.[currentPart])}</div>
-      ${originScan(part)}</section>`;
+    const readingPane = reading ? `<section class="panel re-source"><header class="re-controls">
+      <span>阅读原文</span>${part.text ? examClearHighlights() + vocabLensToggle() : ""}</header>
+      <h2 lang="en">${esc(part.title)}</h2><div data-re-passage-text lang="en" class="re-passage">${passageHtml(part,partHighlights())}</div>
+      ${originScan(part)}</section>` : "";
     const transcript = part.audioscript || "";
-    const audioPane = `<section class="panel re-listen"><header class="re-controls"><span>${icon("headphones",16)} 听力录音</span>${vocabLensToggle()}</header>
+    const audioPane = reading ? "" : `<section class="panel re-listen"><header class="re-controls"><span>${icon("headphones",16)} 听力录音</span>${vocabLensToggle()}</header>
       <h2 lang="en">${esc(part.title || `Part ${part.number}`)}</h2>
       ${part.text ? `<div class="re-copy" lang="en">${nativeText(part.text)}</div>` : ""}
       ${audioUrl ? `<audio data-paper-audio controls preload="metadata" src="${esc(audioUrl)}"></audio>` : ""}
@@ -180,8 +177,8 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
       ${!reading && !submitted() && audioUrl ? '<span class="re-clock">'+icon("headphones",16)+' 录音 <b data-audio-clock>0:00</b></span>' : ""}
       <span data-re-progress></span>${submitted() ? "" : submitButton}</div></header>
       ${meta.sourceNote ? `<p class="re-caption">${esc(meta.sourceNote)}</p>` : ""}
-      ${score}<div data-vocab-host></div><div class="re-tabs" role="group" aria-label="试卷分段">${parts.map(p => `<button class="btn" data-paper-part="${p.number}" aria-pressed="${p.number === currentPart}">${reading ? "Passage" : "Part"} ${p.number}</button>`).join("")}</div>
-      <div class="re-spread${reading ? "" : " re-audio-spread"}">${reading ? readingPane : audioPane}
+      ${score}<div data-vocab-host></div><div class="re-desk-bar"><div class="re-tabs" role="group" aria-label="试卷分段">${parts.map(p => `<button class="btn" data-paper-part="${p.number}" aria-pressed="${p.number === currentPart}">${reading ? "Passage" : "Part"} ${p.number}</button>`).join("")}</div>${reading ? examToolbar() : ""}</div>
+      <div class="re-spread${reading ? "" : " re-audio-spread"}"${reading ? " data-exam-split" : ""}>${reading ? readingPane + examSeparator() : audioPane}
       <section class="panel re-questions">${groups.map(g => groupHtml(g, questions)).join("")}</section></div>
       <footer class="panel re-nav"><h2>题号导航</h2><div class="re-jumps">${jump}</div><div class="re-actions">
       ${!submitted() ? submitButton : ""}
@@ -212,7 +209,7 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
       };
       audio.onplay = () => narrator?.stop();
     }
-    updateProgress(); timerTick();
+    tools.refresh(); updateProgress(); timerTick();
   }
   function updateProgress() {
     const count = currentQuestions().filter(q => responses()[q.number]?.trim()).length;
@@ -227,25 +224,8 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
     target?.scrollIntoView({block:"center"});
     target?.querySelector("[data-re-option]:not(:disabled), [data-paper-answer]:not([type=hidden]):not(:disabled)")?.focus({preventScroll:true});
   }
-  function updateMarks(ranges) {
-    store({marks:{...record.marks,[currentPart]:ranges}});
-    const pane = root.querySelector("[data-re-passage-text]");
-    pane.innerHTML = passageHtml(paper.parts.find(p => p.number === currentPart).text, ranges);
-    lens?.refresh();
-  }
-  function highlight() {
-    const selection = window.getSelection(), pane = root.querySelector("[data-re-passage-text]");
-    if (!selection?.rangeCount || selection.isCollapsed || !pane.contains(selection.anchorNode) || !pane.contains(selection.focusNode)) {
-      status("先在左侧原文中选中需要划线的文字。"); return;
-    }
-    const range = selection.getRangeAt(0), before = range.cloneRange();
-    before.selectNodeContents(pane); before.setEnd(range.startContainer, range.startOffset);
-    const start = before.toString().length, end = start + range.toString().length;
-    updateMarks(mergeRange(record.marks?.[currentPart] || [], start, end)); selection.removeAllRanges();
-  }
-  root.onmousedown = event => { if (event.target.closest("[data-re-mark]")) event.preventDefault(); };
   root.onclick = event => {
-    const b = event.target.closest("button,mark");
+    const b = event.target.closest("button");
     if (!b) return;
     if (b.hasAttribute("data-paper-export")) {
       downloadPaperProgress(book.id,info.number,skill,paper,record).catch(() => status("未能导出进度文件。")); return;
@@ -259,11 +239,6 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
     else if (b.hasAttribute("data-paper-save-errors")) saveErrors();
     else if (b.hasAttribute("data-paper-original")) { store({showOriginal:true}); draw(); }
     else if (b.hasAttribute("data-paper-read")) narrator?.read(paper.parts.find(p => p.number === currentPart).audioscript);
-    else if (b.hasAttribute("data-re-font")) {
-      const size = Math.min(27, Math.max(14,(record.font || 17) + 2 * Number(b.dataset.reFont)));
-      store({font:size}); root.querySelector("[data-re-passage-text]").style.fontSize = size + "px";
-    } else if (b.hasAttribute("data-re-mark")) highlight();
-    else if (b.hasAttribute("data-re-unmark")) updateMarks((record.marks?.[currentPart] || []).filter(([lo]) => lo !== +b.dataset.reUnmark));
   };
   function writeAnswers(patch) {
     store({[retrying() ? "retryResponses" : "responses"]:{...responses(), ...patch}});
@@ -292,6 +267,7 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
       patch[numbers[i]] = field.value;
     });
     group.querySelectorAll("[data-re-option]").forEach(option => option.setAttribute("aria-pressed", String(selection.includes(option.dataset.reOption))));
+    tools.selectOption(group.dataset.reMembers,key);
     const count = group.closest(".re-multiple")?.querySelector("[data-re-count]");
     if (count) count.textContent = `请选择 ${limit} 项 · 已选 ${selection.length} 项`;
     writeAnswers(patch);
@@ -310,7 +286,8 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
       try {
         const data = await readPaperProgress(file,book.id,info.number,skill,paper);
         if (!root.isConnected) return;
-        const {patch,added,regrade} = mergePaperProgress(record,data,paper.questions);
+        const {patch,added,regrade} = mergePaperProgress(record,data,paper);
+        highlights = patch.highlights;
         store(patch); draw(); root.querySelector("[data-paper-transfer]").open = true;
         status(`已补入 ${added} 道作答并合并划线。${regrade ? "已按本卷官方答案重新判分。" : ""}`);
       } catch (error) { input.value = ""; status(error.message || "进度文件无效。"); }
@@ -340,6 +317,6 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
   const timer = window.setInterval(timerTick, 1000);
   return () => {
     window.removeEventListener("remotesync", refreshHistory);
-    clearInterval(timer); stopAudio(); stopVocab?.(); lens?.();
+    clearInterval(timer); stopAudio(); stopVocab?.(); lens?.(); tools.destroy();
   };
 }

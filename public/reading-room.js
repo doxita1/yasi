@@ -13,6 +13,10 @@ import { cleanAnswer } from "./mock-format.js";
 import { accountFetch } from "./account-request.js";
 import { mountTedReadingStudy, tedReadingInfo } from "./reading-ted-room.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
+import {
+  examClearHighlights, examOption, examSeparator, examToolbar, mountExamTools,
+  normalizeHighlights, renderHighlights,
+} from "./exam-tools.js";
 
 const allQuestions = (set) =>
   set.groups.flatMap((g) => g.questions.map((q) => ({ ...q, group: g })));
@@ -61,30 +65,17 @@ export function evaluateReading(question, value) {
         : "判断与原文证据不一致",
   };
 }
-function marked(text, parts, evidence) {
-  const ranges = parts
-    .flatMap((part) => {
-      const start = text.indexOf(part);
-      return part && start >= 0 ? [[start, start + part.length]] : [];
-    })
-    .sort((a, b) => a[0] - b[0]);
-  function withNotes(from, to) {
-    let cursor = from, html = "";
-    for (const [start, end] of ranges) {
-      const left = Math.max(cursor, start), right = Math.min(to, end);
-      if (left >= right) continue;
-      html += esc(text.slice(cursor, left)) +
-        "<mark>" + esc(text.slice(left, right)) + "</mark>";
-      cursor = right;
-    }
-    return html + esc(text.slice(cursor, to));
-  }
-  const start = evidence ? text.indexOf(evidence) : -1;
-  if (start === -1) return withNotes(0, text.length);
-  // A learner's earlier markings may cover part or all of this sentence.
-  return withNotes(0, start) +
-    '<mark id="reading-evidence" tabindex="-1">' + esc(evidence) + "</mark>" +
-    withNotes(start + evidence.length, text.length);
+function readingHighlights(attempt, paragraphs) {
+  // The original reading room saved phrases per paragraph and marked their first occurrence.
+  const notes = Array.isArray(attempt.highlights) ? normalizeHighlights(attempt.highlights) : null;
+  return paragraphs.flatMap(({ label, text }) => {
+    const entries = notes ?? normalizeHighlights(attempt.marks?.[label]);
+    return entries.flatMap(mark => {
+      if (mark.scope != null && mark.scope !== label) return [];
+      const start = mark.start ?? text.indexOf(mark.text);
+      return start >= 0 && text.startsWith(mark.text, start) ? [{ ...mark, scope: label, start }] : [];
+    });
+  });
 }
 
 function readingCard(set, { latest, scored }) {
@@ -226,6 +217,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
   if (/^q\d+$/.test(question || ""))
     index = Math.min(total - 1, Math.max(0, Number(question.slice(1)) - 1));
   const by = (sel) => container.querySelector(sel);
+  let highlights = readingHighlights(a, set.paragraphs);
   function save(patch = {}) {
     a = saveAttempt(key, {
       ...a,
@@ -237,6 +229,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
       track: set.track,
       elapsedSeconds: elapsed,
       itemIndex: index,
+      highlights,
       ...patch,
     });
   }
@@ -306,11 +299,18 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
     );
     render(true);
   }
+  function paragraphText(paragraph) {
+    return renderHighlights(paragraph.text, highlights, {
+      scope: paragraph.label,
+      evidence: a.completed && paragraph.label === qs[index].paragraph ? qs[index].evidence : "",
+    });
+  }
   function passage() {
     return (
-      '<section class="readPaper panel"><div class="readTop"><b>阅读原文</b><span>' +
+      '<section class="readPaper panel"><div class="readTop"><b>阅读原文 <span>' +
       set.wordCount +
-      ' 词</span></div><div class="readArticle" data-passage><span class="roundNum">' +
+      ' 词</span></b><div class="examPassageActions">' + examClearHighlights() +
+      vocabLensToggle() + '</div></div><div class="readArticle" data-passage><span class="roundNum">' +
       (set.track === "general" ? "GENERAL TRAINING" : "ACADEMIC READING") +
       '</span><h2 lang="en">' +
       esc(set.title) +
@@ -322,18 +322,14 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
             esc(p.label) +
             '"><b>' +
             esc(p.label) +
-            '</b><p lang="en">' +
-            marked(
-              p.text,
-              a.marks?.[p.label] || [],
-              a.completed && p.label === qs[index].paragraph ? qs[index].evidence : "",
-            ) +
+            '</b><p lang="en" data-exam-par="' + esc(p.label) + '">' +
+            paragraphText(p) +
             "</p></div>",
         )
         .join("") +
-      '</div><div class="readActions"><button class="pill" data-act="highlight">标记所选文字</button><button class="pill" data-act="clear">清除标记</button>' +
-      (a.completed ? `<button class="pill backToFeedback" data-act="feedback">返回第 ${index + 1} 题解析</button>` : "") +
-      '</div></section>'
+      '</div>' +
+      (a.completed ? `<div class="readActions"><button class="pill backToFeedback" data-act="feedback">返回第 ${index + 1} 题解析</button></div>` : "") +
+      '</section>'
     );
   }
   function reviewSummary() {
@@ -371,7 +367,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
       ? '<div class="ep-options">' +
         opts
           .map(
-            (s) =>
+            (s) => examOption(index, s,
               '<label class="answerRadio"><input type="radio" name="answer" value="' +
               esc(s) +
               '" ' +
@@ -379,7 +375,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
               (a.completed ? "disabled" : "") +
               "><span>" +
               esc(s) +
-              "</span></label>",
+              "</span></label>", { disabled: !!a.completed }),
           )
           .join("") +
         "</div>"
@@ -444,13 +440,25 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
     selector: ".paragraph p, .tedReadParagraph p[lang=en]", paperKey: route, title: set.title,
     beforePlay: () => by("[data-reading-audio]")?.pause(),
   });
+  const desk = mountExamTools(container, {
+    getHighlights: () => highlights,
+    setHighlights(next) {
+      highlights = next;
+      save();
+      container.querySelectorAll(".readArticle [data-exam-par]").forEach((paragraph, i) => {
+        paragraph.innerHTML = paragraphText(set.paragraphs[i]);
+      });
+      lens.refresh();
+      desk.refresh();
+    },
+  });
   function render(followEvidence = false) {
     if (disposed) return;
     stopVocab?.();
     renderPassage(followEvidence);
-    const toolbar = by(".readTop") || by(".tedReadControls");
-    toolbar?.insertAdjacentHTML("beforeend", vocabLensToggle());
+    by(".tedReadControls")?.insertAdjacentHTML("beforeend", vocabLensToggle());
     lens.refresh();
+    desk.refresh();
     container.insertAdjacentHTML("beforeend", renderStudyLinks({
       page: "reading", paperKey: route, text: [set.title, set.subtitle, set.ted?.topic, set.paragraphs[0]?.text].join(" "),
     }));
@@ -476,16 +484,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
     const panel = by("[data-passage]"),
       scroll = panel?.scrollTop || 0;
     container.innerHTML =
-      '<div class="sectionRow"><a class="miniAction" href="#/reading">← 全部阅读</a><div class="inlineBtns"><b data-remaining>' +
-      secondsText(Math.max(0, set.minutes * 60 - elapsed)) +
-      "</b>" +
-      (a.completed
-        ? (set.ted ? '<button class="pill" data-act="study">精读双语与听读</button>' : "") +
-          '<button class="pill" data-act="repeat">重新计时练习</button>'
-        : '<button class="pill" data-act="pause">' +
-          (paused ? "继续计时" : "暂停") +
-          '</button><button class="btn green" data-act="submit">交卷</button>') +
-      '</div></div><header class="pageHead readerHeading"><div><span class="eyebrow">IELTS ' +
+      '<header class="pageHead readerHeading"><div><span class="eyebrow">IELTS ' +
       (set.track === "general" ? "GENERAL" : "ACADEMIC") +
       " · READING</span><h1>" +
       esc(set.title) +
@@ -495,7 +494,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
       total +
       " 题 · " +
       set.minutes +
-      " 分钟</p></div></header><div data-vocab-host></div>" +
+      ' 分钟</p></div><a class="miniAction" href="#/reading">← 全部阅读</a></header><div data-vocab-host></div>' +
       reviewSummary() +
       (confirmSubmit
         ? '<div class="submitBanner">已答 ' +
@@ -504,14 +503,26 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
           total +
           ' 题，空题将计为未答。<button class="btn green" data-act="confirm">确认交卷</button><button class="pill" data-act="cancel">继续检查</button></div>'
         : "") +
+      '<div class="sectionRow readingDeskBar">' + examToolbar() +
+      '<div class="inlineBtns"><b data-remaining aria-label="剩余时间">' +
+      secondsText(Math.max(0, set.minutes * 60 - elapsed)) +
+      "</b>" +
+      (a.completed
+        ? (set.ted ? '<button class="pill" data-act="study">精读双语与听读</button>' : "") +
+          '<button class="pill" data-act="repeat">重新计时练习</button>'
+        : '<button class="pill" data-act="pause">' +
+          (paused ? "继续计时" : "暂停") +
+          '</button><button class="btn green" data-act="submit">交卷</button>') +
+      '</div></div>' +
       '<div class="mobileReadTabs"><button class="pill ' +
       (tab === "passage" ? "active" : "") +
       '" data-tab="passage">阅读原文</button><button class="pill ' +
       (tab === "questions" ? "active" : "") +
-      '" data-tab="questions">答题与解析</button></div><div class="readSplit" data-tab="' +
+      '" data-tab="questions">答题与解析</button></div><div class="readSplit" data-exam-split data-tab="' +
       tab +
       '">' +
       passage() +
+      examSeparator() +
       '<div class="readSide">' +
       questionPanel() +
       '<section class="panel numberPanel"><div class="sectionRow"><b>答题卡</b><span class="mutedRow" data-count>' +
@@ -627,34 +638,6 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
         render();
         by('[data-act="locate"]')?.focus();
         break;
-      case "highlight": {
-        const sel = window.getSelection();
-        const para = sel?.anchorNode?.parentElement?.closest("[data-par]"),
-          part = sel?.toString().trim().slice(0, 800);
-        if (
-          !para ||
-          !container.contains(para) ||
-          !part ||
-          !para.textContent.includes(part)
-        ) {
-          el.textContent = "请先在一个段落内选中文字";
-          return;
-        }
-        const k = para.dataset.par;
-        save({
-          marks: {
-            ...a.marks,
-            [k]: [...new Set([...(a.marks?.[k] || []), part])].slice(-25),
-          },
-        });
-        sel.removeAllRanges();
-        render();
-        break;
-      }
-      case "clear":
-        save({ marks: {} });
-        render();
-        break;
       case "wrong": {
         const misses = qs.map((_, i) => i).filter((i) => !a.answers[i].correct);
         if (misses.length) select(misses.find((i) => i > index) ?? misses[0]);
@@ -665,6 +648,8 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
         key = "reading:" + set.id + ":" + crypto.randomUUID();
         history.replaceState(null, "", "#/" + route);
         a = {};
+        highlights = [];
+        desk.reset();
         index = 0;
         elapsed = 0;
         remainder = 0;
@@ -725,10 +710,6 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
     lastTick = Date.now();
     if (document.hidden) away();
   };
-  const keepSelection = (e) => {
-    if (e.target.closest("[data-act=highlight]")) e.preventDefault();
-  };
-  container.addEventListener("mousedown", keepSelection);
   document.addEventListener("visibilitychange", visible);
   window.addEventListener("pagehide", away);
   container.addEventListener("click", click);
@@ -739,12 +720,12 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
     away();
     disposed = true;
     lens();
+    desk.destroy();
     stopVocab?.();
     stopStudy?.();
     clearInterval(timer);
     container.removeEventListener("click", click);
     container.removeEventListener("input", input);
-    container.removeEventListener("mousedown", keepSelection);
     document.removeEventListener("visibilitychange", visible);
     window.removeEventListener("pagehide", away);
   };

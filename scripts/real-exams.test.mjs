@@ -7,11 +7,39 @@ import http from "node:http";
 import { withIsolatedPreview } from "./exam-level-browser.mjs";
 import { verifyRealExams } from "./verify-real-exams.mjs";
 import { answerVariants, gradeExam } from "../public/real-exams-grader.js";
+import { paperProgressSnapshot, readPaperProgress, mergePaperProgress } from "../public/real-exams-transfer.js";
 import { referenceBand } from "../public/real-exams-results.js";
 import { verifyProductiveSource } from "./real-exam-productive-source.mjs";
 
 const read = name => JSON.parse(readFileSync(new URL("../public/real-exams/"+name+".json",import.meta.url),"utf8"));
 const internal = name => JSON.parse(readFileSync(new URL("./real-exam-" + name + ".json", import.meta.url), "utf8"));
+test("Cambridge progress migration keeps absolute offsets, colors and the target's existing answers", async () => {
+  const text = "First note.\n\nNext paragraph.";
+  const paper = {parts:[{number:1,text}], questions:[{number:1,answer:"yes"}]};
+  const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([[1,text]])));
+  const payload = {format:"ielts-studio-pastpaper",version:1,bookId:"cam17-a",testNo:1,skill:"reading",
+    passages:Buffer.from(digest).toString("hex"),responses:{1:"yes"},submitted:true,marks:{1:[[13,17]]}};
+  const readImport = data => readPaperProgress(new Blob([JSON.stringify(data)]),"cam17-a",1,"reading",paper);
+  const legacy = await readImport(payload);
+  assert.deepEqual(legacy.highlights,[{scope:"1",start:13,text:"Next",color:"yellow"}]);
+  assert.equal(mergePaperProgress({},legacy,paper).patch.score,1);
+  const colored = await readImport({...payload,colors:{1:["pink"]}});
+  const target = {marks:{1:[[0,5]]}, responses:{1:"no"}};
+  const {patch,regrade} = mergePaperProgress(target,colored,paper);
+  assert.equal(regrade,false);
+  assert.equal(patch.responses[1],"no");
+  assert.deepEqual(patch.highlights.toSorted((a,b) => a.start-b.start),[
+    {scope:"1",start:0,text:"First",color:"yellow"}, {scope:"1",start:13,text:"Next",color:"pink"},
+  ]);
+  assert.deepEqual(mergePaperProgress(patch,colored,paper).patch.highlights,patch.highlights);
+  const oldExport = await paperProgressSnapshot("cam17-a",1,"reading",paper,{marks:payload.marks});
+  assert.deepEqual(oldExport.marks,payload.marks);
+  assert.equal(Object.hasOwn(oldExport,"colors"),false);
+  const newExport = await paperProgressSnapshot("cam17-a",1,"reading",paper,patch);
+  assert.deepEqual((await readImport(newExport)).highlights,patch.highlights);
+  assert.equal((await readImport(newExport)).responses[1],"no");
+  await assert.rejects(readImport({...payload,colors:{1:["red"]}}),/高亮颜色/);
+});
 test("full-paper IDP thresholds distinguish listening, Academic reading and General reading", () => {
   assert.deepEqual([32,33,35,39,40].map(n => referenceBand(n,"reading","A")),
     ["Band 7.0","Band 7.5","Band 8.0","Band 9.0","Band 9.0"]);

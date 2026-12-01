@@ -1,4 +1,5 @@
 import { esc } from "./icons.js";
+import { examOption } from "./exam-tools.js";
 import { gapPattern, graphic, nativeText, originScan } from "./real-exams-print.js";
 
 const printedRange = /^(?:(?:PART|SECTION)\s+\d+\s+)?Questions?\s+\d+(?:\s*(?:[–—-]|and|to)\s*\d+)?\b\s*/i;
@@ -157,9 +158,16 @@ export function renderObjectiveGroup(g, allRows, {activeRows = allRows, response
   };
   const sharedMulti = allRows.every(q => q.unorderedGroup && q.unorderedGroup === allRows[0].unorderedGroup && q.type !== "fill") || allRows[0].selectionCount > 1;
   function cards(rows, options, count, compact) {
-    const selected = rows.flatMap(q => String(responses[q.number] || "").split(/[\s,;/&]+/)).filter(Boolean);
-    return `<div class="re-option-buttons${compact ? " re-verdict-buttons" : ""}" role="group" aria-label="Q${rows.map(q => q.number).join("、")} 选项" data-re-members="${rows.map(q => q.number).join(",")}" data-re-limit="${count}">
-      ${options.map(({key,text}) => `<button type="button" data-re-option="${esc(key)}" aria-pressed="${selected.includes(key)}"${disabled} lang="en">${text ? `<span class="re-choice-key">${esc(key)}</span><span class="re-choice-text">${esc(text)}</span>` : esc(key)}</button>`).join("")}</div>`;
+    const members = rows.map(q => q.number).join(",");
+    const selected = rows.flatMap(q => {
+      const answer = responses[q.number] || "";
+      return count === 1 ? [answer] : answer.split(/[\s,;/&]+/);
+    });
+    return `<div class="re-option-buttons${compact ? " re-verdict-buttons" : ""}" role="group" aria-label="Q${rows.map(q => q.number).join("、")} 选项" data-re-members="${members}" data-re-limit="${count}">
+      ${options.map(({key,text}) => {
+        const button = `<button type="button" data-re-option="${esc(key)}" aria-pressed="${selected.includes(key)}"${disabled} lang="en">${text ? `<span class="re-choice-key">${esc(key)}</span><span class="re-choice-text">${esc(text)}</span>` : esc(key)}</button>`;
+        return examOption(members, key, button, {disabled: submitted});
+      }).join("")}</div>`;
   }
   function multiple() {
     const q = activeRows[0];

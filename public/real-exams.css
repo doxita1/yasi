@@ -84,7 +84,6 @@
 .re-passage p { margin: 0 0 1.05em; white-space: pre-line; }
 .re-paragraph-label, .re-qnum { display: inline-grid; place-items: center; background: var(--green-soft); color: var(--green); font: 650 .78rem/1 var(--letter); }
 .re-paragraph-label { min-width: 1.75em; min-height: 1.75em; margin-inline-end: .35em; border: 1px solid var(--desk-rule); border-radius: 4px; vertical-align: .12em; }
-.re-passage mark { color: var(--ink); background: var(--highlight); text-decoration: underline; cursor: pointer; }
 .re-spread .re-source > h2, .re-spread .re-listen > h2 { font: 600 clamp(1.45rem,2.2vw,2rem)/1.16 var(--serif); text-wrap: pretty; }
 .re-spread :is(.re-source,.re-listen) > .re-controls { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--desk-rule); }
 .re-group + .re-group { border-top: 2px solid var(--line); margin-top: 24px; padding-top: 20px; }
@@ -127,17 +126,17 @@
 .real-exams .re-inline-question select { width: 6.3em; font: .85rem/1.35 var(--letter); }
 .re-table-scroll .re-inline-question label { display: flex; margin-block: .25em; }
 .re-table-scroll .re-inline-question input { width: 6em; }
-.re-inline-question :focus-visible, .re-option-buttons button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.re-inline-question :focus-visible, .re-option-buttons [data-re-option]:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .re-inline-question .re-feedback { display: inline; margin-inline: .25em; }
 .re-option-buttons { display: grid; gap: 5px; margin: .55rem 0 0; }
-.re-option-buttons button { display: flex; align-items: baseline; gap: .65rem; width: 100%; padding: .5em .7em; text-align: start; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 1.02rem/1.45 var(--serif); }
-.re-option-buttons button:hover:not(:disabled) { border-color: var(--green); }
-.re-option-buttons button[aria-pressed=true] { border-color: var(--green); background: var(--green-soft); }
+.re-option-buttons [data-re-option] { display: flex; align-items: baseline; gap: .65rem; width: 100%; padding: .5em .7em; text-align: start; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 1.02rem/1.45 var(--serif); }
+.re-option-buttons [data-re-option]:hover:not(:disabled) { border-color: var(--green); }
+.re-option-buttons [data-re-option][aria-pressed=true] { border-color: var(--green); background: var(--green-soft); }
 .re-choice-key { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; border: 1px solid var(--desk-rule); border-radius: 4px; font: 650 .79rem var(--letter); color: var(--green); }
-.re-option-buttons button[aria-pressed=true] .re-choice-key, .re-verdict-buttons button[aria-pressed=true] { background: var(--green); color: var(--on-green); }
-.re-option-buttons button:disabled { cursor: default; opacity: 1; }
+.re-option-buttons [data-re-option][aria-pressed=true] .re-choice-key, .re-verdict-buttons [data-re-option][aria-pressed=true] { background: var(--green); color: var(--on-green); }
+.re-option-buttons [data-re-option]:disabled { cursor: default; opacity: 1; }
 .re-verdict-buttons { display: flex; flex-wrap: wrap; padding-left: 2.1rem; }
-.re-verdict-buttons button { width: auto; font: 650 .75rem/1.3 var(--letter); min-height: 32px; }
+.re-verdict-buttons [data-re-option] { width: auto; font: 650 .75rem/1.3 var(--letter); min-height: 32px; }
 .re-choose-count { color: var(--green); font: 600 .85rem var(--letter); margin: .5rem 0; }
 .re-multi-answer:has(.re-feedback) { display: flex; align-items: baseline; gap: .4em; font-size: .85rem; margin-top: .25em; }
 .re-kind-matching { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: .4em; }

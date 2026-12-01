@@ -169,11 +169,13 @@ export function mountVocabLens(root, { selector, paperKey, title, beforePlay }) 
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", w.term + " 词卡");
     const saved = savedPaperWord(w);
+    const highlight = button.closest("mark[data-exam-note]");
     card.innerHTML = `<div class="lens-head"><span>随文词卡</span><button aria-label="关闭词卡" data-lens-close>${icon("close",16)}</button></div>
       <h3 lang="en">${esc(w.term)}</h3><p><i>${esc(wordPartOfSpeech(w))}</i> ${esc(w.gloss)}</p>
       <blockquote lang="en">${esc(w.collocation || w.example)}</blockquote><small data-lens-count>正在读取真题频次…</small>
       <div class="lens-actions"><button type="button" class="pill" data-lens-play>${icon("headphones",15)} 朗读</button>
-      <button type="button" class="pill" data-lens-save ${saved ? "disabled" : ""}>${saved ? "已收复习本" : "加入复习本"}</button></div>
+      <button type="button" class="pill" data-lens-save ${saved ? "disabled" : ""}>${saved ? "已收复习本" : "加入复习本"}</button>
+      ${highlight ? '<button type="button" class="pill" data-lens-highlight>编辑高亮</button>' : ""}</div>
       <a class="miniAction" href="#/words/card/${esc(w.id)}">去单词模块精练 →</a><small role="status"></small>`;
     document.body.append(card);
     position();
@@ -185,6 +187,11 @@ export function mountVocabLens(root, { selector, paperKey, title, beforePlay }) 
     });
     card.onclick = async e => {
       if (e.target.closest("[data-lens-close]")) close(true);
+      if (e.target.closest("[data-lens-highlight]")) {
+        close();
+        highlight.click();
+        return;
+      }
       if (e.target.closest("[data-lens-save]")) {
         savePaperWord(w,paperKey,title);
         const save = card.querySelector("[data-lens-save]");
