@@ -222,6 +222,9 @@ async function benchmark(browser, dist, verify) {
       assert.deepEqual(files.filter(file => file.endsWith(".js")).sort(), [...entries, ...preloads].sort());
       assert.ok(preloads.length <= 1, "Cold navigation should need at most one shared JS chunk");
       const coldScripts = await Promise.all([...entries, ...preloads].map(file => readFile(path.join(site.client, file), "utf8")));
+      assert.ok(["/share-poster.css", "/grammar-cheatsheet.css"].every(file => !files.includes(file)) &&
+        coldScripts.every(js => !js.includes("下载高清 PNG 海报") && !js.includes("data-grammar-pattern")),
+        "Poster rendering and grammar reference cards should load on first use");
       assert.ok(!files.includes("/synonyms-studio.css") && coldScripts.every(js =>
         SYNONYM_GROUPS.every(group => !js.includes(group.note))),
         "The paraphrase bank and stylesheet should load on first use");
@@ -292,7 +295,7 @@ async function benchmark(browser, dist, verify) {
     for (const [route, marker, cached] of [
       ...guideRoutes,
       ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
-      ...(verify ? [["report", "[data-milestone-shelf] [data-milestone]"]] : []),
+      ...(verify ? [["report", ".reportOverview:has([data-share-poster=report]) [data-milestone]"]] : []),
       ["words", ".cw-feature h2"],
       ...(verify ? [
         ["words/starred/flashcards", "[data-fc-term]"],
@@ -327,7 +330,8 @@ async function benchmark(browser, dist, verify) {
       ...listeningRoutes,
       ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
         .map(route => [route, verify && route === "plan" ? "[data-sprint-actions] a" :
-          verify && route === "mocks" ? "[data-mock-certificate] [data-trf-type]" :
+          verify && route === "mocks" ? "[data-mock-certificate]:has([data-share-poster=mock]) [data-trf-type]" :
+          verify && route === "accuracy" ? "[data-grammar-cheatsheet-toggle]" :
           verify && route === "writing" ? "[data-wc-plot]" :
           verify && route === "speaking" ? ".sp-recorder [data-ol=record]" :
           verify && route === "synonyms" ? "[data-syn-card]" :

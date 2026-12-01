@@ -516,7 +516,9 @@ function placementCard(store) {
         return s && s.answered ? `<span>${areas[id]} <b>${Number(s.correct)}/${Number(s.answered)}</b></span>` : `<span>${areas[id]} 待测评</span>`;
       }).join("")}</div>` : ""}</div>
     <div class="reportActions"><a href="${done ? "#/placement/retake" : "#/placement"}">${done ? "重新定级" : "开始定级"} ${icon("arrow", 15)}</a>
-      <button type="button" data-print-report>打印 / 导出 PDF 报告</button></div>
+      <div class="reportExports"><button type="button" data-print-report>打印 / 导出 PDF 报告</button>
+        <button type="button" data-share-poster="report" aria-haspopup="dialog">${icon("layers", 15)}生成学习打卡海报</button></div>
+      <span data-poster-status role="status"></span></div>
     </section>`;
 }
 
@@ -574,6 +576,22 @@ export function bindEvidence(root) {
   let disposed = false;
   const urls = [];
   const handle = async (e) => {
+    const trigger = e.target.closest('[data-share-poster="report"]');
+    if (trigger) {
+      if (trigger.getAttribute("aria-busy") === "true") return;
+      const status = root.querySelector("[data-poster-status]");
+      trigger.setAttribute("aria-busy", "true");
+      status.textContent = "";
+      try {
+        const { openSharePoster } = await import("./share-poster.js");
+        if (!disposed && trigger.isConnected) await openSharePoster({ mode: "report", store: getState(), trigger });
+      } catch {
+        status.textContent = "海报暂时无法打开，请重试。";
+      } finally {
+        trigger.removeAttribute("aria-busy");
+      }
+      return;
+    }
     const jump = e.target.closest("[data-report-jump]");
     if (jump) {
       e.preventDefault();

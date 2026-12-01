@@ -203,6 +203,7 @@ export function certificateHTML(report) {
     </section>
     <footer class="trfFooter"><p>听读按 40 题换算参考 Band。写作与口语单独记录交卷状态。</p>
       <div class="trfActions"><button class="btn green" type="button" data-mock="print-certificate">打印 / 导出模考成绩单</button>
+        <button class="btn" type="button" data-mock="share-poster" data-share-poster="mock" aria-haspopup="dialog">${icon("layers", 15)}生成模考成绩海报</button>
         <button class="btn" type="button" data-mock="copy-certificate">${icon("stack", 15)}复制成绩摘要</button></div>
       <span class="trfStatus" data-trf-status role="status" aria-live="polite"></span></footer>
   </article>`;

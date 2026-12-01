@@ -54,6 +54,13 @@
 }
 .reportActions button { padding: 3px; border: 0; background: transparent; color: var(--hero-text); }
 .reportActions button:hover, .reportActions button:focus-visible { text-decoration: underline; }
+.reportExports { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 12px; }
+.reportExports [data-share-poster] {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+  border: 1px solid var(--hero-rule); border-radius: 6px;
+}
+.reportActions [role="status"]:empty { display: none; }
+.reportActions [role="status"] { font-size: .78rem; }
 .radarPanel, .activityCard { min-width: 0; padding: clamp(17px, 1.65vw, 26px); }
 .radarPanel { display: flex; flex-direction: column; }
 .radarLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(128px, .64fr); gap: 10px; align-items: center; flex: 1; }
@@ -139,7 +146,7 @@
   .placementStamp { flex-basis: 61px; padding-right: 11px; }
   .placementStamp strong { font-size: 2.6rem; }
   .placementFigures { gap: 2px 8px; }
-  .reportActions { display: flex; align-items: center; gap: 15px; width: 100%; }
+  .reportActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 15px; width: 100%; }
   .radarLayout { grid-template-columns: 1fr; gap: 0; }
   .skillRadar { height: 195px; margin: 8px auto 0; }
   .radarReadings { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px 11px; }

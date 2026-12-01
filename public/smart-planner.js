@@ -335,7 +335,7 @@ function collectActivity(state, now, today, formatter) {
   return { byDate, done, completedToday, specialties, stats };
 }
 
-function wordEvidence(review) {
+export function wordEvidence(review) {
   let mastered = 0, open = 0;
   for (const word of bank) {
     const cards = word.reviewKeys.filter((key) => review[key]).map((key) => review[key]);

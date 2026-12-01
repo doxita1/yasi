@@ -746,9 +746,26 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
     }
   }
   async function click(e) {
-    const id = e.target.closest("[data-mock]")?.dataset.mock;
+    const trigger = e.target.closest("[data-mock]");
+    const id = trigger?.dataset.mock;
     if (!id) return;
     if (id === "print-certificate") return window.print();
+    if (id === "share-poster" && certificate) {
+      if (trigger.getAttribute("aria-busy") === "true") return;
+      const status = find("[data-trf-status]");
+      clearTimeout(copyNoticeTimer);
+      status.textContent = "";
+      trigger.setAttribute("aria-busy", "true");
+      try {
+        const { openSharePoster } = await import("./share-poster.js");
+        if (!disposed && trigger.isConnected) await openSharePoster({ mode: "mock", store: getState(), certificate, trigger });
+      } catch {
+        status.textContent = "海报暂时无法打开，请重试。";
+      } finally {
+        trigger.removeAttribute("aria-busy");
+      }
+      return;
+    }
     if (id === "copy-certificate" && certificate) {
       const status = find("[data-trf-status]");
       clearTimeout(copyNoticeTimer);

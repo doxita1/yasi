@@ -1,6 +1,6 @@
 import { renderStudyLinks } from "./study-links.js";
 import { openStudioCoach } from "./studio-tools.js";
-import { esc } from "./icons.js";
+import { esc, icon } from "./icons.js";
 import {
   getState,
   saveAttempt,
@@ -342,7 +342,10 @@ function mountGrammarCatalogue(container) {
   const categories = ["全部", foundation, ...Object.keys(grammarCategories)];
   const status = { completed: "已完成", active: "进行中", new: "未开始" };
   container.innerHTML =
-    '<header class="pageHead"><div><span class="eyebrow">CET-4 → IELTS</span><h1>语法与论证精度</h1><p>从四级第 1 课「五大基本句型」开始，再用雅思图表和议论文练习改稿。</p></div></header>' +
+    '<header class="pageHead" style="flex-wrap:wrap"><div><span class="eyebrow">CET-4 → IELTS</span><h1>语法与论证精度</h1><p>从四级第 1 课「五大基本句型」开始，再用雅思图表和议论文练习改稿。</p></div>' +
+    '<button type="button" class="btn green" data-grammar-cheatsheet-toggle aria-expanded="false" aria-controls="grammar-cheatsheet" aria-label="雅思写作/阅读 12 大高分句型速查卡">' +
+    icon("book", 17) + '12 大高分句型速查卡' + icon("down", 14) + '</button></header>' +
+    '<section id="grammar-cheatsheet" aria-label="雅思写作/阅读 12 大高分句型速查卡" hidden></section>' +
     '<div class="filters" role="group" aria-label="按语法分类筛选">' +
     categories
       .map((category) =>
@@ -352,6 +355,27 @@ function mountGrammarCatalogue(container) {
     '</div><div class="grammarCatalogue" data-grammar-cards></div>';
   const buttons = container.querySelectorAll("[data-grammar-category]");
   const cards = container.querySelector("[data-grammar-cards]");
+  const referenceButton = container.querySelector("[data-grammar-cheatsheet-toggle]");
+  const reference = container.querySelector("#grammar-cheatsheet");
+  let referenceReady;
+
+  async function toggleReference() {
+    const open = referenceButton.getAttribute("aria-expanded") !== "true";
+    referenceButton.setAttribute("aria-expanded", String(open));
+    if (!open) {
+      reference.hidden = true;
+      return;
+    }
+    try {
+      referenceReady ??= import("./grammar-cheatsheet.js")
+        .then(module => module.mountGrammarCheatsheet(reference, referenceButton));
+      await referenceReady;
+    } catch {
+      referenceReady = undefined;
+      reference.textContent = "速查卡暂未载入，请收起后再试一次。";
+    }
+    if (referenceButton.getAttribute("aria-expanded") === "true") reference.hidden = false;
+  }
 
   function show(category) {
     for (const button of buttons) {
@@ -394,8 +418,12 @@ function mountGrammarCatalogue(container) {
     if (button) show(button.dataset.grammarCategory);
   }
   show("全部");
+  referenceButton.addEventListener("click", toggleReference);
   container.addEventListener("click", filter);
-  return () => container.removeEventListener("click", filter);
+  return () => {
+    referenceButton.removeEventListener("click", toggleReference);
+    container.removeEventListener("click", filter);
+  };
 }
 
 function microLessonHtml(lesson) {

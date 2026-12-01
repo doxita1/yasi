@@ -43,6 +43,10 @@ function badge(id, title, studio, symbol, hint, count, target, unit) {
 }
 
 export function evaluateMilestones(store = {}, now = Infinity) {
+  return summarizeMilestones(store, now).milestones;
+}
+
+export function summarizeMilestones(store = {}, now = Infinity) {
   const cutoff = now === Infinity ? Infinity : +new Date(now);
   const lastDay = now === Infinity ? "9999-12-31" : dateLabel(now);
   const eligible = at => !at || (dateLabel(at) === at ? at <= lastDay : +new Date(at) <= cutoff);
@@ -143,7 +147,7 @@ export function evaluateMilestones(store = {}, now = Infinity) {
       mark(s.endsAt);
   }
   const setsLead = listening.size / 3 > blindCount / 10;
-  return [
+  const milestones = [
     badge("placement", "定级启程", "placement", "compass", "完成一次 5 分钟定级", Number(placement), 1, "次"),
     badge("flashcards", "闪卡初成", "words", "stack", "完成一轮闪卡或复习 15 词",
       flashRound ? 1 : reviewed.size, flashRound ? 1 : 15, flashRound ? "轮" : "词"),
@@ -155,4 +159,5 @@ export function evaluateMilestones(store = {}, now = Infinity) {
     badge("writing", "二稿打磨", "writing", "pen", "提交初稿与修改稿", Number(writing), 1, "篇"),
     badge("mock", "考场实战", "mocks", "flag", "交卷一科全真模考", Number(mock), 1, "科"),
   ];
+  return { milestones, practisedWords: core.size, completedReadings: readings.size + paperTexts };
 }
