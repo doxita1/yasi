@@ -52,8 +52,8 @@
   background: var(--surface-2);
 }
 .tr-feedback progress::-webkit-progress-bar { background: var(--surface-2); }
-.tr-feedback progress::-webkit-progress-value { background: var(--green); }
-.tr-feedback progress::-moz-progress-bar { background: var(--green); }
+.tr-feedback progress::-webkit-progress-value { background: var(--progress-fill, var(--green)); }
+.tr-feedback progress::-moz-progress-bar { background: var(--progress-fill, var(--green)); }
 .tr-feedback .studio-note { font-size: .83rem; }
 .tr-marked { white-space: pre-wrap; }
 .tr-marked mark {

@@ -94,7 +94,11 @@ export function mountStudyToolbar(root) {
   }
   function renderTheme() {
     const { theme } = getAppearance();
-    themeButton.innerHTML = icon(({ paper: "sun", mint: "leaf", night: "moon", oxford: "book", blossom: "leaf", midnight: "moon" })[theme], 18);
+    const themeIcon = {
+      paper: "sun", mint: "leaf", night: "moon", oxford: "book", blossom: "leaf", midnight: "moon",
+      miku: "spark", "miku-night": "headphones",
+    };
+    themeButton.innerHTML = icon(themeIcon[theme], 18);
     themeButton.title = "切换护眼主题（当前：" + THEME_LABELS[theme] + "）";
     themeButton.setAttribute("aria-label", themeButton.title);
   }

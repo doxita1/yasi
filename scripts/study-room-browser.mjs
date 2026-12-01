@@ -63,8 +63,8 @@ async function verifyWallpaperStudio(page, base) {
   await panel.getByRole("link", { name: /全部外观设置/ }).click();
   const settings = page.locator(".appearanceCard");
   await settings.waitFor();
-  assert.equal(await settings.locator("[data-value]").count(), 6);
-  assert.equal(await settings.locator("[data-wallpaper-choice]").count(), 8);
+  assert.equal(await settings.locator("[data-value]").count(), Object.keys(THEME_LABELS).length);
+  assert.equal(await settings.locator("[data-wallpaper-choice]").count(), Object.keys(WALLPAPERS).length);
   assert.equal(await backdrop(), "none");
   await checkThemeLayouts(page);
   await settings.locator("[data-value=blossom]").click();

@@ -157,6 +157,7 @@
   background: rgb(11 22 16 / 46%);
   backdrop-filter: blur(3px);
 }
+:is([data-theme="miku"], [data-theme="miku-night"]) .st-search::backdrop { background: var(--scrim); }
 .st-dialog-inner {
   display: flex;
   flex-direction: column;

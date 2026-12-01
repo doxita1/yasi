@@ -25,8 +25,8 @@
   overflow: hidden; color: var(--green); background: var(--surface-2);
 }
 .re-progress-strip progress::-webkit-progress-bar { background: var(--surface-2); }
-.re-progress-strip progress::-webkit-progress-value { background: var(--green); }
-.re-progress-strip progress::-moz-progress-bar { background: var(--green); }
+.re-progress-strip progress::-webkit-progress-value { background: var(--progress-fill, var(--green)); }
+.re-progress-strip progress::-moz-progress-bar { background: var(--progress-fill, var(--green)); }
 @media (max-width: 560px) {
   .re-progress-strip { grid-template-columns: 1fr; }
 }
@@ -173,7 +173,7 @@
 .re-graphic .re-figure { margin: 0 auto; }
 .re-graphic .re-figure + .re-figure { margin-top: 8px; }
 .re-graphic img { border-radius: 4px; filter: sepia(.09); }
-:is([data-theme=night],[data-theme=midnight]) .real-exams .re-figure img { filter: brightness(.77) contrast(.92) sepia(.12); }
+:is([data-theme=night],[data-theme=midnight],[data-theme="miku-night"]) .real-exams .re-figure img { filter: brightness(.77) contrast(.92) sepia(.12); }
 .re-origin-scan { margin: 10px 0 0; }
 .real-exams .re-origin-scan > summary { color: var(--muted); font: 500 .78rem/1.7 var(--letter); }
 .re-archive > .re-copy { max-width: 72ch; margin: 18px 0; }

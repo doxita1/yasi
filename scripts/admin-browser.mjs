@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { THEME_LABELS } from "../public/theme.js";
 import { withIsolatedPreview } from "./exam-level-browser.mjs";
 const shots = fileURLToPath(
   new URL("../.local/wave25-shots/", import.meta.url),
@@ -118,14 +119,7 @@ try {
     await theme("paper");
     await capture("admin-whitelist-paper.png");
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const skin of [
-      "mint",
-      "oxford",
-      "blossom",
-      "night",
-      "midnight",
-      "paper",
-    ]) {
+    for (const skin of Object.keys(THEME_LABELS)) {
       await theme(skin);
       assert.ok(
         await page.evaluate(
@@ -133,6 +127,7 @@ try {
         ),
       );
     }
+    await theme("paper");
     await capture("admin-mobile-whitelist.png");
     const settings = page.locator("[data-form=settings]");
     await settings.locator("select").selectOption("on");

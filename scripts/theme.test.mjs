@@ -3,8 +3,9 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { getState } from "../public/sync.js";
+import { THEME_LABELS } from "../public/theme.js";
 
-test("six themes cycle, persist and restore synced preferences, while wallpaper bytes stay on this device", async (t) => {
+test("all themes cycle, persist and restore synced preferences, while wallpaper bytes stay on this device", async (t) => {
   const records = new Map();
   let customReads = 0;
   const storage = {
@@ -47,7 +48,7 @@ test("six themes cycle, persist and restore synced preferences, while wallpaper 
   assert.deepEqual(reloaded.getAppearance(), expected);
   reloaded.setAppearance({ theme: "invalid", font: {}, density: null });
   assert.deepEqual(reloaded.getAppearance(), expected);
-  for (const theme of ["oxford", "blossom", "midnight", "paper"]) assert.equal(reloaded.cycleTheme().theme, theme);
+  for (const theme of ["oxford", "blossom", "midnight", "miku", "miku-night", "paper"]) assert.equal(reloaded.cycleTheme().theme, theme);
   const remote = reloaded.syncAppearance({ appearance: { theme: "mint", font: "normal" } });
   assert.deepEqual(remote, { ...defaults, theme: "mint", density: "relaxed" });
   assert.deepEqual(changed.at(-1), remote);
@@ -56,7 +57,10 @@ test("six themes cycle, persist and restore synced preferences, while wallpaper 
   assert.equal(changed.length, count);
   const themeIds = Object.keys(reloaded.THEME_LABELS);
   const wallpaperIds = Object.keys(reloaded.WALLPAPER_LABELS);
-  assert.deepEqual(wallpaperIds, ["london", "oxford-library", "cambridge-river", "kyoto-desk", "nordic-lake", "ink-mist", "minimal", "custom"]);
+  assert.deepEqual(wallpaperIds, ["london", "oxford-library", "cambridge-river", "kyoto-desk", "nordic-lake", "ink-mist", "miku-stage", "minimal", "custom"]);
+  assert.deepEqual(reloaded.WALLPAPERS["miku-stage"], {
+    label: "苍翠电音天台", url: "/assets/wallpapers/miku-stage.webp", objectPosition: "78% 52%",
+  });
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   const script = html.match(/<script>([\s\S]+?)<\/script>/)[1];
   function checkFirstPaint() {
@@ -109,8 +113,9 @@ test("reading, badge, cover, button, focus and hero palettes meet their WCAG con
       .map(c => c <= 0.04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
     return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
   }
-  for (const theme of ["paper", "mint", "night", "oxford", "blossom", "midnight"]) {
+  for (const theme of Object.keys(THEME_LABELS)) {
     const overrides = css.match(new RegExp(':root\\[data-theme="' + theme + '"\\] \\{([^}]+)'));
+    if (theme !== "paper") assert.ok(overrides, "Missing color palette for " + theme);
     const colors = { ...defaults, ...readColors(overrides?.[1] || "") };
     function check(fg, bg, minimum = 4.5) {
       const values = [luminance(colors[fg]), luminance(colors[bg])].sort((a,b) => b-a);

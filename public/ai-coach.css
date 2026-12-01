@@ -429,11 +429,11 @@
   background: var(--surface-2);
 }
 .ai-scores progress::-webkit-progress-value {
-  background: var(--green);
+  background: var(--progress-fill, var(--green));
   border-radius: 1rem;
 }
 .ai-scores progress::-moz-progress-bar {
-  background: var(--green);
+  background: var(--progress-fill, var(--green));
 }
 .ai-phrase {
   display: flex;

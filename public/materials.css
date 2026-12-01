@@ -33,6 +33,9 @@
 }
 .matActions, .matBadges, .matCardTags, .matKeywords, .matCategories { flex-wrap: wrap; }
 .matHero .matHeroPrimary { color: var(--hero-bg); background: var(--hero-button); border-color: transparent; font-weight: 700; }
+:is([data-theme="miku"], [data-theme="miku-night"]) .matHero .matHeroPrimary {
+  color: var(--on-green); background: var(--green); border-color: var(--miku-teal);
+}
 .matHeroGuide { padding: .65em .8em; background: var(--hero-bg); border: 1px solid var(--hero-rule); color: var(--hero-text); border-radius: 8px; font-size: .8125rem; }
 .matHero :is(a,button):focus-visible { outline-color: var(--hero-text); }
 .matMastery {
@@ -51,8 +54,8 @@
 .matHero progress, .matCard progress { display: block; appearance: none; border: 0; overflow: hidden; border-radius: 20px; height: 4px; background: var(--surface-2); color: var(--green); }
 .matHero progress { width: 100%; margin: 15px 0 13px; }
 .matHero progress::-webkit-progress-bar, .matCard progress::-webkit-progress-bar { background: var(--surface-2); }
-.matHero progress::-webkit-progress-value, .matCard progress::-webkit-progress-value { background: var(--green); }
-.matHero progress::-moz-progress-bar, .matCard progress::-moz-progress-bar { background: var(--green); }
+.matHero progress::-webkit-progress-value, .matCard progress::-webkit-progress-value { background: var(--progress-fill, var(--green)); }
+.matHero progress::-moz-progress-bar, .matCard progress::-moz-progress-bar { background: var(--progress-fill, var(--green)); }
 .matLevelProgress { display: flex; flex-wrap: wrap; gap: 5px; font-size: .69rem; color: var(--muted); }
 .matLevelProgress span { white-space: nowrap; padding: 2px 6px; border-radius: 4px; background: var(--surface-2); }
 .matLevelProgress b { color: var(--ink); font-weight: 600; }

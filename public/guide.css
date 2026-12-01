@@ -12,6 +12,11 @@
   --guide-error: #f1aca6;
   --guide-correct: #96d8b3;
 }
+:is([data-theme="miku"], [data-theme="miku-night"]) .guide {
+  --guide-error: var(--clay-ink);
+  --guide-correct: var(--green);
+  --guide-progress-track: color-mix(in srgb, var(--hero-rule) 38%, var(--hero-bg));
+}
 .guide h1, .guide h2, .guide h3, .guide h4, .guide h5, .guide p,
 .guide ul, .guide ol, .guide dl, .guide dd { margin: 0; }
 .guide h1, .guide h2, .guide h3, .guide h4 { font-family: var(--serif); }
@@ -93,6 +98,11 @@
   background: var(--hero-button);
   color: var(--hero-bg);
 }
+:is([data-theme="miku"], [data-theme="miku-night"]) .guideCoverActions a:first-child {
+  border-color: var(--miku-teal);
+  background: var(--green);
+  color: var(--on-green);
+}
 .guideCover a:focus-visible { outline-color: var(--hero-text); }
 .guideCoverProgress {
   display: inline-flex;
@@ -111,11 +121,11 @@
   appearance: none;
   border: 0;
   border-radius: 8px;
-  background: var(--hero-rule);
+  background: var(--guide-progress-track, var(--hero-rule));
 }
-.guideCoverProgress progress::-webkit-progress-bar { background: var(--hero-rule); }
-.guideCoverProgress progress::-webkit-progress-value { background: var(--hero-button); }
-.guideCoverProgress progress::-moz-progress-bar { background: var(--hero-button); }
+.guideCoverProgress progress::-webkit-progress-bar { background: var(--guide-progress-track, var(--hero-rule)); }
+.guideCoverProgress progress::-webkit-progress-value { background: var(--miku-gradient, var(--hero-button)); }
+.guideCoverProgress progress::-moz-progress-bar { background: var(--miku-gradient, var(--hero-button)); }
 .guideNav {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

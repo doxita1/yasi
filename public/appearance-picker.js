@@ -7,6 +7,7 @@ import {
 const descriptions = {
   paper: "暖米纸面 · 英伦墨绿", mint: "青绿纸面 · 柔和低眩光", night: "深林墨黑 · 温和夜读",
   oxford: "蓝灰浅纸 · 学术靛蓝", blossom: "柔雾暖杏 · 绯樱酒红", midnight: "午夜靛蓝 · 暖金星光",
+  miku: "二次元清透青绿 · 樱粉光点", "miku-night": "暗夜电音舞台 · 苍翠霓虹",
 };
 
 function themeCards(compact) {
@@ -35,7 +36,10 @@ export function renderAppearancePicker({ compact = false } = {}) {
       <div><small>版面预览 · <span data-preview-theme></span></small><p lang="en">Each time we return to a familiar passage, we notice something new.</p></div>
     </div>`}
     <section class="appearanceWalls" aria-label="主页壁纸与氛围">
-      <h3 class="appearanceSubhead">${compact ? "主页壁纸" : "主页壁纸与氛围"}</h3>
+      <div class="appearanceWallHeading">
+        <h3 class="appearanceSubhead">${compact ? "主页壁纸" : "主页壁纸与氛围"}</h3>
+        <button type="button" class="wallPair" data-wallpaper-pair="miku-stage" hidden>${icon("spark", 14)} <span></span></button>
+      </div>
       <div class="wallChoices" role="group" aria-label="主页壁纸">${wallpaperCards()}</div>
       <div class="wallCustomActions">
         <label class="wallUpload">${icon("layers", 15)} 上传自定义壁纸<input type="file" data-wallpaper-upload accept="image/jpeg,image/png,image/webp"></label>
@@ -52,11 +56,16 @@ export function renderAppearancePicker({ compact = false } = {}) {
 export function bindAppearancePicker(container) {
   const picker = container.querySelector(".appearancePicker");
   const file = picker.querySelector("[data-wallpaper-upload]");
+  const pair = picker.querySelector("[data-wallpaper-pair]");
   const status = picker.querySelector("[data-wallpaper-status]");
   let revision = 0;
   function refresh() {
     const { theme, wallpaper, wallpaperMode } = getAppearance();
     const custom = getCustomWallpaper();
+    const paired = wallpaper === pair.dataset.wallpaperPair;
+    pair.hidden = theme !== "miku" && theme !== "miku-night";
+    pair.setAttribute("aria-disabled", String(paired));
+    pair.lastElementChild.textContent = (paired ? "已搭配" : "搭配") + WALLPAPERS[pair.dataset.wallpaperPair].label;
     picker.querySelectorAll("[data-value]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === theme)));
     picker.querySelectorAll("[data-wallpaper-choice]").forEach(b => b.setAttribute("aria-pressed",
       String(b.dataset.wallpaperChoice === (wallpaper === "custom" && !custom ? "london" : wallpaper))));
@@ -71,14 +80,16 @@ export function bindAppearancePicker(container) {
   }
   function click(event) {
     const button = event.target.closest("button");
-    if (!button) return;
+    if (!button || button.getAttribute("aria-disabled") === "true") return;
     status.textContent = "";
     if (button.dataset.value) setAppearance({ theme: button.dataset.value });
     if (button.dataset.wallpaperModeChoice) setAppearance({ wallpaperMode: button.dataset.wallpaperModeChoice });
-    if (button.dataset.wallpaperChoice) {
+    const wallpaper = button.dataset.wallpaperChoice || button.dataset.wallpaperPair;
+    if (wallpaper) {
       revision++;
-      if (button.dataset.wallpaperChoice === "custom" && !getCustomWallpaper()) file.click();
-      else setAppearance({ wallpaper: button.dataset.wallpaperChoice });
+      if (wallpaper === "custom" && !getCustomWallpaper()) file.click();
+      else setAppearance({ wallpaper });
+      if (button === pair) status.textContent = "已搭配" + WALLPAPERS[wallpaper].label + "。";
     }
     if (button.hasAttribute("data-wallpaper-clear")) {
       revision++;

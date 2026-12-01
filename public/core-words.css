@@ -132,8 +132,8 @@
   background: var(--line);
 }
 .cw-topic progress::-webkit-progress-bar { background: var(--line); }
-.cw-topic progress::-webkit-progress-value { background: var(--green); }
-.cw-topic progress::-moz-progress-bar { background: var(--green); }
+.cw-topic progress::-webkit-progress-value { background: var(--progress-fill, var(--green)); }
+.cw-topic progress::-moz-progress-bar { background: var(--progress-fill, var(--green)); }
 .cw-entry {
   display: grid;
   gap: 6px;

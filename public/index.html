@@ -8,12 +8,18 @@
       try {
         const saved = JSON.parse(localStorage.getItem("ielts.appearance") || "{}");
         const root = document.documentElement.dataset;
-        const colors = { paper: "#F2EDE3", mint: "#E6EFE8", night: "#101714", oxford: "#EEF2F7", blossom: "#F6EFEA", midnight: "#0E1420" };
+        const colors = {
+          paper: "#F2EDE3", mint: "#E6EFE8", night: "#101714", oxford: "#EEF2F7",
+          blossom: "#F6EFEA", midnight: "#0E1420", miku: "#EDFBF9", "miku-night": "#0B1221",
+        };
         if (Object.hasOwn(colors, saved.theme)) {
           root.theme = saved.theme;
           document.querySelector('meta[name="theme-color"]').content = colors[saved.theme];
         }
-        const positions = { london: "73% 15%", "oxford-library": "78% 50%", "cambridge-river": "75% 48%", "kyoto-desk": "78% 55%", "nordic-lake": "76% 45%", "ink-mist": "80% 45%", minimal: "center", custom: "center" };
+        const positions = {
+          london: "73% 15%", "oxford-library": "78% 50%", "cambridge-river": "75% 48%", "kyoto-desk": "78% 55%",
+          "nordic-lake": "76% 45%", "ink-mist": "80% 45%", "miku-stage": "78% 52%", minimal: "center", custom: "center",
+        };
         if (Object.hasOwn(positions, saved.wallpaper)) root.wallpaper = saved.wallpaper;
         if (saved.wallpaperMode === "ambient") root.wallpaperMode = "ambient";
         let id = root.wallpaper, url;

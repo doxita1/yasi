@@ -97,6 +97,7 @@
 .ss-room { --ss-clause-ink: #72556f; }
 :root[data-theme="mint"] .ss-room { --ss-clause-ink: #695570; }
 :root:is([data-theme="night"],[data-theme="midnight"]) .ss-room { --ss-clause-ink: #c9afc8; }
+:root:is([data-theme="miku"], [data-theme="miku-night"]) .ss-room { --ss-clause-ink: var(--accent-ink); }
 .ss-clause {
   color: var(--ss-clause-ink); background: color-mix(in srgb, var(--ss-clause-ink) 12%, var(--surface));
   text-decoration: underline double; text-underline-offset: .13em;

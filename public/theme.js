@@ -8,6 +8,8 @@ export const THEME_LABELS = Object.freeze({
   oxford: "牛津靛蓝",
   blossom: "绯樱暖杏",
   midnight: "暮蓝星夜",
+  miku: "初音苍翠",
+  "miku-night": "霓虹歌姬",
 });
 const customKey = "ielts.wallpaper.custom";
 const maxCustomLength = 900 * 1024;
@@ -18,6 +20,7 @@ export const WALLPAPERS = Object.freeze({
   "kyoto-desk": { label: "雨夜窗畔书桌", url: "/assets/wallpapers/kyoto-desk.webp", objectPosition: "78% 55%" },
   "nordic-lake": { label: "北欧雪湖晨曦", url: "/assets/wallpapers/nordic-lake.webp", objectPosition: "76% 45%" },
   "ink-mist": { label: "青岚水墨远山", url: "/assets/wallpapers/ink-mist.webp", objectPosition: "80% 45%" },
+  "miku-stage": { label: "苍翠电音天台", url: "/assets/wallpapers/miku-stage.webp", objectPosition: "78% 52%" },
   minimal: { label: "极简纯色留白", url: "", objectPosition: "center" },
   custom: { label: "我的自定义壁纸", url: "", objectPosition: "center" },
 });
@@ -33,7 +36,10 @@ const choices = {
   wallpaperMode: Object.keys(WALLPAPER_MODES),
 };
 const defaults = { theme: "paper", font: "normal", density: "normal", wallpaper: "london", wallpaperMode: "banner" };
-const chromeColors = { paper: "#F2EDE3", mint: "#E6EFE8", night: "#101714", oxford: "#EEF2F7", blossom: "#F6EFEA", midnight: "#0E1420" };
+const chromeColors = {
+  paper: "#F2EDE3", mint: "#E6EFE8", night: "#101714", oxford: "#EEF2F7",
+  blossom: "#F6EFEA", midnight: "#0E1420", miku: "#EDFBF9", "miku-night": "#0B1221",
+};
 let current;
 let paintedRoot;
 

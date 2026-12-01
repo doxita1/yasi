@@ -177,7 +177,7 @@ await runBrowserVerification(async (browser, base) => {
     await page.locator('dialog a[href="#/guide/faq/' + question.id + '"]').click();
     await page.locator('[data-faq-id="' + question.id + '"][open]').waitFor();
     assert.deepEqual(errors, []);
-    console.log("PASS · All seven chapters, lazy navigation and search, both estimators, cross-device checklist, roadmaps and FAQ. Six themes at both widths, four review screenshots, zero page errors.");
+    console.log("PASS · All seven chapters, lazy navigation and search, both estimators, cross-device checklist, roadmaps and FAQ. All registered themes at both widths, four review screenshots, zero page errors.");
   } finally {
     await page.close();
   }

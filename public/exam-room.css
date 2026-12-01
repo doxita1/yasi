@@ -126,6 +126,12 @@
 }
 .readingProgress p { grid-column: 1 / -1; margin: 0; }
 .readingProgress progress { width: 100%; height: 6px; accent-color: var(--green); }
+:is([data-theme="miku"], [data-theme="miku-night"]) .readingProgress progress {
+  appearance: none; overflow: hidden; border: 0; border-radius: 6px; background: var(--line);
+}
+:is([data-theme="miku"], [data-theme="miku-night"]) .readingProgress progress::-webkit-progress-bar { background: var(--line); }
+:is([data-theme="miku"], [data-theme="miku-night"]) .readingProgress progress::-webkit-progress-value { background: var(--progress-fill); }
+:is([data-theme="miku"], [data-theme="miku-night"]) .readingProgress progress::-moz-progress-bar { background: var(--progress-fill); }
 .readingCardMeta { margin: auto 0 10px; }
 @media (max-width: 520px) {
   .readingProgress { grid-template-columns: 1fr; gap: 9px; padding: 13px 15px; }
@@ -415,8 +421,8 @@
   border-radius: 10px;
 }
 .grammarMeter progress::-webkit-progress-bar { border-radius: 10px; background: var(--surface-2); }
-.grammarMeter progress::-webkit-progress-value { border-radius: 10px; background: var(--green); }
-.grammarMeter progress::-moz-progress-bar { border-radius: 10px; background: var(--green); }
+.grammarMeter progress::-webkit-progress-value { border-radius: 10px; background: var(--progress-fill, var(--green)); }
+.grammarMeter progress::-moz-progress-bar { border-radius: 10px; background: var(--progress-fill, var(--green)); }
 .grammarTier { margin: 0 0 26px; }
 .grammarTier h3 {
   margin: 0 0 16px;
@@ -917,6 +923,7 @@
   overflow-wrap: anywhere;
 }
 .deskBanner .heroActions { margin-top: 20px; }
+:is([data-theme="miku"], [data-theme="miku-night"]) .deskBanner .heroActions { gap: 8px; }
 .deskBanner .heroActions .btn {
   display: inline-flex;
   align-items: center;
@@ -1169,6 +1176,29 @@
     color-mix(in srgb, var(--hero-bg) 93%, transparent) 35%,
     color-mix(in srgb, var(--hero-bg) 83%, transparent) 74%,
     color-mix(in srgb, var(--hero-bg) 10%, transparent) 97%);
+}
+/* The stage illustration has space for copy on the left and light sources on the right. */
+[data-wallpaper="miku-stage"] .deskOpening .deskLondon {
+  width: 88%;
+  filter: none;
+  mask-image: linear-gradient(90deg, transparent, black 24%);
+}
+[data-wallpaper="miku-stage"] .deskOpening .deskWelcome::before {
+  background: linear-gradient(90deg, var(--hero-bg) 3%,
+    color-mix(in srgb, var(--hero-bg) 94%, transparent) 30%,
+    color-mix(in srgb, var(--hero-bg) 86%, transparent) 56%,
+    color-mix(in srgb, var(--hero-bg) 81%, transparent) 74%, transparent 93%);
+}
+:is([data-theme="miku"], [data-theme="miku-night"]) .deskWelcome::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--miku-gradient);
+  pointer-events: none;
+}
+:is([data-theme="miku"], [data-theme="miku-night"]) .deskTotals > div:first-child > b {
+  color: var(--miku-sakura);
 }
 .deskOpening .deskMetrics {
   display: flex;
