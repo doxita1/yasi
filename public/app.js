@@ -40,6 +40,7 @@ const TABS = [
     "学习空间",
     [
       ["home", "home", "学习工作台"],
+      ["guide", "compass", "新手指南"],
       ["plan", "target", "智能计划"],
       ["coach", "spark", "AI 私教工坊"],
       ["words", "words", "雅思核心词汇"],
@@ -486,6 +487,7 @@ async function render({ navigation = false, remote = false } = {}) {
     {
       admin: "管理后台",
       home: "学习工作台",
+      guide: "雅思新手指南",
       plan: "智能计划",
       coach: "AI 私教工坊",
       courses: "全部课程",
@@ -564,6 +566,11 @@ async function render({ navigation = false, remote = false } = {}) {
       return;
     }
     const week = Number(a) || undefined;
+    if (page === "guide") {
+      const { mountGuide } = await import("./guide.js");
+      if (run === version) dispose = mountGuide(main, { section: a, item: b });
+      return;
+    }
     if (page === "transcript") {
       const { mountListeningTranscript } = await import("./listening-transcript.js");
       if (run !== version) return;

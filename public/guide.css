@@ -1,0 +1,508 @@
+.guide {
+  --guide-pad: clamp(18px, 2.3vw, 32px);
+  --guide-error: #8a403c;
+  --guide-correct: #286046;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+:is([data-theme="night"], [data-theme="midnight"]) .guide {
+  --guide-error: #f1aca6;
+  --guide-correct: #96d8b3;
+}
+.guide h1, .guide h2, .guide h3, .guide h4, .guide h5, .guide p,
+.guide ul, .guide ol, .guide dl, .guide dd { margin: 0; }
+.guide h1, .guide h2, .guide h3, .guide h4 { font-family: var(--serif); }
+.guide svg { flex-shrink: 0; }
+.guide [hidden] { display: none; }
+.guideCover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(25px, 3.1vw, 44px);
+  border: 1px solid var(--hero-bg);
+  border-radius: 14px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+}
+.guideCoverArt {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 36%;
+  background: linear-gradient(0deg, rgb(0 0 0 / 15%), transparent 50%),
+    url("/assets/wallpapers/cambridge-river.webp") 68% 54% / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 39%);
+}
+.guideCoverCopy { position: relative; width: 57%; }
+.guideKicker, .guideFolio {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  font-size: .73rem;
+  font-weight: 670;
+  letter-spacing: .11em;
+}
+.guideKicker {
+  color: var(--hero-detail);
+  text-transform: uppercase;
+}
+.guideKicker::before {
+  width: 27px;
+  height: 2px;
+  background: var(--hero-button);
+  content: "";
+}
+.guideCover h1 {
+  margin: 9px 0 7px;
+  font-size: clamp(2.1rem, 3.4vw, 3.15rem);
+  font-weight: 640;
+  line-height: 1.22;
+  letter-spacing: .025em;
+}
+.guideCoverIntro {
+  max-width: 33em;
+  color: var(--hero-detail);
+  font-size: .96rem;
+  line-height: var(--reading-leading);
+}
+.guideCoverActions, .guideLinks, .guideSources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.guideCoverActions { margin-top: 17px; }
+.guideCoverActions a, .guideLinks a, .guideTextBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .85rem;
+  font-weight: 600;
+}
+.guideCoverActions a {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--hero-rule);
+  border-radius: 6px;
+  background: var(--hero-bg);
+}
+.guideCoverActions a:first-child {
+  border-color: var(--hero-button);
+  background: var(--hero-button);
+  color: var(--hero-bg);
+}
+.guideCover a:focus-visible { outline-color: var(--hero-text); }
+.guideCoverProgress {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 17px;
+  color: var(--hero-detail);
+  font-size: .78rem;
+}
+.guideCoverProgress progress {
+  width: clamp(48px, 7vw, 100px);
+  height: 5px;
+  margin-right: 5px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  background: var(--hero-rule);
+}
+.guideCoverProgress progress::-webkit-progress-bar { background: var(--hero-rule); }
+.guideCoverProgress progress::-webkit-progress-value { background: var(--hero-button); }
+.guideCoverProgress progress::-moz-progress-bar { background: var(--hero-button); }
+.guideNav {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 4px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.guideNav a, .guideSwitch button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 38px;
+  border-radius: 6px;
+  padding: 7px 5px;
+  color: var(--muted);
+  text-align: center;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.guideNav a[aria-current="page"], .guideSwitch button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--green);
+  color: var(--on-green);
+}
+.guideChapterHead {
+  margin-top: clamp(4px, 1vw, 12px);
+  padding: 0 2px;
+}
+.guideFolio { gap: .35em; color: var(--green); }
+.guideFolio span { color: var(--muted); font-weight: 480; }
+.guideChapterHead h2 {
+  margin: 6px 0;
+  font-size: clamp(1.58rem, 2.2vw, 2.18rem);
+  font-weight: 650;
+  line-height: 1.38;
+}
+.guideChapterHead p, .guideCard p, .guideTrap p, .guideDaily dd {
+  line-height: var(--reading-leading);
+}
+.guideChapterHead p { max-width: 76ch; color: var(--muted); font-size: .96rem; }
+.guideCard, .guideTrap {
+  min-width: 0;
+  padding: var(--guide-pad);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.guideLong {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+.guide h3, .guideProfilePlan h5 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(1.18rem, 1.55vw, 1.5rem);
+  font-weight: 650;
+  line-height: 1.45;
+}
+.guide h3 svg, .guideProfilePlan h5 svg { color: var(--green); }
+.guideCard > p { margin-top: 10px; }
+.guideCard > p, .guideList p, .guideTimeline p, .guideDaily dd, .guideTrap p {
+  font-size: .96rem;
+}
+.guideList, .guideTimeline { list-style: none; padding: 0; }
+.guideCard > .guideList, .guideCard > .guideTimeline { margin-top: 16px; }
+.guideList li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.guideList li:last-child { padding-bottom: 0; }
+.guideList strong, .guideTimeline strong { font-weight: 650; color: var(--ink); }
+.guideList p, .guideTimeline p { margin-top: 4px; color: var(--muted); }
+.guideTimeline {
+  counter-reset: guide-step;
+}
+.guideTimeline li {
+  position: relative;
+  min-height: 34px;
+  padding: 0 0 19px 39px;
+  counter-increment: guide-step;
+}
+.guideTimeline li:last-child { padding-bottom: 0; }
+.guideTimeline li:not(:last-child)::after {
+  position: absolute;
+  left: 13px; top: 27px; bottom: 0;
+  width: 1px;
+  background: var(--desk-rule);
+  content: "";
+}
+.guideTimeline li::before {
+  position: absolute;
+  left: 0; top: 0;
+  display: grid;
+  width: 27px; height: 27px;
+  place-items: center;
+  border: 1px solid var(--desk-rule);
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 680;
+  content: counter(guide-step);
+}
+.guideTable {
+  width: 100%;
+  margin-top: 17px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: start;
+  font-size: .92rem;
+  line-height: 1.7;
+}
+.guideTable th, .guideTable td {
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.guideTable thead th {
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: .84rem;
+}
+.guideTable tbody th { font-weight: 620; }
+.guideCompare tr > :first-child { width: 20%; }
+.guideCellName { display: none; }
+.guideLinks { margin-top: 18px; }
+.guideLinks a {
+  min-height: 36px;
+  border: 1px solid var(--desk-rule);
+  border-radius: 6px;
+  padding: 5px 11px;
+  background: var(--green-soft);
+  color: var(--green);
+}
+.guideSources {
+  padding: 10px 2px;
+  color: var(--muted);
+  font-size: .81rem;
+}
+.guideSources a { text-decoration: underline; text-underline-offset: 3px; }
+.guideFooter {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--desk-rule);
+}
+.guideFooter a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 7px;
+  padding: 5px;
+  color: var(--muted);
+  font-size: .78rem;
+}
+.guideFooter strong { display: block; color: var(--green); font-size: 1rem; }
+.guideNext { margin-left: auto; text-align: end; }
+.guideCalculators, .guideCheckGroups, .guideProfilePlan, .guidePitfalls > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+.guideCalculators { align-items: stretch; }
+.guideBands {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+.guideBands label, .guideRawInputs label {
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 600;
+}
+.guideBands select { display: block; width: 100%; margin-top: 4px; color: var(--ink); }
+.guideResult {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--desk-rule);
+  border-radius: 8px;
+  background: var(--green-soft);
+}
+.guideResult > div { flex-shrink: 0; }
+.guideResult span { display: block; font-size: .8rem; color: var(--muted); }
+.guideResult strong, .guideRawResult strong {
+  color: var(--green);
+  font: 600 clamp(2.25rem, 3.2vw, 3.3rem)/1.12 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+.guideResult p {
+  padding-left: 16px;
+  border-left: 1px solid var(--desk-rule);
+  font-size: .88rem;
+}
+.guideCard .guideCalcNote { color: var(--muted); font-size: .83rem; }
+.guideSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 16px 0;
+}
+.guideSwitch button {
+  min-width: 0;
+  min-height: 35px;
+  border: 1px solid var(--line-strong);
+  padding: 5px 12px;
+  background: var(--surface);
+  font-size: .84rem;
+}
+.guideSwitch button:is([aria-pressed="true"], [aria-selected="true"]) { border-color: var(--green); }
+.guideRawInputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.guideRawInputs label { display: inline-flex; align-items: center; gap: 6px; }
+.guideRawInputs input[type="number"] { width: 5.4em; color: var(--ink); }
+.guideRawInputs input[type="range"] { flex: 1 1 110px; min-width: 0; max-width: 100%; }
+.guideRawResult {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.guideRawResult strong { font-size: 2.1rem; }
+.guideReference { margin-top: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
+.guideReference summary { color: var(--green); cursor: pointer; font-size: .85rem; font-weight: 600; }
+.guideReference .guideTable th, .guideReference .guideTable td { padding: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.guideSectionTools, .guideFaqTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.guideTextBtn {
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 550;
+}
+.guideTextBtn:disabled { opacity: .65; }
+.guideCard .guideCheckProgress {
+  margin: 5px 0 18px;
+  color: var(--green);
+  font-size: .87rem;
+  font-weight: 600;
+}
+.guideCheckGroups { gap: clamp(18px, 2.3vw, 32px); }
+.guideCheckGroups fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.guideCheckGroups legend, .guideProfilePlan h5 {
+  margin-bottom: 7px;
+  padding: 0;
+  color: var(--green);
+  font-size: 1rem;
+  font-weight: 650;
+}
+.guideCheckRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.guideCheckRow label { display: flex; flex: 1; min-width: 0; gap: 10px; cursor: pointer; }
+.guideCheckRow input { width: 18px; height: 18px; flex-shrink: 0; margin: 3px 0 0; }
+.guideCheckRow strong, .guideCheckRow small { display: block; }
+.guideCheckRow strong { font-weight: 620; font-size: .95rem; }
+.guideCheckRow small { margin-top: 3px; color: var(--muted); font-size: .84rem; line-height: 1.65; }
+.guideCheckLink {
+  display: grid;
+  width: 30px; height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+}
+.guideProfileHeading {
+  margin: 19px 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--green);
+  border-radius: 0 6px 6px 0;
+  background: var(--green-soft);
+}
+.guideProfileHeading h4 { font-size: 1.23rem; }
+.guideProfileHeading p { margin-top: 4px; font-size: .9rem; color: var(--green); }
+.guideProfilePlan { gap: clamp(18px, 3vw, 40px); }
+.guideDaily div { padding: 8px 0; border-top: 1px solid var(--line); }
+.guideDaily dt { font-weight: 620; font-size: .92rem; }
+.guideDaily dd { margin-top: 3px; color: var(--muted); }
+.guide .guideRhythm {
+  margin-top: 19px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .9rem;
+}
+.guideRhythm strong { margin-inline-end: 8px; color: var(--ink); }
+.guidePitfalls { margin-top: 23px; }
+.guidePitfalls > h3 { margin-bottom: 13px; }
+.guidePitfalls > div { align-items: stretch; }
+.guideTrap { padding: 0; overflow: hidden; }
+.guideTrap > div { padding: 15px var(--guide-pad); }
+.guideTrap > div:first-child { border-top: 2px solid var(--guide-error); background: color-mix(in srgb, var(--guide-error) 7%, var(--surface)); }
+.guideTrap > div > span { display: inline-flex; gap: 5px; align-items: center; color: var(--guide-correct); font-size: .78rem; font-weight: 650; }
+.guideTrap > div:first-child > span { color: var(--guide-error); }
+.guideTrap h4 { margin-top: 4px; font-size: 1.03rem; }
+.guideTrap p { margin-top: 4px; }
+.guideTrap .guideLinks { margin-top: 10px; }
+.guideFaqTools { margin-bottom: 15px; }
+.guideFaqTools label { display: flex; flex: 1 1 160px; align-items: center; gap: 9px; color: var(--muted); }
+.guideFaqTools input { width: 100%; max-width: 36ch; font-size: .94rem; }
+.guideFaqTools span, .guideFaqEmpty { color: var(--muted); font-size: .87rem; }
+.guideFaq details { border-top: 1px solid var(--line); scroll-margin: 95px; }
+.guideFaq summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: .98rem;
+  font-weight: 620;
+  list-style: none;
+}
+.guideFaq summary::-webkit-details-marker { display: none; }
+.guideFaq summary svg { color: var(--green); }
+.guideFaq details[open] svg { transform: rotate(180deg); }
+.guideFaq details p { max-width: 82ch; padding-bottom: 17px; color: var(--muted); }
+@media (hover: hover) {
+  .guideNav a:hover:not([aria-current]), .guideSwitch button:hover:not([aria-pressed="true"], [aria-selected="true"]), .guideTextBtn:hover:enabled {
+    color: var(--green); background: var(--green-soft);
+  }
+  .guideCover a:hover, .guideLinks a:hover, .guideFooter a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .guideCheckLink:hover { box-shadow: 0 0 0 1px var(--green); }
+}
+@media (max-width: 1060px) {
+  .guideCalculators { grid-template-columns: minmax(0, 1fr); }
+  .guideCoverCopy { width: 64%; }
+  .guideCoverArt { left: 43%; }
+}
+@media (max-width: 720px) {
+  .guide { gap: 12px; }
+  .guideCover { padding: 23px 20px; }
+  .guideCoverCopy { width: 74%; }
+  .guideCoverArt { left: 54%; mask-image: linear-gradient(90deg, transparent, #000 80%); }
+  .guideCoverIntro { font-size: .88rem; }
+  .guideCoverActions { gap: 6px; }
+  .guideCoverActions a { padding-inline: 9px; font-size: .8rem; }
+  .guideNav { display: flex; flex-wrap: wrap; justify-content: center; }
+  .guideNav a { flex: 1 1 22%; min-height: 36px; font-size: .83rem; }
+  .guideChapterHead { margin-block: 6px 2px; }
+  .guideCheckGroups, .guideProfilePlan, .guidePitfalls > div { grid-template-columns: minmax(0, 1fr); }
+  .guideCompare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .guideCompare, .guideCompare tbody, .guideCompare tr, .guideCompare td, .guideCompare th { display: block; width: auto; }
+  .guideCompare tr { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .guideCompare tr + tr { margin-top: 12px; }
+  .guideCompare tr > :first-child { width: auto; }
+  .guideCompare tbody th { padding: 7px 10px; border: 0; background: var(--green-soft); color: var(--green); }
+  .guideCompare td { padding: 8px 0 0; border: 0; }
+  .guideCellName { display: block; color: var(--muted); font-size: .79rem; font-weight: 650; }
+  .guideProfilePlan h5 { margin-bottom: 10px; }
+}
+@media (max-width: 450px) {
+  .guideCoverCopy { width: 100%; }
+  .guideCoverArt { left: 50%; opacity: .48; }
+  .guideCoverIntro { max-width: 17.5em; }
+  .guideSwitch button { padding-inline: 9px; }
+  .guideProfiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guideBands { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 13px; }
+  .guideResult { gap: 12px; padding: 14px; }
+  .guideResult p { padding-left: 11px; }
+  .guideTable { font-size: .88rem; }
+}

@@ -13,9 +13,11 @@ import { sentences, sentencePatterns, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations, translationLevels } from "./translation-data.js";
 import { loadRealExamIndex, studioSections } from "./training-catalog.js";
+import { GUIDE_CHAPTER_DIRECTORY, GUIDE_QUESTIONS } from "./guide-directory.js";
 export { mountStudyToolbar, restoreFocus, updateFocus } from "./study-toolbar-mount.js";
 
 const sections = {
+  guide: ["新手指南", "compass"],
   pastpapers: ["剑雅真题库", "book"],
   words: ["核心词库", "words"],
   reading: ["限时阅读", "book"],
@@ -40,6 +42,11 @@ export function buildStudyIndex({ includeWordBooks = false, includeTranscripts =
       terms: normalize([title, detail, extra, sections[section][0], section].join(" ")),
     });
   }
+  add("guide", "", "雅思新手指南", "从选考试到拿成绩的入门手册", "IELTS Starter Handbook 初次考雅思");
+  for (const chapter of GUIDE_CHAPTER_DIRECTORY)
+    add("guide", chapter.id, chapter.title, "新手指南 · " + chapter.label, chapter.keywords);
+  for (const faq of GUIDE_QUESTIONS)
+    add("guide", "faq/" + faq.id, faq.question, "新手指南 · 常见问题", faq.keywords);
   for (const w of bank) {
     const topic = findTopic(w.topic);
     add("words", "card/" + w.id, w.term, w.gloss, [w.collocation, topic.kind, topic.title].join(" "));

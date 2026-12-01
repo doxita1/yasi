@@ -343,7 +343,8 @@ export function deskHtml() {
   const sync = { synced: "进度已同步", pending: "等待同步", offline: "待联网同步", local: "本机保存", "storage-error": "存储异常" }[store.syncStatus] || "正在同步";
   const submitted = attempts().filter((a) => a.labRoute && !a.planTransfer && a.completed);
   const { correct, graded } = totalScore(submitted);
-  return `<header class="pageHead deskHeader"><div><span class="eyebrow">IELTS STUDY DESK</span><h1>雅思备考工作台</h1></div>
+  return `<header class="pageHead deskHeader"><div><span class="eyebrow">IELTS STUDY DESK</span><h1>雅思备考工作台</h1>
+    ${aLink("guide", "初次考雅思？先看新手指南 " + icon("arrow", 14), "miniAction")}</div>
     <div class="deskHeaderActions">
       <button type="button" class="homeAppearanceToggle" data-home-appearance-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="home-appearance">${icon("sun", 16)} 主题 · 壁纸</button>
       <section role="dialog" aria-labelledby="home-appearance-title" class="homeAppearancePopover" id="home-appearance" data-home-appearance-popover hidden>

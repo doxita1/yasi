@@ -48,6 +48,7 @@ function fresh() {
     attempts: {},
     review: {},
     focusSessions: {},
+    guideChecklist: {},
     drafts: {},
     conflicts: [],
     queue: {},
@@ -90,12 +91,17 @@ function restoreProfile(defaults, saved) {
     : [];
   return profile;
 }
+function checkedItems(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([, checked]) => checked === true));
+}
 function restoreState(snapshot) {
   const defaults = fresh();
   return {
     ...defaults,
     ...snapshot,
     profile: restoreProfile(defaults.profile, snapshot?.profile),
+    guideChecklist: checkedItems(snapshot?.guideChecklist),
   };
 }
 function readScope(id) {
@@ -243,6 +249,7 @@ function mergeRemote(remote, protectedKeys) {
   for (const [key, val] of Object.entries(remote.progress || {})) {
     if (queued("progress", key)) continue;
     if (key === "profile") replace(store, "profile", restoreProfile(store.profile, val));
+    else if (key === "guide.checklist") replace(store, "guideChecklist", checkedItems(val));
     else if (key.startsWith("attempt.")) replace(store.attempts, key.slice(8), val);
     else if (key.startsWith("review.")) replace(store.review, key.slice(7), val);
     else if (key.startsWith("focus.")) replace(store.focusSessions, key.slice(6), val);
@@ -525,6 +532,14 @@ export function changeAccount(action, data) {
 export function subscribe(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+export function saveGuideChecklist(checked) {
+  const state = getState();
+  const next = checkedItems(checked);
+  if (sameData(next, state.guideChecklist)) return;
+  state.guideChecklist = next;
+  entry("progress", "guide.checklist", next);
+  changed();
 }
 export function updateProfile(patch) {
   const state = getState();

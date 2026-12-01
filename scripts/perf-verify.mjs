@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { fixture } from "../server/test-fixture.mjs";
+import { GUIDE_CHAPTERS } from "../public/guide-data.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const apiLatency = 200;
@@ -176,6 +177,9 @@ async function benchmark(browser, dist, verify) {
       assert.deepEqual(files.filter(file => file.endsWith(".css")), styles);
       assert.deepEqual(files.filter(file => file.endsWith(".js")).sort(), [...entries, ...preloads].sort());
       assert.ok(preloads.length <= 1, "Cold navigation should need at most one shared JS chunk");
+      const coldScripts = await Promise.all([...entries, ...preloads].map(file => readFile(path.join(site.client, file), "utf8")));
+      for (const chapter of GUIDE_CHAPTERS)
+        assert.ok(coldScripts.every(script => !script.includes(chapter.intro)), "Handbook content on cold home: " + chapter.id);
       const builtFiles = new Set(await readdir(site.client, { recursive: true }));
       const sourceFiles = await readdir(path.join(root, "public"), { recursive: true });
       const sourceHTML = await readFile(path.join(root, "public/index.html"), "utf8");
@@ -204,8 +208,15 @@ async function benchmark(browser, dist, verify) {
       }
     }
 
+    // Optional baselines may predate the guide. Measure the real, lazy first visit
+    // and each chapter with the same click-to-paint budget as the rest of the app.
+    const guideRoutes = verify || await page.locator('[data-nav="guide"]').count()
+      ? ["guide", ...GUIDE_CHAPTERS.map(chapter => "guide/" + chapter.id)]
+          .map(route => [route, '[data-guide-section="' + (route.split("/")[1] || "overview") + '"] h2'])
+      : [];
     const adminData = { overview: ".admBars", users: "[data-action=detail]", whitelist: "[data-form=add]", activity: "[data-results] .admRow" };
     for (const [route, marker, cached] of [
+      ...guideRoutes,
       ["words", ".cw-feature h2"], ["pastpapers", ".real-exams h1"], ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
