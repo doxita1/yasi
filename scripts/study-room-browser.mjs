@@ -1,5 +1,77 @@
 import assert from "node:assert/strict";
 import { reviewShot } from "./wave22-review-shots.mjs";
+import { fileURLToPath } from "node:url";
+import { THEME_LABELS, WALLPAPERS } from "../public/theme.js";
+import { applyAppearance, checkThemeLayouts, wave23Shot } from "./wave23-review.mjs";
+
+async function verifyWallpaperStudio(page, base) {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(base + "/#/home");
+  const opener = page.locator("[data-home-appearance-toggle]");
+  const panel = page.locator("[data-home-appearance-popover]");
+  const image = page.locator(".deskBanner img");
+  await opener.click();
+  for (const theme of Object.keys(THEME_LABELS)) {
+    const choice = panel.locator(`[data-value="${theme}"]`);
+    await choice.click();
+    assert.equal(await choice.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+  }
+  for (const [id, preset] of Object.entries(WALLPAPERS).filter(([id]) => id !== "custom")) {
+    const choice = panel.locator(`[data-wallpaper-choice="${id}"]`);
+    await choice.click();
+    assert.equal(await choice.getAttribute("aria-pressed"), "true");
+    if (!preset.url) assert.equal(await image.count(), 0);
+    else {
+      assert.equal(await image.getAttribute("src"), preset.url);
+      assert.equal(await image.evaluate(async img => { await img.decode(); return getComputedStyle(img).objectPosition; }), preset.objectPosition);
+    }
+  }
+  await applyAppearance(page, { theme: "oxford", wallpaper: "oxford-library", wallpaperMode: "banner", density: "normal", font: "normal" });
+  const backdrop = () => page.locator(".mainarea").evaluate(el => getComputedStyle(el, "::before").backgroundImage);
+  assert.equal(await backdrop(), "none");
+  await wave23Shot(page, "home-oxford-library-wallpaper.png");
+  await panel.locator("[data-wallpaper-mode-choice=ambient]").click();
+  assert.match(await backdrop(), /oxford-library.webp/);
+  await checkThemeLayouts(page);
+  await panel.locator("[data-value=midnight]").click();
+  await panel.locator("[data-wallpaper-choice=kyoto-desk]").click();
+  await page.keyboard.press("Escape");
+  assert.equal(await opener.getAttribute("aria-expanded"), "false");
+  assert.ok(await opener.evaluate(el => document.activeElement === el));
+  await wave23Shot(page, "home-midnight-kyoto-ambient.png");
+  await opener.click();
+  await panel.locator("[data-wallpaper-upload]").setInputFiles(fileURLToPath(new URL("../public/assets/london.jpg", import.meta.url)));
+  await page.waitForFunction(() => document.documentElement.dataset.wallpaper === "custom");
+  assert.match(await image.getAttribute("src"), /^data:image\/(webp|jpeg);base64,/);
+  assert.ok(await page.evaluate(async () => {
+    const sync = await import("/sync.js");
+    return await sync.flushSync() && !JSON.stringify(sync.getState().profile).includes("base64");
+  }));
+  // The same account can open on a device without the locally uploaded image.
+  const peer = await page.context().browser().newContext();
+  try {
+    await peer.addCookies(await page.context().cookies());
+    const second = await peer.newPage();
+    await second.goto(base + "/#/home");
+    await second.waitForFunction(() => document.documentElement.dataset.wallpaper === "custom");
+    assert.equal(await second.locator(".deskBanner img").getAttribute("src"), WALLPAPERS.london.url);
+    assert.equal(await second.evaluate(() => localStorage.getItem("ielts.wallpaper.custom")), null);
+  } finally { await peer.close(); }
+  await panel.locator("[data-wallpaper-clear]").click();
+  assert.equal(await image.getAttribute("src"), WALLPAPERS.london.url);
+  await panel.getByRole("link", { name: /全部外观设置/ }).click();
+  const settings = page.locator(".appearanceCard");
+  await settings.waitFor();
+  assert.equal(await settings.locator("[data-value]").count(), 6);
+  assert.equal(await settings.locator("[data-wallpaper-choice]").count(), 8);
+  assert.equal(await backdrop(), "none");
+  await checkThemeLayouts(page);
+  await settings.locator("[data-value=blossom]").click();
+  await settings.locator("[data-wallpaper-choice=ink-mist]").click();
+  await wave23Shot(page, "settings-appearance-blossom.png", true);
+  await applyAppearance(page, { theme: "paper", wallpaper: "london", wallpaperMode: "banner" });
+}
 
 async function verifyCoach(page, base) {
   const settings = { provider: "openai", providers: { openai: {
@@ -155,7 +227,7 @@ async function verifyCoach(page, base) {
     await reviewShot(page, "coach-multi-provider-paper.png");
 
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const theme of ["paper", "mint", "night"]) {
+    for (const theme of Object.keys(THEME_LABELS)) {
       await page.evaluate(async theme => (await import("/theme.js")).setAppearance({ theme }), theme);
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), theme + " 工坊页面溢出");
@@ -210,6 +282,7 @@ export async function verifyStudyRoom(browser, base) {
     await page.keyboard.press("Escape");
     assert.equal(await query.isVisible(), false);
     await verifyCoach(page, base);
+    await verifyWallpaperStudio(page, base);
 
     await page.setViewportSize({ width: 360, height: 800 });
     await page.locator(".menuToggle").click();

@@ -83,7 +83,8 @@ export function buildStudyIndex({ includeWordBooks = false, includeTranscripts =
   });
   for (const w of writingBank("all")) add("writing", "0/" + w.id, w.title, w.prompt, kindLabels[w.kind]);
   for (const s of speakingBank()) add("speaking", "0/" + s.id, s.title, s.cue, s.topic + " " + s.category);
-  for (const u of units) add("materials", u.id, u.name, u.words, u.category + " " + u.transfer);
+  for (const u of units) add("materials", u.id, u.name, u.words,
+    [u.category, u.level, u.bookTag, u.summary, u.transfer].join(" "));
   add("sentences", "", "长难句精读与词根词族工坊", "12 大语法结构 · 句法解剖、词根溯源与仿写",
     "100个句子记完7000个雅思单词 Word Power Made Easy 词根联想记忆法");
   add("realenglish", "", "真实英语思辨与地道表达馆", "议题对谈、习语自测与角色扮演",
@@ -317,7 +318,7 @@ export function mountStudyToolbar(root) {
   }
   function renderTheme() {
     const { theme } = getAppearance();
-    themeButton.innerHTML = icon(({ paper: "sun", mint: "leaf", night: "moon" })[theme], 18);
+    themeButton.innerHTML = icon(({ paper: "sun", mint: "leaf", night: "moon", oxford: "book", blossom: "leaf", midnight: "moon" })[theme], 18);
     themeButton.title = "切换护眼主题（当前：" + THEME_LABELS[theme] + "）";
     themeButton.setAttribute("aria-label", themeButton.title);
   }

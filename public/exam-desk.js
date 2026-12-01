@@ -4,6 +4,8 @@ import { getDay, weekTitles } from "./curriculum.js";
 import { readingSets } from "./reading-lab.js";
 import { grammarUnits } from "./advanced-grammar.js";
 import { units } from "./material-lessons.js";
+import { getAppearance, resolveWallpaper } from "./theme.js";
+import { renderAppearancePicker, bindAppearancePicker } from "./appearance-picker.js";
 import { trainingCounts, outputTitle, studioSections } from "./training-catalog.js";
 import { scenarios } from "./lesson-scenarios.js";
 import { getAccountScope, getState, saveAttempt, saveDraft, getDraft, subscribe } from "./sync.js";
@@ -59,6 +61,10 @@ const oddWeekWorkshops = [
   "writing-ideas", "writing-collocations", "speaking-fluency",
 ];
 const materialByRoute = new Map(units.map((u) => ["materials/" + u.id, u]));
+const companionWorkshops = new Map([
+  [1, "reading-tfng-traps"], [3, "writing-process-flow"], [5, "sentence-core"],
+  [13, "listen-distractors"], [21, "grammar-inversion"], [25, "speaking-part-three"],
+]);
 function workshopRoutes(week, day) {
   const slot = (week - 1) / 2;
   const primary = "materials/" + oddWeekWorkshops[slot];
@@ -70,6 +76,7 @@ function workshopRoutes(week, day) {
     ? entry.linkedRoute === legacy
     : Boolean(entry || getDraft(key + ":response"));
   const routes = [useLegacy ? legacy : primary, primary];
+  if (companionWorkshops.has(week)) routes.push("materials/" + companionWorkshops.get(week));
   if (slot === oddWeekWorkshops.length - 1) routes.push("materials/band-criteria");
   routes.push(legacy);
   return [...new Set(routes)];
@@ -254,6 +261,11 @@ function targetRing(plan) {
   </div>`;
 }
 
+function bannerArtwork() {
+  const { url, objectPosition } = resolveWallpaper(getAppearance().wallpaper);
+  return url ? `<img class="deskLondon" src="${esc(url)}" style="object-position:${esc(objectPosition)}" alt="" width="1376" height="768">` : "";
+}
+
 function deskBanner({ plan, tasks }, pending) {
   const first = tasks.find((task) => !task.done);
   const resume = pending[0];
@@ -274,7 +286,7 @@ function deskBanner({ plan, tasks }, pending) {
     first ? "开始今日首项任务" : "查看今日学习记录";
   const stat = (count, name, glyph, unit) => `<div><b>${count}<small>${unit}</small></b><span>${icon(glyph, 13)}${name}</span></div>`;
   return `<div class="deskWelcome">
-    <img class="deskLondon" src="/assets/london.jpg" alt="" width="900" height="600">
+    <div class="deskArtwork" aria-hidden="true">${bannerArtwork()}</div>
     <div class="deskWelcomeText"><div class="deskBadges"><span>${icon("flag", 13)}目标 ${esc(profile.targetBand)} 分 · 单项 ${esc(profile.minBand)}</span>
       <span>${icon("calendar", 13)}${esc(exam)} · ${esc(plan.stage)}</span></div>
       <h2>${greeting}，${heading}</h2>
@@ -332,7 +344,13 @@ export function deskHtml() {
   const submitted = attempts().filter((a) => a.labRoute && !a.planTransfer && a.completed);
   const { correct, graded } = totalScore(submitted);
   return `<header class="pageHead deskHeader"><div><span class="eyebrow">IELTS STUDY DESK</span><h1>雅思备考工作台</h1></div>
-    <div class="deskHeaderActions">${aLink("plan", icon("settings", 15) + " 智能计划", "miniAction")}
+    <div class="deskHeaderActions">
+      <button type="button" class="homeAppearanceToggle" data-home-appearance-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="home-appearance">${icon("sun", 16)} 主题 · 壁纸</button>
+      <section role="dialog" aria-labelledby="home-appearance-title" class="homeAppearancePopover" id="home-appearance" data-home-appearance-popover hidden>
+        <header><h2 id="home-appearance-title">主题与壁纸</h2><button type="button" data-home-appearance-close aria-label="关闭外观面板">${icon("close", 17)}</button></header>
+        <div data-home-picker></div>
+        ${aLink("settings/appearance", "全部外观设置 " + icon("arrow", 14), "miniAction")}
+      </section>${aLink("plan", icon("settings", 15) + " 智能计划", "miniAction")}
       <span class="syncPill" id="syncStatus"><i class="dot"></i> ${sync}</span></div></header>
     <div class="deskLayout"><div class="deskOpening"><section class="deskBanner trainingHero" data-desk-banner>${deskBanner(snapshot, pending)}</section>
         ${warmupPanel}</div>
@@ -361,6 +379,43 @@ export function bindDesk(container) {
   const unbindPacing = bindPacing(container, dayPlan);
   const events = new AbortController(), options = { signal: events.signal };
   const select = (s) => container.querySelector(s);
+  const toggle = select("[data-home-appearance-toggle]");
+  const popover = select("[data-home-appearance-popover]");
+  const picker = select("[data-home-picker]");
+  let unbindPicker;
+  const closePicker = (restoreFocus = false) => {
+    popover.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+    unbindPicker?.();
+    unbindPicker = undefined;
+    picker.replaceChildren();
+    if (restoreFocus) toggle.focus();
+  };
+  toggle.addEventListener("click", () => {
+    if (!popover.hidden) return closePicker(true);
+    picker.innerHTML = renderAppearancePicker({ compact: true });
+    unbindPicker = bindAppearancePicker(picker);
+    popover.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    select("[data-home-appearance-close]").focus({ preventScroll: true });
+  }, options);
+  select("[data-home-appearance-close]").addEventListener("click", () => closePicker(true), options);
+  document.addEventListener("keydown", e => {
+    if (!popover.hidden && e.key === "Escape") {
+      e.preventDefault();
+      closePicker(true);
+    }
+  }, options);
+  const dismissOutside = e => {
+    if (!popover.hidden && !toggle.contains(e.target) && !popover.contains(e.target)) closePicker();
+  };
+  document.addEventListener("pointerdown", dismissOutside, options);
+  document.addEventListener("focusin", dismissOutside, options);
+  window.addEventListener("appearancechange", () => {
+    const artwork = select(".deskArtwork");
+    const { url } = resolveWallpaper(getAppearance().wallpaper);
+    if ((artwork.querySelector("img")?.getAttribute("src") || "") !== url) artwork.innerHTML = bannerArtwork();
+  }, options);
   let date = actualDate(), midnightTimer, widgets;
   const refresh = () => {
     const snapshot = dailyDesk();
@@ -428,6 +483,7 @@ export function bindDesk(container) {
     clearTimeout(midnightTimer);
     unsubscribe();
     events.abort();
+    unbindPicker?.();
     unbindPacing();
   };
 }

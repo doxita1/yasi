@@ -1,7 +1,8 @@
 import { getAccountInfo, getState, updateProfile } from "./sync.js";
 import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
-import { getAppearance, setAppearance, THEME_LABELS } from "./theme.js";
+import { getAppearance, setAppearance } from "./theme.js";
+import { renderAppearancePicker, bindAppearancePicker } from "./appearance-picker.js";
 import { guestEmailGuide, mountNotifications } from "./settings-notifications.js";
 import { chatGPTLoginLink, mountAccountSettings } from "./account-switcher.js";
 import {
@@ -112,41 +113,25 @@ async function request(path, method = "GET", data) {
 }
 
 function appearanceCard() {
-  const themes = [
-    ["paper", "暖米色纸面"],
-    ["mint", "浅青绿色纸面"],
-    ["night", "深墨色纸面"],
-  ];
-  const choices = themes.map(([key, description]) =>
-    `<button type="button" class="themeChoice" data-value="${key}" aria-pressed="false">
-      <i class="themeSwatch" aria-hidden="true"></i><strong>${THEME_LABELS[key]}</strong><small>${description}</small>
-    </button>`
-  ).join("");
   return `<section class="appearanceCard panel panelBody" aria-labelledby="appearance-title">
     <h2 id="appearance-title" class="cardTitle">外观与护眼</h2>
-    <div class="themeChoices" role="group" aria-label="护眼主题">${choices}</div>
+    ${renderAppearancePicker()}
     <div class="appearanceControls">
       <label>阅读字号<select name="font"><option value="normal">标准字号</option><option value="large">舒适大字</option></select></label>
       <label>阅读行距<select name="density"><option value="normal">标准行距</option><option value="relaxed">护眼宽行距</option></select></label>
       <label>番茄钟默认时长<select name="focusMinutes"><option value="15">15 分钟</option><option value="25">25 分钟</option><option value="45">45 分钟</option></select></label>
     </div>
-    <div class="appearancePreview"><small>正文预览</small><p lang="en">Each time we return to a familiar passage, we notice something new.</p></div>
   </section>`;
 }
 
 function bindAppearance(card) {
+  const unbindPicker = bindAppearancePicker(card);
   function refresh() {
-    const { theme, font, density } = getAppearance();
-    for (const button of card.querySelectorAll("[data-value]"))
-      button.setAttribute("aria-pressed", String(button.dataset.value === theme));
+    const { font, density } = getAppearance();
     card.querySelector("[name=font]").value = font;
     card.querySelector("[name=density]").value = density;
     card.querySelector("[name=focusMinutes]").value = String(getState().profile.focusMinutes || 25);
   }
-  card.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-value]");
-    if (button) setAppearance({ theme: button.dataset.value });
-  });
   card.addEventListener("change", ({ target }) => {
     if (target.name === "focusMinutes") {
       updateProfile({ focusMinutes: Number(target.value) });
@@ -155,7 +140,10 @@ function bindAppearance(card) {
   });
   refresh();
   window.addEventListener("appearancechange", refresh);
-  return () => window.removeEventListener("appearancechange", refresh);
+  return () => {
+    unbindPicker();
+    window.removeEventListener("appearancechange", refresh);
+  };
 }
 
 export function mountSettings(container, { section } = {}) {

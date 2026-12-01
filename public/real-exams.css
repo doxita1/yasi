@@ -159,7 +159,7 @@
 .re-graphic .re-figure { margin: 0 auto; }
 .re-graphic .re-figure + .re-figure { margin-top: 8px; }
 .re-graphic img { border-radius: 4px; filter: sepia(.09); }
-[data-theme=night] .real-exams .re-figure img { filter: brightness(.77) contrast(.92) sepia(.12); }
+:is([data-theme=night],[data-theme=midnight]) .real-exams .re-figure img { filter: brightness(.77) contrast(.92) sepia(.12); }
 .re-origin-scan { margin: 10px 0 0; }
 .real-exams .re-origin-scan > summary { color: var(--muted); font: 500 .78rem/1.7 var(--letter); }
 .re-archive > .re-copy { max-width: 72ch; margin: 18px 0; }

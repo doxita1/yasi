@@ -748,7 +748,35 @@
   flex-wrap: wrap;
   gap: 9px 15px;
 }
+.deskHeader { position: relative; }
 .deskHeaderActions { justify-content: flex-end; }
+.homeAppearanceToggle, .homeAppearancePopover > header button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid var(--line-strong); border-radius: 100px;
+  color: var(--green); background: var(--surface); cursor: pointer;
+}
+.homeAppearanceToggle { padding: 6px 12px; font: 650 .79rem var(--letter); }
+.homeAppearanceToggle[aria-expanded="true"] { background: var(--green); color: var(--on-green); }
+.homeAppearancePopover {
+  position: absolute; z-index: 15; inset: calc(100% + 9px) 0 auto auto;
+  width: min(460px, 100%); max-height: min(72dvh, 680px); overflow: auto; overscroll-behavior: contain;
+  padding: 18px; border: 1px solid var(--line-strong); border-radius: 16px;
+  color: var(--ink); background: var(--surface); box-shadow: 0 14px 45px rgb(var(--shadow-color) / 25%);
+}
+.homeAppearancePopover > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.homeAppearancePopover h2 { font: 650 1.3rem/1.4 var(--serif); margin: 0; }
+.homeAppearancePopover > header button { width: 32px; height: 32px; }
+.homeAppearancePopover > a { margin-top: 14px; }
+[data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) .mainarea:has(> #main[data-route="home"]) {
+  position: relative;
+  isolation: isolate;
+}
+[data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) .mainarea:has(> #main[data-route="home"])::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--paper) 87%, transparent),
+    color-mix(in srgb, var(--paper) 92%, transparent)), var(--home-wallpaper-url) var(--home-wallpaper-position, center)/cover fixed;
+  filter: blur(3px); clip-path: inset(0);
+}
 .deskHeaderActions .miniAction, .deskBadges span, .deskQuietBtn, .deskShuffle,
 .deskQuoteSource, .deskTaskMeta span, .deskTotals span {
   display: inline-flex;
@@ -776,6 +804,11 @@
   padding: clamp(24px, 2.5vw, 42px);
   overflow: hidden;
 }
+.deskArtwork { position: absolute; inset: 0; z-index: -2; }
+.deskArtwork:empty {
+  background: radial-gradient(ellipse at 90% 15%, color-mix(in srgb, var(--hero-rule) 70%, var(--hero-bg)), transparent 60%),
+    linear-gradient(120deg, var(--hero-bg), var(--hero-secondary));
+}
 .deskLondon {
   position: absolute;
   z-index: -2;
@@ -798,6 +831,7 @@
     color-mix(in srgb, var(--hero-bg) 23%, transparent) 87%);
 }
 [data-theme="night"] .deskLondon { filter: saturate(.55) brightness(.63); }
+[data-theme="midnight"] .deskLondon { filter: saturate(.78) brightness(.84); }
 .deskWelcomeText { max-width: 84%; }
 .deskBadges { gap: 6px; }
 .deskBadges span {
@@ -1015,6 +1049,7 @@
 }
 @media (max-width: 680px) {
   .deskLayout { gap: 18px; }
+  .deskHeader.pageHead { align-items: start; flex-direction: column; gap: 10px; }
   .deskHeaderActions { gap: 3px 8px; }
   .deskHeaderActions .miniAction { font-size: .72rem; }
   .deskBanner { grid-template-columns: minmax(0, 1fr); }
@@ -1064,7 +1099,7 @@
   border-color: var(--hero-bg);
 }
 .deskOpening .deskWelcome { padding: clamp(22px, 2vw, 34px); }
-.deskOpening .deskWelcomeText { max-width: 88%; }
+.deskOpening .deskWelcomeText { max-width: 76%; }
 .deskOpening .deskLondon {
   width: 68%;
   object-position: 73% 18%;
@@ -1072,9 +1107,9 @@
 }
 .deskOpening .deskWelcome::before {
   background: linear-gradient(90deg, var(--hero-bg) 5%,
-    color-mix(in srgb, var(--hero-bg) 95%, transparent) 33%,
-    color-mix(in srgb, var(--hero-bg) 80%, transparent) 53%,
-    color-mix(in srgb, var(--hero-bg) 14%, transparent) 90%);
+    color-mix(in srgb, var(--hero-bg) 93%, transparent) 35%,
+    color-mix(in srgb, var(--hero-bg) 83%, transparent) 74%,
+    color-mix(in srgb, var(--hero-bg) 10%, transparent) 97%);
 }
 .deskOpening .deskMetrics {
   display: flex;

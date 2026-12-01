@@ -1,0 +1,203 @@
+.matHero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(17rem, .85fr);
+  align-items: end;
+  gap: clamp(20px, 4vw, 70px);
+  padding: clamp(24px, 3vw, 46px);
+  min-height: 240px;
+  border-radius: 17px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--shadow);
+}
+.matHero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, var(--hero-bg), color-mix(in srgb, var(--hero-bg) 94%, transparent) 34%, color-mix(in srgb, var(--hero-bg) 38%, transparent) 63%, color-mix(in srgb, var(--hero-bg) 20%, transparent)),
+    url("/assets/wallpapers/oxford-library.webp") center 46% / cover;
+}
+.matHero .eyebrow { color: var(--hero-detail); letter-spacing: .19em; }
+.matHero .eyebrow::before { background: var(--hero-rule); }
+.matHero h1 { margin: 8px 0; font: 650 clamp(2.4rem, 4.2vw, 4.2rem)/1.15 var(--serif); letter-spacing: .03em; }
+.matHeroIntro > p { margin: 12px 0 21px; max-width: 29em; color: var(--hero-text); font-size: .9rem; }
+.matActions, .matHeroGuide, .matBack, .matStatus, .matTag, .matBadges, .matLinkPill, .matDraftFoot, .matKeywords,
+.matCardHead, .matCardTags, .matCardFoot, .matFacets, .matSectionTitle, .matCategories {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.matActions, .matBadges, .matCardTags, .matKeywords, .matCategories { flex-wrap: wrap; }
+.matHero .matHeroPrimary { color: var(--hero-bg); background: var(--hero-button); border-color: transparent; font-weight: 700; }
+.matHeroGuide { padding: .65em .8em; background: var(--hero-bg); border: 1px solid var(--hero-rule); color: var(--hero-text); border-radius: 8px; font-size: .8125rem; }
+.matHero :is(a,button):focus-visible { outline-color: var(--hero-text); }
+.matMastery {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 11px;
+  padding: clamp(16px, 2vw, 26px);
+  min-width: 0;
+  border-top: 3px solid var(--accent);
+}
+.matStats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.matStats div + div { border-left: 1px solid var(--line); padding-left: 15px; }
+.matStats div > span { display: block; font-size: .75rem; color: var(--muted); }
+.matStats strong { font: 600 2.35rem/1.24 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--green); }
+.matStats small { font: 500 .82rem var(--letter); color: var(--muted); }
+.matHero progress, .matCard progress { display: block; appearance: none; border: 0; overflow: hidden; border-radius: 20px; height: 4px; background: var(--surface-2); color: var(--green); }
+.matHero progress { width: 100%; margin: 15px 0 13px; }
+.matHero progress::-webkit-progress-bar, .matCard progress::-webkit-progress-bar { background: var(--surface-2); }
+.matHero progress::-webkit-progress-value, .matCard progress::-webkit-progress-value { background: var(--green); }
+.matHero progress::-moz-progress-bar, .matCard progress::-moz-progress-bar { background: var(--green); }
+.matLevelProgress { display: flex; flex-wrap: wrap; gap: 5px; font-size: .69rem; color: var(--muted); }
+.matLevelProgress span { white-space: nowrap; padding: 2px 6px; border-radius: 4px; background: var(--surface-2); }
+.matLevelProgress b { color: var(--ink); font-weight: 600; }
+.matCatalogue { margin-top: 26px; }
+.matSectionTitle { justify-content: space-between; margin: 0 0 12px; }
+.matSectionTitle h2, .materialGuide > h2 { font: 650 clamp(1.32rem, 1.7vw, 1.65rem)/1.4 var(--serif); margin: 0; }
+.matSectionTitle > span { font-size: .8rem; color: var(--muted); }
+.matFilterBar { border: 1px solid var(--line); border-radius: 13px; background: var(--surface); padding: 15px 17px; }
+.matCategories, .matFacets { gap: 7px; }
+.matCategories button { font: 550 .82rem/1.5 var(--letter); border-radius: 20px; padding: 5px 12px; color: var(--ink); }
+.matCategories button[aria-pressed="true"] { background: var(--green); color: var(--on-green); border-color: var(--green); }
+.matFacets { margin-top: 12px; flex-wrap: wrap; font-size: .8rem; }
+.matFacets select { flex: 0 1 auto; min-height: 36px; }
+.matSearch { position: relative; display: block; flex: 1 1 15rem; }
+.matSearch svg { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.matSearch input[type="search"] { width: 100%; padding-left: 34px; min-height: 36px; }
+.matGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.2rem), 1fr)); gap: 14px; margin-top: 15px; }
+.paperCard.matCard { display: flex; flex-direction: column; padding: clamp(16px, 1.55vw, 24px); border-radius: 12px; overflow-wrap: anywhere; }
+.matCardHead, .matCardFoot, .matDraftFoot { justify-content: space-between; }
+.matTag { display: inline-flex; width: fit-content; gap: 5px; font: 520 .72rem/1.5 var(--letter); border-radius: 4px; padding: 2px 6px; }
+.matSubject { padding: 4px 8px; background: var(--green-soft); color: var(--green); font-weight: 650; }
+.matLevel { color: var(--blue-ink); background: var(--blue-soft); }
+.matBook { color: var(--accent-ink); background: var(--accent-soft); }
+.matStatus { color: var(--muted); gap: 4px; font-size: .72rem; }
+.matCardTags { margin-top: 16px; gap: 5px; }
+.paperCard.matCard h2 { margin: 8px 0 6px; font: 650 1.24rem/1.48 var(--serif); }
+.paperCard.matCard p { font-size: .84rem; line-height: var(--body-leading); margin: 0 0 14px; }
+.matKeywords { margin-top: auto; gap: 4px; }
+.matKeywords .matTag { border: 1px solid var(--line); color: var(--muted); font: italic .84rem/1.35 var(--serif); padding: 2px 7px; border-radius: 99px; }
+.matCardFoot { border-top: 1px solid var(--line); padding-top: 11px; margin-top: 15px; color: var(--green); font-size: .8rem; font-weight: 650; }
+.matCard progress { width: 22%; }
+.matEmpty { grid-column: 1 / -1; padding: 24px; background: var(--surface); color: var(--muted); border-radius: 10px; }
+.matEmpty button { margin-left: 10px; }
+.materialGuide { margin: 34px 0 8px; }
+.materialGuide > h2, .matContext h2, .matTransferCard h2 { display: flex; align-items: center; gap: 9px; }
+.materialGuide > h2 svg, .matContext h2 svg, .matTransferCard h2 svg { color: var(--green); flex: none; }
+.materialGuide .sourceGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; margin-top: 15px; }
+.materialGuide .sourceItem { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0; }
+.materialGuide .sourceItem summary, .matMethodCard summary { list-style: none; }
+.materialGuide .sourceItem summary::-webkit-details-marker, .matMethodCard summary::-webkit-details-marker { display: none; }
+.materialGuide summary { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 15px; }
+.materialGuide details[open] summary > svg, .matMethodCard[open] summary > svg { transform: rotate(180deg); }
+.materialGuide dl, .materialGuide .matActions { margin: 0 15px 15px; }
+.materialGuide dt { color: var(--green); font-size: .8rem; font-weight: 650; }
+.materialGuide dd { margin: 2px 0 10px; font-size: .85rem; line-height: var(--reading-leading); color: var(--muted); }
+.matLinkPill { width: fit-content; border: 1px solid var(--line); border-radius: 20px; padding: 4px 10px; color: var(--green); font-size: .78rem; }
+.matLinkPill:hover { border-color: var(--green); }
+
+.matRoomHeader { padding: 0 0 16px; }
+.matBack { width: fit-content; color: var(--green); font-size: .82rem; margin-bottom: 15px; }
+.matBadges { gap: 7px; }
+.matRoomHeader h1 { margin: 10px 0 5px; font: 680 clamp(1.8rem, 2.8vw, 3rem)/1.35 var(--serif); overflow-wrap: anywhere; }
+.matSource { display: flex; gap: 7px; align-items: baseline; margin: 6px 0 0; color: var(--muted); font-size: .82rem; }
+.matSource svg { align-self: center; flex: none; }
+.matFlow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line-strong); margin-top: 18px; }
+.matFlow button { color: var(--muted); border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 10px 6px; font-size: .83rem; }
+.matFlow button[aria-current="step"] { color: var(--green); border-bottom-color: var(--green); font-weight: 700; }
+.matFlow button > span { font-family: var(--serif); margin-right: .25em; font-size: 1rem; }
+.matMethodCard { background: var(--green-soft); border: 1px solid var(--desk-rule); border-radius: 11px; margin-bottom: 16px; }
+.matMethodCard summary { display: flex; align-items: center; gap: 13px; padding: 15px 20px; cursor: pointer; color: var(--green); }
+.matMethodCard summary > svg { margin-left: auto; flex-shrink: 0; }
+.matMethodIcon { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--desk-rule); border-radius: 50%; flex-shrink: 0; }
+.matMethodTitle { display: block; font-size: .74rem; font-weight: 650; }
+.matMethodCard summary strong { display: block; color: var(--ink); font: 650 1.08rem/1.55 var(--serif); }
+.matMethodBody { padding: 0 20px 16px; font-size: .86rem; }
+.matMethodBody ol { margin: 0 0 13px; padding-left: 1.6em; }
+.matMethodBody li { margin: 4px 0; }
+.matMethodBody p { display: flex; align-items: start; gap: 7px; margin: 0; background: var(--accent-soft); color: var(--accent-ink); padding: 10px; border-radius: 7px; }
+.matMethodBody p svg { flex: none; margin-top: 2px; }
+.matRoomBody {
+  display: grid; grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr);
+  grid-template-areas: "context question" "context transfer"; align-items: start; gap: 14px;
+}
+.readSplit.matWorkspace { display: contents; }
+.matContext { grid-area: context; position: sticky; top: 12px; min-width: 0; display: grid; gap: 14px; }
+.matPassageCard, .matVocabCard, .matTransferCard, .matQuestionBody { padding: clamp(16px, 1.65vw, 26px); }
+.matContext h2, .matTransferCard h2, .matQuestionHead h2 { margin: 0; font: 650 1.15rem/1.45 var(--serif); }
+.matPassageCard { border-top: 3px solid var(--green); }
+.matPassageCard .materialPassage { margin: 13px 0 0; font: 400 clamp(1.1rem, 1.45vw, 1.36rem)/var(--reading-leading) var(--serif); overflow-wrap: anywhere; }
+.matEvidence { background: var(--highlight); color: var(--ink); border-bottom: 1px solid var(--accent-ink); border-radius: 2px; }
+.matVocabList { list-style: none; padding: 0; margin: 12px 0 0; }
+.matVocabList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.matVocabList li:last-child { padding-bottom: 0; }
+.matVocabPair { font: 500 1.04rem/1.5 var(--serif); overflow-wrap: anywhere; }
+.matVocabPair b { color: var(--green); }
+.matVocabPair span { color: var(--muted); padding-left: .35em; font-style: italic; }
+.matVocabList li > p { grid-column: 1; grid-row: 2; margin: 0; color: var(--muted); font-size: .8rem; }
+.matVocabList li > button { grid-column: 2; grid-row: 1/3; align-self: center; color: var(--green); font-size: .74rem; border-color: var(--desk-rule); }
+.matVocabList li > button:disabled { color: var(--muted); }
+.matQuestionCard { grid-area: question; }
+.matQuestionHead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; padding: 13px clamp(16px, 1.65vw, 26px); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.matQuestionHead .numberGrid { margin: 0; }
+.matQuestionHead .numberGrid button { padding: 2px; font-size: .83rem; }
+.matQuestionLabel { color: var(--green); font-size: .72rem; font-weight: 700; letter-spacing: .11em; }
+.matQuestionBody .materialPrompt { margin: 10px 0 15px; font: 630 1.16rem/1.48 var(--serif); overflow-wrap: anywhere; }
+.matChoices { display: grid; gap: 7px; }
+.matChoices .answerRadio { min-height: 39px; border-color: var(--line-strong); }
+.matChoices .answerRadio:has(:checked) { border-color: var(--green); box-shadow: inset 3px 0 var(--green); }
+.matChoices input { margin: 0; flex: none; }
+.matAnswerField { display: grid; gap: 6px; color: var(--muted); font-size: .83rem; }
+.matAnswerField input { width: 100%; color: var(--ink); }
+.matQuestionBody > .btn { margin-top: 15px; }
+.matQuestionBody .readFeedback { margin: 14px 0 0; }
+.matQuestionBody .readFeedback button { color: var(--green); margin-top: 6px; border-color: var(--line-strong); font-weight: 650; }
+.taskCard.matTransferCard { grid-area: transfer; margin: 0; }
+.matTransferCard .matTransferPrompt { display: block; margin: 13px 0 9px; font-size: .9rem; }
+.matTransferCard textarea { display: block; width: 100%; min-height: 100px; line-height: var(--reading-leading); }
+.matDraftFoot { margin: 5px 0 15px; color: var(--muted); font-size: .74rem; }
+.matRubric { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.matRubric legend { padding: 0; margin-bottom: 6px; font-size: .8rem; font-weight: 600; }
+.matRubric label { display: inline-flex; align-items: start; gap: 6px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 8px; font-size: .75rem; cursor: pointer; }
+.matRubric input { margin: .22em 0 0; }
+.matRubric label:has(:checked) { background: var(--green-soft); color: var(--green); border-color: var(--green); }
+.matTransferCard [data-msg] { font-size: .8rem; color: var(--accent-ink); margin: 10px 0 0; }
+.matTransferCard [data-msg]:empty { display: none; }
+.matTransferCard .readFeedback { margin-bottom: 0; }
+.matComparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
+.matComparison > div { border-top: 1px solid var(--desk-rule); padding-top: 7px; }
+.matComparison h3 { margin: 0; font-size: .78rem; color: var(--green); }
+.matComparison p { font: 1rem/var(--reading-leading) var(--serif); overflow-wrap: anywhere; white-space: pre-line; }
+.matNext { display: inline-flex; color: var(--green); text-decoration: underline; }
+.matRelated { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+@media (min-width: 1400px) { .matGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .matHero { grid-template-columns: 1fr; }
+  .matHero::before { background-image: linear-gradient(90deg, var(--hero-bg), color-mix(in srgb, var(--hero-bg) 89%, transparent) 55%, color-mix(in srgb, var(--hero-bg) 72%, transparent)), url("/assets/wallpapers/oxford-library.webp"); }
+  .matMastery { max-width: 38rem; padding: 14px 18px; }
+  .matStats strong { font-size: 1.8rem; }
+}
+@media (max-width: 790px) {
+  .matRoomBody { grid-template-columns: minmax(0, 1fr); grid-template-areas: "context" "question" "transfer"; }
+  .matContext { position: static; }
+  .materialGuide .sourceGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .matHero { padding: 20px 17px 16px; gap: 18px; }
+  .matHeroIntro > p { margin: 9px 0 13px; }
+  .matCatalogue, .materialGuide { margin-top: 20px; }
+  .matFilterBar { padding: 12px; }
+  .matCategories button { padding: 5px 10px; }
+  .matFacets select { flex: 1; }
+  .matFacets .matSearch { flex-basis: 100%; }
+  .matComparison { grid-template-columns: minmax(0, 1fr); }
+  .matFlow button { padding: 8px 3px; font-size: .76rem; }
+  .matFlow button > span { display: block; margin: 0; }
+  .matMethodCard summary { padding: 12px; gap: 8px; }
+  .matVocabList li { gap: 2px 7px; }
+}

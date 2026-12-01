@@ -5,15 +5,107 @@ export const THEME_LABELS = Object.freeze({
   paper: "温润米纸",
   mint: "青岚护眼绿",
   night: "静谧夜读",
+  oxford: "牛津靛蓝",
+  blossom: "绯樱暖杏",
+  midnight: "暮蓝星夜",
 });
+const customKey = "ielts.wallpaper.custom";
+const maxCustomLength = 900 * 1024;
+export const WALLPAPERS = Object.freeze({
+  london: { label: "伦敦雾都钟楼", url: "/assets/london.jpg", objectPosition: "73% 15%" },
+  "oxford-library": { label: "牛津古典书院", url: "/assets/wallpapers/oxford-library.webp", objectPosition: "78% 50%" },
+  "cambridge-river": { label: "剑桥康河晨秋", url: "/assets/wallpapers/cambridge-river.webp", objectPosition: "75% 48%" },
+  "kyoto-desk": { label: "雨夜窗畔书桌", url: "/assets/wallpapers/kyoto-desk.webp", objectPosition: "78% 55%" },
+  "nordic-lake": { label: "北欧雪湖晨曦", url: "/assets/wallpapers/nordic-lake.webp", objectPosition: "76% 45%" },
+  "ink-mist": { label: "青岚水墨远山", url: "/assets/wallpapers/ink-mist.webp", objectPosition: "80% 45%" },
+  minimal: { label: "极简纯色留白", url: "", objectPosition: "center" },
+  custom: { label: "我的自定义壁纸", url: "", objectPosition: "center" },
+});
+export const WALLPAPER_LABELS = Object.freeze(Object.fromEntries(
+  Object.entries(WALLPAPERS).map(([key, wallpaper]) => [key, wallpaper.label]),
+));
+export const WALLPAPER_MODES = Object.freeze({ banner: "仅主页头图（清爽聚焦）", ambient: "主页柔和氛围背景" });
 const choices = {
   theme: Object.keys(THEME_LABELS),
   font: ["normal", "large"],
   density: ["normal", "relaxed"],
+  wallpaper: Object.keys(WALLPAPERS),
+  wallpaperMode: Object.keys(WALLPAPER_MODES),
 };
-const defaults = { theme: "paper", font: "normal", density: "normal" };
-const chromeColors = { paper: "#F2EDE3", mint: "#E6EFE8", night: "#101714" };
+const defaults = { theme: "paper", font: "normal", density: "normal", wallpaper: "london", wallpaperMode: "banner" };
+const chromeColors = { paper: "#F2EDE3", mint: "#E6EFE8", night: "#101714", oxford: "#EEF2F7", blossom: "#F6EFEA", midnight: "#0E1420" };
 let current;
+let paintedRoot;
+
+function validImage(data) {
+  return typeof data === "string" && data.length <= maxCustomLength &&
+    /^data:image\/(?:jpeg|png|webp);base64,[a-zA-Z0-9+/]+={0,2}$/u.test(data);
+}
+
+export function getCustomWallpaper() {
+  try {
+    const data = localStorage.getItem(customKey);
+    return validImage(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveWallpaper(id = getAppearance().wallpaper) {
+  if (id === "custom") {
+    const url = getCustomWallpaper();
+    return url ? { ...WALLPAPERS.custom, url } : WALLPAPERS.london;
+  }
+  return Object.hasOwn(WALLPAPERS, id) ? WALLPAPERS[id] : WALLPAPERS.london;
+}
+
+export function saveCustomWallpaper(dataUrl) {
+  if (!validImage(dataUrl)) throw new Error("请选择 JPEG、PNG 或 WebP 图片。压缩后的壁纸需小于 900 KB。");
+  try {
+    localStorage.setItem(customKey, dataUrl);
+  } catch {
+    throw new Error("浏览器无法保存壁纸，请检查本地存储权限或释放空间后再试。");
+  }
+  if (getAppearance().wallpaper === "custom") apply(getAppearance(), true);
+  else setAppearance({ wallpaper: "custom" });
+}
+
+export function clearCustomWallpaper() {
+  try {
+    localStorage.removeItem(customKey);
+  } catch {
+    throw new Error("未能清除壁纸，请检查浏览器的本地存储权限。");
+  }
+  if (getAppearance().wallpaper === "custom") setAppearance({ wallpaper: "london" });
+  else apply(getAppearance(), true);
+}
+
+export async function compressWallpaper(file) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file?.type))
+    throw new Error("请选择 JPEG、PNG 或 WebP 格式的图片。");
+  const src = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    let scale = Math.min(1, 1600 / image.naturalWidth, 1000 / image.naturalHeight);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      let data = canvas.toDataURL("image/webp", 0.82);
+      if (!data.startsWith("data:image/webp;")) data = canvas.toDataURL("image/jpeg", 0.82);
+      if (validImage(data)) return data;
+      scale *= 0.8;
+    }
+  } catch {
+    throw new Error("无法读取这张图片，请重新选择有效的 JPEG、PNG 或 WebP 文件。");
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+  throw new Error("图片压缩后仍然太大，请选择尺寸较小的图片。");
+}
 
 function validated(value, base = defaults) {
   const next = { ...base };
@@ -36,17 +128,25 @@ export function getAppearance() {
   return { ...current };
 }
 
-function apply(next) {
+function apply(next, force = false) {
   const root = globalThis.document?.documentElement;
   const changed = Object.keys(choices).some(
     (key) => next[key] !== current?.[key] || (root && root.dataset[key] !== next[key]),
   );
+  const paintWallpaper = root && (force || root !== paintedRoot || next.wallpaper !== current?.wallpaper);
   current = next;
+  if (!changed && !force && !paintWallpaper) return;
   if (root) {
     const chrome = document.querySelector('meta[name="theme-color"]');
     if (chrome && chrome.content !== chromeColors[next.theme]) chrome.content = chromeColors[next.theme];
   }
-  if (!changed) return;
+  if (paintWallpaper) {
+    const wallpaper = resolveWallpaper(next.wallpaper);
+    root.style?.setProperty("--home-wallpaper-url", wallpaper.url ? `url("${wallpaper.url}")` : "none");
+    root.style?.setProperty("--home-wallpaper-position", wallpaper.objectPosition);
+    paintedRoot = root;
+  }
+  if (!changed && !force) return;
   if (root) Object.assign(root.dataset, next);
   try {
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));

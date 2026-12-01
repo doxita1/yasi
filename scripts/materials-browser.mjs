@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { materialCategories, units } from "../public/material-lessons.js";
 import { dayPlan } from "../public/exam-desk.js";
+import { applyAppearance, checkThemeLayouts, wave23Shot } from "./wave23-review.mjs";
 
 const routeFor = (u) => "materials/" + u.id;
 const planDay = (unit) =>
@@ -46,15 +47,66 @@ async function checkCatalogue(page) {
     assert.ok(await links.count());
     for (const link of await links.all()) guideRoutes.add(await link.getAttribute("href"));
   }
-  for (const path of ["words", "dictation", "listening", "reading", "accuracy", "writing", "speaking", "mocks"]) {
+  for (const path of ["words", "dictation", "listening", "reading", "accuracy", "writing", "speaking", "mocks", "pastpapers"]) {
     assert.ok(guideRoutes.has("#/" + path), path);
   }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  const level = "雅思 7.0+ 冲刺";
+  await page.locator("[data-material-level]").selectOption(level);
+  assert.equal(await cards.count(), units.filter(u => u.level === level).length);
+  const selected = units.find(u => u.level === level);
+  await page.locator("[data-material-search]").fill(selected.name);
+  assert.equal(await cards.count(), 1);
+  assert.equal(await cards.first().getAttribute("href"), "#/" + routeFor(selected));
+  assert.match(await page.locator("[data-material-count]").innerText(), /1/);
+  await page.locator("[data-material-search]").fill("no-such-workshop-zzz");
+  assert.equal(await cards.count(), 0);
 }
 
 export async function verifyMaterialsFlow(p, base) {
   await verifyWorkshop(p, base, "rates");
   await verifyWorkshop(p, base, "corpus-spelling");
+  const ctx = await p.context().browser().newContext({ viewport: { width: 1440, height: 960 } });
+  try {
+    const page = await ctx.newPage();
+    await navigate(page, base, "materials");
+    await checkThemeLayouts(page);
+    await applyAppearance(page, { theme: "paper" });
+    await wave23Shot(page, "materials-catalog-paper.png", true);
+    for (const u of units) {
+      await navigate(page, base, routeFor(u));
+      assert.equal(await page.locator(".materialPassage").textContent(), u.text);
+      assert.equal(await page.locator(".numberGrid [data-jump]").count(), 4);
+      assert.equal(await page.locator(".matVocabList button").count(), u.vocabCards.length);
+    }
+    const u = units.find(u => u.id === "reading-tfng-traps");
+    await navigate(page, base, routeFor(u));
+    await checkThemeLayouts(page);
+    await applyAppearance(page, { theme: "oxford" });
+    const answer = u.tasks[0][1].split("|")[0];
+    await page.getByRole("radio", { name: answer, exact: true }).check();
+    await page.locator('[data-act="check"]').click();
+    assert.equal((await page.locator(".matEvidence").textContent()).toLowerCase(), u.evidence[0].toLowerCase());
+    await wave23Shot(page, "materials-room-oxford.png", true);
+    await page.getByRole("button", { name: /下一题/ }).click();
+    assert.equal(await page.locator(".materialPrompt").innerText(), u.tasks[1][0]);
+    const draft = "The conclusion only applies to the surveyed group.";
+    await page.locator("[data-material-draft]").fill(draft);
+    assert.match(await page.locator("[data-material-word-count]").innerText(), /已写 8 词/);
+    await page.locator("[data-rubric]").first().check();
+    await page.locator('[data-act="coach"]').click();
+    await page.locator("[data-coach-input]").waitFor();
+    assert.equal(await page.locator("[data-coach-input]").inputValue(), draft);
+    await navigate(page, base, routeFor(u));
+    assert.ok(await page.locator("[data-rubric]").first().isChecked());
+    await navigate(page, base, "materials");
+    await page.locator("[data-material-status]").selectOption("进行中");
+    assert.ok(await page.locator('a.matCard[href="#/materials/reading-tfng-traps"]').count());
+    await page.locator("[data-material-status]").selectOption("已完成");
+    assert.equal(await page.locator('a.matCard[href="#/materials/reading-tfng-traps"]').count(), 0);
+  } finally {
+    await ctx.close();
+  }
 }
 
 async function verifyWorkshop(p, base, preferredId) {
@@ -191,7 +243,10 @@ async function verifyWorkshop(p, base, preferredId) {
         const value = i === 3 ? answers.at(-1) : answers[0];
         await page.locator("[data-material-answer]").fill(value.toUpperCase());
       }
-      await act(page, "check").click();
+      if (!options) await page.locator("[data-material-answer]").press("Enter");
+      else await act(page, "check").click();
+      assert.equal((await page.locator(".matEvidence").textContent()).toLowerCase(), unit.evidence[i].toLowerCase());
+      assert.equal(await page.locator(".materialPassage").textContent(), unit.text);
       const feedback = page.locator(".readSplit .readFeedback");
       assert.ok((await feedback.innerText()).includes(reason));
       assert.match(
@@ -201,6 +256,11 @@ async function verifyWorkshop(p, base, preferredId) {
       assert.equal(await act(page, "check").count(), 0);
     }
     assert.equal(await page.locator(".numberGrid .answered").count(), 4);
+    const card = page.locator(".matVocabList button").first();
+    await card.click();
+    assert.match(await card.innerText(), /已收藏/);
+    assert.ok(await page.evaluate(async term =>
+      Object.values((await import("/sync.js")).getState().review).some(entry => entry.word === term), unit.vocabCards[0].term));
     assert.equal(await page.getByText(unit.model, { exact: true }).count(), 0);
     for (const insufficient of ["one two three", "... ... ... ... ... ..."]) {
       await drafts(page).fill(insufficient);

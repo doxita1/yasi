@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="paper" data-font="normal" data-density="normal">
+<html lang="zh-CN" data-theme="paper" data-font="normal" data-density="normal" data-wallpaper="london" data-wallpaper-mode="banner">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,7 +8,22 @@
       try {
         const saved = JSON.parse(localStorage.getItem("ielts.appearance") || "{}");
         const root = document.documentElement.dataset;
-        if (["paper", "mint", "night"].includes(saved.theme)) root.theme = saved.theme;
+        const colors = { paper: "#F2EDE3", mint: "#E6EFE8", night: "#101714", oxford: "#EEF2F7", blossom: "#F6EFEA", midnight: "#0E1420" };
+        if (Object.hasOwn(colors, saved.theme)) {
+          root.theme = saved.theme;
+          document.querySelector('meta[name="theme-color"]').content = colors[saved.theme];
+        }
+        const positions = { london: "73% 15%", "oxford-library": "78% 50%", "cambridge-river": "75% 48%", "kyoto-desk": "78% 55%", "nordic-lake": "76% 45%", "ink-mist": "80% 45%", minimal: "center", custom: "center" };
+        if (Object.hasOwn(positions, saved.wallpaper)) root.wallpaper = saved.wallpaper;
+        if (saved.wallpaperMode === "ambient") root.wallpaperMode = "ambient";
+        let id = root.wallpaper, url;
+        if (id === "custom") {
+          url = localStorage.getItem("ielts.wallpaper.custom");
+          if (!url || url.length > 900 * 1024 || !/^data:image\/(?:jpeg|png|webp);base64,[a-zA-Z0-9+/]+={0,2}$/.test(url)) id = "london";
+        }
+        if (id !== "custom") url = id === "minimal" ? "" : id === "london" ? "/assets/london.jpg" : "/assets/wallpapers/" + id + ".webp";
+        document.documentElement.style.setProperty("--home-wallpaper-url", url ? 'url("' + url + '")' : "none");
+        document.documentElement.style.setProperty("--home-wallpaper-position", positions[id]);
         if (saved.font === "large") root.font = "large";
         if (saved.density === "relaxed") root.density = "relaxed";
       } catch {}
@@ -17,6 +32,7 @@
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/exam-room.css" />
+    <link rel="stylesheet" href="/materials.css" />
     <link rel="stylesheet" href="/home-library.css" />
     <link rel="stylesheet" href="/plan-view.css" />
     <link rel="stylesheet" href="/player.css" />

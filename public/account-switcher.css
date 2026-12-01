@@ -40,12 +40,12 @@
 [data-tone=plum] { --avatar-bg: #e8dfec; --avatar-ink: #654972; }
 [data-tone=amber] { --avatar-bg: #f1dfbd; --avatar-ink: #775424; }
 [data-tone=rose] { --avatar-bg: #efdcd9; --avatar-ink: #824f50; }
-[data-theme=night] [data-tone=forest] { --avatar-bg: #294d39; --avatar-ink: #b9dec2; }
-[data-theme=night] [data-tone=sage] { --avatar-bg: #384631; --avatar-ink: #cedbb0; }
-[data-theme=night] [data-tone=blue] { --avatar-bg: #2c414d; --avatar-ink: #c2deee; }
-[data-theme=night] [data-tone=plum] { --avatar-bg: #47394e; --avatar-ink: #dfc9e7; }
-[data-theme=night] [data-tone=amber] { --avatar-bg: #4e4029; --avatar-ink: #ecd2a2; }
-[data-theme=night] [data-tone=rose] { --avatar-bg: #50383a; --avatar-ink: #f1ccca; }
+:is([data-theme=night],[data-theme=midnight]) [data-tone=forest] { --avatar-bg: #294d39; --avatar-ink: #b9dec2; }
+:is([data-theme=night],[data-theme=midnight]) [data-tone=sage] { --avatar-bg: #384631; --avatar-ink: #cedbb0; }
+:is([data-theme=night],[data-theme=midnight]) [data-tone=blue] { --avatar-bg: #2c414d; --avatar-ink: #c2deee; }
+:is([data-theme=night],[data-theme=midnight]) [data-tone=plum] { --avatar-bg: #47394e; --avatar-ink: #dfc9e7; }
+:is([data-theme=night],[data-theme=midnight]) [data-tone=amber] { --avatar-bg: #4e4029; --avatar-ink: #ecd2a2; }
+:is([data-theme=night],[data-theme=midnight]) [data-tone=rose] { --avatar-bg: #50383a; --avatar-ink: #f1ccca; }
 .acctAvatar, .acctColor {
   display: inline-grid;
   flex: none;

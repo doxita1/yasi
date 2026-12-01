@@ -433,7 +433,7 @@ export function mountCoach(container) {
         )
         .join("") +
       '</nav><div class="coach-grid"><form class="coach-editor" data-coach-form><h2>' +
-      (singleSentenceDraft() ? (handoff.source === "grammar" ? "修改我的语法练习句" : "打磨这句译文") : modes[mode].title) +
+      (singleSentenceDraft() ? ({ grammar: "修改我的语法练习句", materials: "精批我的迁移表达" }[handoff.source] || "打磨这句译文") : modes[mode].title) +
       "</h2>" +
       editor() +
       '<button class="btn green coach-submit" type="submit" data-coach-submit' +

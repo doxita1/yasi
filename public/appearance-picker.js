@@ -1,0 +1,117 @@
+import { icon } from "./icons.js";
+import {
+  THEME_LABELS, WALLPAPERS, WALLPAPER_MODES, getAppearance, setAppearance,
+  getCustomWallpaper, saveCustomWallpaper, clearCustomWallpaper, compressWallpaper,
+} from "./theme.js";
+
+const descriptions = {
+  paper: "暖米纸面 · 英伦墨绿", mint: "青绿纸面 · 柔和低眩光", night: "深林墨黑 · 温和夜读",
+  oxford: "蓝灰浅纸 · 学术靛蓝", blossom: "柔雾暖杏 · 绯樱酒红", midnight: "午夜靛蓝 · 暖金星光",
+};
+
+function themeCards(compact) {
+  return Object.entries(THEME_LABELS).map(([key, label]) => `<button type="button" class="themeChoice" data-value="${key}" aria-pressed="false">
+    <i class="themeSwatch" aria-hidden="true"></i><strong>${label}</strong>${compact ? "" : `<small>${descriptions[key]}</small>`}
+  </button>`).join("");
+}
+
+function wallpaperCards() {
+  return Object.entries(WALLPAPERS).map(([key, item]) => `<button type="button" class="wallChoice" data-wallpaper-choice="${key}" aria-pressed="false">
+    <span class="wallThumb" aria-hidden="true">${item.url
+      ? `<img src="${item.url}" alt="" loading="lazy" style="object-position:${item.objectPosition}">`
+      : key === "custom" ? `<span class="wallUploadGlyph">＋</span>` : ""}</span>
+    <strong>${item.label}</strong>
+  </button>`).join("");
+}
+
+export function renderAppearancePicker({ compact = false } = {}) {
+  return `<div class="appearancePicker${compact ? " compactPicker" : ""}">
+    <div class="appearanceThemes">
+      <h3 class="appearanceSubhead">阅读主题</h3>
+      <div class="themeChoices" role="group" aria-label="护眼主题">${themeCards(compact)}</div>
+    </div>
+    ${compact ? "" : `<div class="appearancePreview">
+      <div class="appearanceMiniHero" aria-hidden="true"></div>
+      <div><small>版面预览 · <span data-preview-theme></span></small><p lang="en">Each time we return to a familiar passage, we notice something new.</p></div>
+    </div>`}
+    <section class="appearanceWalls" aria-label="主页壁纸与氛围">
+      <h3 class="appearanceSubhead">${compact ? "主页壁纸" : "主页壁纸与氛围"}</h3>
+      <div class="wallChoices" role="group" aria-label="主页壁纸">${wallpaperCards()}</div>
+      <div class="wallCustomActions">
+        <label class="wallUpload">${icon("layers", 15)} 上传本机图片<input type="file" data-wallpaper-upload accept="image/jpeg,image/png,image/webp"></label>
+        <button type="button" data-wallpaper-clear hidden>清除自定义壁纸</button>
+        <span role="status" data-wallpaper-status></span>
+      </div>
+      <div class="wallMode" role="group" aria-label="壁纸显示范围">
+        ${Object.entries(WALLPAPER_MODES).map(([key,label]) => `<button type="button" data-wallpaper-mode-choice="${key}" aria-pressed="false">${compact ? (key === "ambient" ? "柔和背景" : "仅头图") : label}</button>`).join("")}
+      </div>
+    </section>
+  </div>`;
+}
+
+export function bindAppearancePicker(container) {
+  const picker = container.querySelector(".appearancePicker");
+  const file = picker.querySelector("[data-wallpaper-upload]");
+  const status = picker.querySelector("[data-wallpaper-status]");
+  let revision = 0;
+  function refresh() {
+    const { theme, wallpaper, wallpaperMode } = getAppearance();
+    const custom = getCustomWallpaper();
+    picker.querySelectorAll("[data-value]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === theme)));
+    picker.querySelectorAll("[data-wallpaper-choice]").forEach(b => b.setAttribute("aria-pressed",
+      String(b.dataset.wallpaperChoice === (wallpaper === "custom" && !custom ? "london" : wallpaper))));
+    picker.querySelectorAll("[data-wallpaper-mode-choice]").forEach(b => b.setAttribute("aria-pressed",
+      String(b.dataset.wallpaperModeChoice === wallpaperMode)));
+    const preview = picker.querySelector("[data-preview-theme]");
+    if (preview) preview.textContent = THEME_LABELS[theme];
+    const thumb = picker.querySelector('[data-wallpaper-choice="custom"] .wallThumb');
+    thumb.style.backgroundImage = custom ? `url("${custom}")` : "";
+    thumb.firstElementChild.hidden = Boolean(custom);
+    picker.querySelector("[data-wallpaper-clear]").hidden = !custom;
+  }
+  function click(event) {
+    const button = event.target.closest("button");
+    if (!button) return;
+    status.textContent = "";
+    if (button.dataset.value) setAppearance({ theme: button.dataset.value });
+    if (button.dataset.wallpaperModeChoice) setAppearance({ wallpaperMode: button.dataset.wallpaperModeChoice });
+    if (button.dataset.wallpaperChoice) {
+      revision++;
+      if (button.dataset.wallpaperChoice === "custom" && !getCustomWallpaper()) file.click();
+      else setAppearance({ wallpaper: button.dataset.wallpaperChoice });
+    }
+    if (button.hasAttribute("data-wallpaper-clear")) {
+      revision++;
+      try {
+        clearCustomWallpaper();
+        status.textContent = "已清除本机壁纸。";
+        file.focus();
+      } catch (error) { status.textContent = error.message; }
+    }
+  }
+  async function upload() {
+    const image = file.files?.[0];
+    if (!image) return;
+    const request = ++revision;
+    file.value = "";
+    status.textContent = "正在处理图片…";
+    try {
+      const data = await compressWallpaper(image);
+      if (revision !== request) return;
+      saveCustomWallpaper(data);
+      status.textContent = "已在本机保存。";
+    } catch (error) {
+      if (revision === request) status.textContent = error.message;
+    }
+  }
+  refresh();
+  picker.addEventListener("click", click);
+  file.addEventListener("change", upload);
+  window.addEventListener("appearancechange", refresh);
+  return () => {
+    revision++;
+    window.removeEventListener("appearancechange", refresh);
+    picker.removeEventListener("click", click);
+    file.removeEventListener("change", upload);
+  };
+}
