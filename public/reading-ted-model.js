@@ -1,4 +1,9 @@
 import { passage } from "./reading-model.js";
+import { tedSentences } from "./ted-segments.js";
+
+export function readingAudioParagraphs({ paragraphs, ted }) {
+  return paragraphs.map(({ text }) => ted.sentenceAudio ? tedSentences(text) : [text]);
+}
 
 // Paragraph pairs keep the narration, evidence and translation in the same order.
 export function tedReading(id, title, metadata, pairs, groups, expressions) {

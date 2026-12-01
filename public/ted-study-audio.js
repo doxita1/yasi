@@ -1,11 +1,11 @@
 // The study player owns its audio, its local object URL and every pending seek.
 // The exam player keeps its separate, single-pass playback policy.
 export function bindTedStudyAudio({
-  audio, set, segments, rates, loopButton, status, signal, highlight,
+  audio, set, segments, paragraphButtons = [], rates, loopButton, status, signal, highlight,
 }) {
   const listening = Boolean(set.turns);
   const folder = listening ? "/input-audio/" : "/ted-audio/";
-  let marks = [], active = -1, loop = null, clipUrl, boundaryTimer;
+  let marks = [], paragraphStarts = [], active = -1, loop = null, clipUrl, boundaryTimer;
   let stopAt = null, pendingRange;
   function showCurrent() {
     clearTimeout(boundaryTimer);
@@ -31,6 +31,7 @@ export function bindTedStudyAudio({
   function enableSeek() {
     if (!marks.length || !audio.readyState) return;
     for (const button of segments) button.disabled = false;
+    for (const button of paragraphButtons) button.disabled = false;
     loopButton.disabled = false;
     showCurrent();
     if (pendingRange) {
@@ -72,8 +73,12 @@ export function bindTedStudyAudio({
       const response = await fetch(folder + (ielts ? "sentence-marks.json" : "marks.json"), { signal });
       if (!response.ok) throw Error("Missing timestamps");
       const timing = (await response.json())[set.id];
-      const starts = ielts ? timing?.flat() : listening ? timing?.sentenceMarks?.flat() : timing?.marks;
+      const starts = ielts ? timing?.flat() : listening || set.ted?.sentenceAudio ? timing?.sentenceMarks?.flat() : timing?.marks;
       if (starts?.length !== segments.length) throw Error("Incomplete timeline");
+      if (paragraphButtons.length) {
+        paragraphStarts = timing.marks.map(time => starts.indexOf(time));
+        if (paragraphStarts.length !== paragraphButtons.length || paragraphStarts.includes(-1)) throw Error("Incomplete paragraph cues");
+      }
       marks = starts;
       enableSeek();
     } catch {
@@ -93,13 +98,16 @@ export function bindTedStudyAudio({
       if (!signal.aborted) status.textContent = "录音暂时无法载入，请刷新后重试。";
     }
   }
-  for (const [i, button] of segments.entries()) button.addEventListener("click", () => {
+  function seekTo(i) {
     stopAt = null;
     if (loop !== null) loop = i;
     audio.currentTime = marks[i];
     showCurrent();
     play();
-  }, { signal });
+  }
+  for (const [i, button] of segments.entries()) button.addEventListener("click", () => seekTo(i), { signal });
+  for (const [i, button] of paragraphButtons.entries())
+    button.addEventListener("click", () => seekTo(paragraphStarts[i]), { signal });
   loopButton.addEventListener("click", () => {
     stopAt = null;
     loop = loop === null ? Math.max(0, active) : null;

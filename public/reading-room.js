@@ -2,6 +2,7 @@ import { renderStudyLinks, vocabLensToggle, mountVocabLens } from "./study-links
 import { aiResponse, aiErrorText, renderAIResponse, renderFeedback } from "./ai-response.js";
 import {
   readingSets,
+  readingQuestionCount,
   readingsForTrack,
   readingFormatTags,
   readingCatalogueProgress,
@@ -116,7 +117,7 @@ function mountReadingCatalogue(container, track) {
     set.ted?.topic, set.difficulty, ...readingFormatTags(set), ...set.groups.map(g => g.title),
   ].join(" "))]));
   container.innerHTML = `<header class="pageHead"><div><span class="eyebrow">IELTS READING</span>
-    <h1>阅读训练</h1><p>整篇限时作答。交卷后可逐题对照同义替换与原文证据。</p></div></header>
+    <h1>阅读训练</h1><p>共 ${readingQuestionCount} 道题。整篇限时作答，交卷后可逐题对照同义替换与原文证据。</p></div></header>
     <section class="readingProgress" aria-label="阅读进度">
       <div><strong data-reading-completed></strong><span data-reading-accuracy></span></div>
       <progress max="${readingSets.length}" aria-label="已完成阅读篇数"></progress>

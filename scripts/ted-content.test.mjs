@@ -21,18 +21,23 @@ const speakers = [
   ["ted-r7-choice-paradox", "Barry Schwartz"], ["ted-r8-body-language", "Amy Cuddy"],
   ["ted-r9-single-story", "Chimamanda Ngozi Adichie"], ["ted-r10-great-leaders", "Simon Sinek"],
   ["ted-r11-good-life", "Robert Waldinger"], ["ted-r12-bioluminescence", "Edith Widder"],
+  ["ted-r13-procrastination", "Tim Urban"], ["ted-r14-urban-trees", "Stefan Al"],
+  ["ted-r15-gut-microbiome", "Rob Knight"], ["ted-r16-sleep-memory", "Matt Walker"],
 ];
 const han = /\p{Script=Han}/u;
 const file = rel => new URL("../public/" + rel, import.meta.url);
 const routeOf = set => set.track === "academic" ? "#/reading/" + set.id :
   "#/listening/" + canonicalInputUnit("listening", listeningSets.indexOf(set));
 
-test("all twenty talks have bilingual, searchable attributions and stable practice routes", () => {
+test("all 24 TED lessons have bilingual, searchable attributions and stable practice routes", () => {
   const sets = [...listens, ...reads], index = buildStudyIndex();
-  assert.deepEqual([trainingCounts.tedListening, trainingCounts.tedReading], [8, 12]);
+  assert.deepEqual([trainingCounts.tedListening, trainingCounts.tedReading], [8, 16]);
+  assert.deepEqual([trainingCounts.reading, trainingCounts.readingQuestions], [40, 520]);
   assert.deepEqual(sets.map(s => [s.id, s.ted.speaker]), speakers);
-  assert.equal(new Set(sets.map(s => s.ted.watchUrl)).size, 20);
-  assert.deepEqual(new Set(searchStudyIndex(index, "TED").slice(0, 20).map(hit => hit.href)),
+  assert.equal(new Set(sets.map(s => s.ted.watchUrl)).size, 23);
+  assert.equal(reads.find(s => s.id === "ted-r13-procrastination").ted.watchUrl,
+    listens.find(s => s.id === "ted-procrastination").ted.watchUrl);
+  assert.deepEqual(new Set(searchStudyIndex(index, "TED").slice(0, 24).map(hit => hit.href)),
     new Set(sets.map(routeOf)));
   for (const s of sets) {
     const t = s.ted;
@@ -94,8 +99,10 @@ test("audio cues follow every English sentence or reading paragraph within the 2
       const t = timeline[s.id];
       assert.equal(t.marks.length, (s.turns || s.paragraphs).length);
       assert.equal(t.marks[0], 0);
-      if (s.turns) {
-        assert.deepEqual(t.sentenceMarks.map(p => p.length), s.turns.map(turn => tedSentences(turn[1]).length));
+      if (s.turns || s.ted.sentenceAudio) {
+        const paragraphs = s.turns?.map(turn => turn[1]) ?? s.paragraphs.map(p => p.text);
+        for (const text of paragraphs) assert.equal(tedSentences(text).join(" "), text);
+        assert.deepEqual(t.sentenceMarks.map(p => p.length), paragraphs.map(text => tedSentences(text).length));
         assert.deepEqual(t.sentenceMarks.map(p => p[0]), t.marks);
       }
       const starts = t.sentenceMarks?.flat() || t.marks;

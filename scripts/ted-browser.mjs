@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
 import { readingSets } from "../public/reading-lab.js";
 import { listeningSets } from "../public/input-listening.js";
 
@@ -24,8 +25,9 @@ async function verifyAudio(page) {
         if (clip.numberOfChannels !== 1 || Math.abs(clip.duration - timing.duration) > 0.15 ||
             timing.marks.length !== n) throw Error("Audio timing mismatch " + path);
         const samples = clip.getChannelData(0);
-        for (const [i, start] of timing.marks.entries()) {
-          const end = timing.marks[i + 1] ?? clip.duration;
+        const starts = timing.sentenceMarks?.flat() ?? timing.marks;
+        for (const [i, start] of starts.entries()) {
+          const end = starts[i + 1] ?? clip.duration;
           let peak = 0;
           for (let j = Math.ceil(start * clip.sampleRate); j < Math.floor(end * clip.sampleRate); j += 12)
             peak = Math.max(peak, Math.abs(samples[j]));
@@ -35,7 +37,7 @@ async function verifyAudio(page) {
       return files.length;
     } finally { await ctx.close(); }
   });
-  assert.equal(count, 20);
+  assert.equal(count, 24);
 }
 
 async function checkLayout(page, controls) {
@@ -62,7 +64,7 @@ async function verifyReading(page, base) {
   const set = readingSets.find(s => s.ted);
   await page.goto(base + "/#/reading");
   const cards = page.locator("[data-reading-cards] .readingCard");
-  for (const [key, total] of [["all", 36], ["academic", 30], ["general", 6], ["deep", 18], ["ted", 12]]) {
+  for (const [key, total] of [["all", 40], ["academic", 34], ["general", 6], ["deep", 18], ["ted", 16]]) {
     const filter = page.locator(`[data-filter="${key}"]`);
     await filter.click();
     assert.equal(await filter.locator("[data-count]").textContent(), String(total));
@@ -84,7 +86,7 @@ async function verifyReading(page, base) {
   assert.match(await cards.first().innerText(), /10\s*\/\s*13/);
   assert.match(await cards.first().innerText(), /714 词/);
   assert.match(await cards.first().innerText(), /17 分钟 · 13 题/);
-  assert.match(await page.locator("[data-reading-completed]").innerText(), /[1-9]\d* \/ 36 篇/);
+  assert.match(await page.locator("[data-reading-completed]").innerText(), /[1-9]\d* \/ 40 篇/);
   await page.evaluate(async () => {
     delete (await import("/sync.js")).getState().attempts["test-remote-reading"];
     window.dispatchEvent(new Event("remotesync"));
@@ -256,6 +258,11 @@ export async function verifyTedFlow(browser, base) {
     await verifyReading(page, base);
     await verifyListening(page, base);
     assert.deepEqual(errors, []);
-    console.log("PASS · 20 TED audio decodes, reading catalogue search and counts, synchronized bilingual study, looping, exam locks, saved expressions and three themes at 390/1280px");
+    console.log("PASS · 24 TED audio decodes, reading catalogue search and counts, synchronized bilingual study, looping, exam locks, saved expressions and three themes at 390/1280px");
   } finally { await context.close(); }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const { runBrowserVerification } = await import("./exam-level-browser.mjs");
+  await runBrowserVerification(verifyTedFlow);
 }

@@ -1,4 +1,5 @@
 import { bindTedStudyAudio } from "./ted-study-audio.js";
+import { readingAudioParagraphs } from "./reading-ted-model.js";
 import { esc } from "./icons.js";
 import { getState, saveReview } from "./sync.js";
 
@@ -9,7 +10,7 @@ export function tedReadingInfo({ ted }) {
       <span>${esc(ted.level)}</span><span>${esc(ted.topic)}</span></div>
     <h2 lang="en">${esc(ted.talkTitle)}</h2>
     <p>${esc(ted.zhTitle)} · <span lang="en">${esc(ted.speaker)}</span></p>
-    <p class="tedReadCredit">根据 TED 演讲的核心观点编写，配有双语精读文稿与逐段同步朗读音频。</p>
+    <p class="tedReadCredit">${ted.sentenceAudio ? "延伸阅读取材于这场演讲的主题，配有中英对照与逐句同步朗读。" : "根据 TED 演讲的核心观点编写，配有双语精读文稿与逐段同步朗读音频。"}</p>
     <a class="miniAction" href="${esc(ted.watchUrl)}" target="_blank" rel="noopener noreferrer">去 ${publisher} 看原版演讲 ↗</a>
     ${ted.sourceUrl ? `<a class="miniAction" href="${esc(ted.sourceUrl)}" target="_blank" rel="noopener noreferrer">TED 官方收录 ↗</a>` : ""}
   </section>`;
@@ -17,6 +18,7 @@ export function tedReadingInfo({ ted }) {
 
 export function mountTedReadingStudy(container, set) {
   const { ted, paragraphs } = set;
+  const lines = readingAudioParagraphs(set);
   const reviewKey = (i) => `ted-reading-expression:${set.id}:${i}`;
   container.innerHTML = `${tedReadingInfo(set)}
     <section class="panel tedReadPlayer" aria-label="训练版听读">
@@ -27,16 +29,19 @@ export function mountTedReadingStudy(container, set) {
           ${[0.75, 1, 1.25].map((rate) => `<button class="pill" data-read-rate="${rate}" value="${rate}" aria-pressed="${rate === 1}">${rate === 1 ? "1.0" : rate}×</button>`).join("")}
         </div>
         <button class="pill" data-read-zh aria-pressed="true">中英对照</button>
-        <button class="pill" data-read-loop aria-pressed="false" disabled>循环当前段</button>
+        <button class="pill" data-read-loop aria-pressed="false" disabled>${ted.sentenceAudio ? "单句循环" : "循环当前段"}</button>
       </div>
       <p class="tedReadStatus" role="status" data-read-status></p>
     </section>
     <div class="tedReadLayout">
       <article class="panel tedReadArticle" aria-label="训练版双语原文">
-        <h2>训练版双语原文</h2>
+        <h2>${ted.sentenceAudio ? esc(ted.zhTitle) : "训练版双语原文"}</h2>
+        ${ted.sentenceAudio ? '<p class="tedReadHint">点选英文句子即可从该句播放。</p>' : ""}
         ${paragraphs.map(({ label, text }, i) => `<section class="tedReadParagraph" data-read-par="${i}">
           <button class="pill" data-read-seek="${i}" aria-label="从 ${esc(label)} 段播放" disabled>▶ ${esc(label)} 段</button>
-          <p lang="en">${esc(text)}</p><p lang="zh-CN" data-read-translation>${esc(ted.zhParagraphs[i])}</p>
+          <p lang="en">${ted.sentenceAudio ? lines[i].map((line, j) =>
+            `<span data-read-line><button type="button" data-read-sentence="${j}" aria-label="播放 ${esc(label)} 段第 ${j + 1} 句" disabled></button>${esc(line)}</span>`
+          ).join(" ") : esc(text)}</p><p lang="zh-CN" data-read-translation>${esc(ted.zhParagraphs[i])}</p>
         </section>`).join("")}
       </article>
       <aside class="panel tedReadExpressions"><h2>核心表达</h2>
@@ -49,21 +54,31 @@ export function mountTedReadingStudy(container, set) {
     </div>`;
   const audio = container.querySelector("audio");
   const status = container.querySelector("[data-read-status]");
-  const rows = [...container.querySelectorAll("[data-read-par]")];
+  const paragraphButtons = container.querySelectorAll("[data-read-seek]");
+  const segments = ted.sentenceAudio ? container.querySelectorAll("[data-read-sentence]") : paragraphButtons;
   const abort = new AbortController();
   bindTedStudyAudio({
     audio, set, status, signal: abort.signal,
-    segments: container.querySelectorAll("[data-read-seek]"),
+    segments, paragraphButtons: ted.sentenceAudio ? paragraphButtons : [],
     rates: container.querySelectorAll("[data-read-rate]"),
     loopButton: container.querySelector("[data-read-loop]"),
     highlight(current, previous) {
-      rows[previous]?.removeAttribute("aria-current");
-      rows[current].setAttribute("aria-current", "true");
+      const old = segments[previous], active = segments[current];
+      old?.closest("[data-read-par]").removeAttribute("aria-current");
+      active.closest("[data-read-par]").setAttribute("aria-current", "true");
+      if (ted.sentenceAudio) {
+        old?.removeAttribute("aria-current");
+        active.setAttribute("aria-current", "true");
+      }
     },
   });
   function click(event) {
     const button = event.target.closest("button");
-    if (!button) return;
+    if (!button) {
+      // Keep the prose selectable and available to the reading room's word lookup.
+      if (!window.getSelection()?.toString()) event.target.closest("[data-read-line]")?.querySelector("button").click();
+      return;
+    }
     if (button.hasAttribute("data-read-zh")) {
       const visible = button.getAttribute("aria-pressed") !== "true";
       button.setAttribute("aria-pressed", String(visible));

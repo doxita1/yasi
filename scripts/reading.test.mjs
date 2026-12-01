@@ -18,8 +18,14 @@ const wave39 = new Map([
   ["gt-05-co-working-membership", [530, 590]],
   ["gt-06-apprenticeship-handbook", [540, 600]],
 ]);
+const wave43 = new Map([
+  ["ted-r13-procrastination", ["判断题", "段落定位", "填空"]],
+  ["ted-r14-urban-trees", ["标题匹配", "判断题", "单选", "填空"]],
+  ["ted-r15-gut-microbiome", ["段落定位", "判断题", "单选", "填空"]],
+  ["ted-r16-sleep-memory", ["标题匹配", "观点判断题", "单选", "填空"]],
+]);
 
-test("The original 32 passages retain their content and order and filters cover all 468 questions", () => {
+test("The original 36 passages retain their content and order and filters cover all 520 questions", () => {
   assert.deepEqual(readingSets.slice(0, 8).map((s) => s.id), [
     "ac-01-beyond-the-counter", "ac-02-bell-and-clock", "ac-03-what-a-pot-remembers",
     "ac-04-the-life-of-a-sail", "ac-05-queue-that-disappeared", "ac-06-the-earliest-quotation",
@@ -33,12 +39,14 @@ test("The original 32 passages retain their content and order and filters cover 
   assert.equal(readingSets.slice(0, 14).flatMap(flatten).length, 182);
   assert.equal(createHash("sha256").update(JSON.stringify(readingSets.slice(0, 32))).digest("hex"),
     "6fb8282a781a7e54393d5edbb174fbf570e132b165a1da0b28723fa2b4fe33bd");
-  assert.deepEqual(readingSets.slice(32).map(s => s.id), [...wave39.keys()]);
-  assert.equal(readingSets.length, 36);
-  assert.equal(new Set(readingSets.map((s) => s.id)).size, 36);
-  assert.equal(readingSets.flatMap(flatten).length, 468);
+  assert.equal(createHash("sha256").update(JSON.stringify(readingSets.slice(0, 36))).digest("hex"),
+    "311244e6c31e04e3defb28c325c57364d586cb6dc01760ea08236b63d2ec3045");
+  assert.deepEqual(readingSets.slice(32).map(s => s.id), [...wave39.keys(), ...wave43.keys()]);
+  assert.equal(readingSets.length, 40);
+  assert.equal(new Set(readingSets.map((s) => s.id)).size, 40);
+  assert.equal(readingSets.flatMap(flatten).length, 520);
   const ted = readingSets.filter(s => s.collection === "ted");
-  assert.equal(ted.length, 12);
+  assert.equal(ted.length, 16);
   assert.deepEqual(readingsForTrack("ted"), ted);
   const tedContent = ted.slice(0, 6).map(({ wordCount, difficulty, minutes, ...content }) => content);
   assert.equal(createHash("sha256").update(JSON.stringify(tedContent)).digest("hex"),
@@ -46,9 +54,9 @@ test("The original 32 passages retain their content and order and filters cover 
   const deep = readingSets.filter(s => s.track === "academic" && !s.ted);
   assert.equal(deep.length, 18);
   assert.deepEqual(readingsForTrack("deep"), deep);
-  assert.deepEqual(readingSets.slice(14, 32), [...deep.slice(10, 16), ...ted]);
+  assert.deepEqual(readingSets.slice(14, 32), [...deep.slice(10, 16), ...ted.slice(0, 12)]);
   assert.deepEqual(readingsForTrack("all"), readingSets);
-  for (const [track, count] of [["academic", 30], ["general", 6]]) {
+  for (const [track, count] of [["academic", 34], ["general", 6]]) {
     const filtered = readingsForTrack(track);
     assert.equal(filtered.length, count);
     assert.deepEqual(filtered, readingSets.filter((s) => s.track === track));
@@ -100,7 +108,15 @@ test("Practice passages meet their word limits and neither prose nor questions r
     // General notices start with a section heading in capitals.
     const body = s.paragraphs.map((p) => p.text.replace(/^[A-Z][A-Z ,'’-]+\.\s+/, ""));
     const length = words(body.join(" ")).length;
-    if (wave39.has(s.id)) {
+    if (wave43.has(s.id)) {
+      assert.ok(length >= 690 && length <= 745, s.id + ": " + length + " words");
+      assert.deepEqual(s.paragraphs.map(p => p.label), [..."ABCDEF"]);
+      assert.deepEqual(new Set(readingFormatTags(s)), new Set(wave43.get(s.id)), s.id);
+      assert.ok(s.ted.sentenceAudio);
+      for (const q of flatten(s)) assert.match(q.paraphrase, /\p{Script=Han}/u, q.id);
+      const claims = s.groups.find(g => g.title.startsWith("Identifying"));
+      assert.deepEqual(new Set(claims.questions.map(q => q.answer)), new Set(claims.choices));
+    } else if (wave39.has(s.id)) {
       const [min, max] = wave39.get(s.id);
       assert.ok(length >= min && s.wordCount <= max, s.id + " prose/total: " + length + "/" + s.wordCount);
       assert.deepEqual(s.paragraphs.map(p => p.label), [..."ABCDEF"]);
@@ -212,7 +228,7 @@ test("Each reading response has complete feedback and an exact highlight in its 
         const escaped = q.answer.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
         const sourcePhrase = "\\b" + escaped + "\\b";
         assert.match(paragraph.text, new RegExp(sourcePhrase, "i"), q.id);
-        if (wave39.has(set.id)) assert.match(q.evidence, new RegExp(sourcePhrase), q.id);
+        if (wave39.has(set.id) || wave43.has(set.id)) assert.match(q.evidence, new RegExp(sourcePhrase), q.id);
         for (const accepted of [q.answer, ...(q.alternatives || [])]) {
           const tokens = words(accepted);
           const numbers = q.group.allowNumber ? tokens.filter(t => /^\d+$/.test(t)).length : 0;

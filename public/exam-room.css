@@ -256,6 +256,22 @@
 .tedReadParagraph[aria-current="true"] { background: var(--green-soft); box-shadow: inset 3px 0 var(--green); }
 .tedReadParagraph p { margin: 8px 0 0; line-height: var(--reading-leading); }
 .tedReadParagraph p[lang="en"] { font-family: var(--serif); font-size: 1.1rem; }
+.tedReadHint { color: var(--muted); font-size: .85rem; margin: 0 0 12px; }
+.tedReadParagraph [data-read-line] { cursor: pointer; }
+.tedReadParagraph [data-read-sentence] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.tedReadParagraph [data-read-line]:is(:hover, :focus-within, :has([aria-current="true"])) {
+  background: var(--highlight);
+  text-decoration: underline;
+  text-underline-offset: .17em;
+}
 .tedReadParagraph [lang="zh-CN"], .tedReadExpressions p { color: var(--muted); font-size: .9rem; }
 .tedReadExpressions ul { list-style: none; padding: 0; margin: 0; }
 .tedReadExpressions li { padding: 14px 0; border-top: 1px solid var(--line); }

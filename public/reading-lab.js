@@ -10,7 +10,7 @@ import { portolan } from "./reading-portolan.js";
 import { sleep } from "./reading-sleep.js";
 import { soundscapes } from "./reading-soundscapes.js";
 import { allotment, equipment } from "./reading-general-wave2.js";
-import { tedReadingSets } from "./reading-ted-collection.js";
+import { earlierTedReadings, wave43TedReadings } from "./reading-ted-collection.js";
 import { deepWave28 } from "./reading-deep-wave28.js";
 import { tidalSiltHarbours } from "./reading-tidal-silt-harbours.js";
 import { archivalPigments } from "./reading-archival-pigments.js";
@@ -32,12 +32,16 @@ export const readingSets = [
   allotment,
   equipment,
   ...deepWave28,
-  ...tedReadingSets,
+  ...earlierTedReadings,
   tidalSiltHarbours,
   archivalPigments,
   coworking,
   apprenticeship,
+  ...wave43TedReadings,
 ];
+
+export const readingQuestionCount = readingSets.flatMap(set => set.groups)
+  .reduce((sum, group) => sum + group.questions.length, 0);
 
 export function readingsForTrack(track) {
   if (track === "all") return readingSets;

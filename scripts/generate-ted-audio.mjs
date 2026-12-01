@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listeningSets } from "../public/input-listening.js";
 import { tedReadingSets } from "../public/reading-ted-collection.js";
+import { readingAudioParagraphs } from "../public/reading-ted-model.js";
 import { tedSentences } from "../public/ted-segments.js";
 
 const root = fileURLToPath(new URL("../public/", import.meta.url));
@@ -17,14 +18,14 @@ const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
 const ffprobe = process.env.FFPROBE_PATH || path.join(path.dirname(ffmpeg), "ffprobe" + path.extname(ffmpeg));
 const jobs = [
   ...listeningSets.filter(s => s.ted).map(s => ({
-    id: s.id, dir: "input-audio", paragraphs: s.turns.map(([, en]) => tedSentences(en)),
+    id: s.id, dir: "input-audio", sentences: true, paragraphs: s.turns.map(([, en]) => tedSentences(en)),
   })),
   ...tedReadingSets.map(s => ({
-    id: s.id, dir: "ted-audio", paragraphs: s.paragraphs.map(p => [p.text]),
+    id: s.id, dir: "ted-audio", sentences: s.ted.sentenceAudio, paragraphs: readingAudioParagraphs(s),
   })),
 ];
 assert.equal(jobs.filter(job => job.dir === "input-audio").length, 8);
-assert.equal(jobs.length, 20);
+assert.equal(jobs.length, 24);
 const dirs = ["input-audio", "ted-audio"];
 const loadJson = async file => JSON.parse(await readFile(file, "utf8"));
 const hash = data => createHash("sha256").update(data).digest("hex");
@@ -57,10 +58,12 @@ async function verify(dir) {
     // Decode through the final frame. The Xing/LAME header trims encoder delay and padding.
     assert.equal(seconds(decodedFrames(name)), t.duration, job.id + ": decoded duration");
     assert.equal(t.marks.length, job.paragraphs.length);
-    const starts = job.dir === "input-audio" ? t.sentenceMarks.flat() : t.marks;
-    if (job.dir === "input-audio") {
+    const starts = job.sentences ? t.sentenceMarks.flat() : t.marks;
+    if (job.sentences) {
       assert.deepEqual(t.sentenceMarks.map(a => a.length), job.paragraphs.map(p => p.length));
       assert.deepEqual(t.sentenceMarks.map(a => a[0]), t.marks);
+    }
+    if (job.dir === "input-audio") {
       assert.ok(t.duration >= 120 && t.duration <= 180, job.id + ": listening time");
     }
     assert.equal(starts[0], 0);
@@ -134,7 +137,7 @@ async function generate(scratch, missingOnly) {
     const decoded = decodedFrames(out);
     assert.ok(Math.abs(decoded - frames) < 576, job.id + ": unexpected encoder padding");
     const timeline = { marks: sentenceMarks.map(s => s[0]), duration: seconds(decoded) };
-    if (listening) timeline.sentenceMarks = sentenceMarks;
+    if (job.sentences) timeline.sentenceMarks = sentenceMarks;
     timeline.sha256 = fingerprint(job, timeline, await readFile(out));
     manifests[job.dir][job.id] = timeline;
   }

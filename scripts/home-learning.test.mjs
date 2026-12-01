@@ -185,7 +185,7 @@ test("daily discovery cycles every pattern, representative and TED lesson with v
     assert.equal(row.ted.talkTitle, source.ted.talkTitle);
     assert.equal(row.ted.zhTitle, source.ted.zhTitle);
     assert.equal(row.ted.speaker, source.ted.speaker);
-    if (i < 20) talks.add(source.id);
+    if (i < 24) talks.add(source.id);
     const idiom = idioms.find(x => x.id === row.expression.id);
     assert.ok(idiom.scene.includes("英式") && idiom.literal && idiom.example !== idiom.literal);
     assert.equal(row.expression.href, "#/realenglish/idioms/" + idiom.id);
@@ -199,7 +199,7 @@ test("daily discovery cycles every pattern, representative and TED lesson with v
   }
   assert.equal(patterns.size, 12);
   assert.equal(seenSentences.size, sentences.filter(s => s.representative).length);
-  assert.equal(talks.size, 20);
+  assert.equal(talks.size, 24);
   assert.ok(expressions.size > 1);
-  assert.equal(friendly.size, 8);
+  assert.equal(friendly.size, 9);
 });

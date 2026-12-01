@@ -1,7 +1,7 @@
 import { wordBankCounts } from "./core-word-bank.js";
 import { weekTitles } from "./curriculum.js";
 import { listeningSets } from "./input-listening.js";
-import { readingSets } from "./reading-lab.js";
+import { readingQuestionCount, readingSets } from "./reading-lab.js";
 import { grammarUnits } from "./advanced-grammar.js";
 import { grammarDrills } from "./grammar-drills.js";
 import { cet4GrammarUnits } from "./cet4-grammar.js";
@@ -38,6 +38,7 @@ export const trainingCounts = {
   listening: listeningSets.length,
   tedListening: listeningSets.filter(s => s.collection === "ted").length,
   reading: readingSets.length,
+  readingQuestions: readingQuestionCount,
   tedReading: readingSets.filter(s => s.collection === "ted").length,
   grammar: grammarUnits.length + cet4GrammarUnits.length,
   grammarDrills: [...grammarDrills, ...cet4GrammarUnits].reduce((n, lesson) => n + lesson.questions.length, 0),

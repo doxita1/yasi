@@ -307,6 +307,8 @@ async function benchmark(browser, dist, verify) {
         "gt-06-apprenticeship-handbook"].flatMap(id => [
         ["reading/" + id, ".questionCard h3"], ["reading", "[data-reading-cards] .readingCard", true],
       ]).concat([["reading/ac-01-beyond-the-counter", ".readSplit .exam-separator"]]) : []),
+      ...(verify ? ["ted-r13-procrastination", "ted-r14-urban-trees", "ted-r15-gut-microbiome", "ted-r16-sleep-memory"]
+        .flatMap(id => [["reading", "[data-reading-cards] .readingCard", true], ["reading/" + id, "[data-act=start-timed]"]]) : []),
       ["pastpapers", ".real-exams h1"],
       ...(verify ? [
         ["pastpapers/cam17-a/1/writing", "[data-wd-progress]"],

@@ -27,7 +27,7 @@ test("every playable Cambridge paper, facsimile, reading and listening route has
   }
   const reading = readingSets.map(s => "reading/" + s.id);
   const listening = listeningSets.map((_, i) => "listening/" + canonicalInputUnit("listening", i));
-  assert.deepEqual([playable.length, archives.length, reading.length, listening.length], [182, 18, 36, 24]);
+  assert.deepEqual([playable.length, archives.length, reading.length, listening.length], [182, 18, 40, 24]);
   const routes = [...playable, ...archives, ...reading, ...listening];
   assert.deepEqual(Object.keys(index.paperWords).sort(), routes.sort());
   for (const route of routes) {
