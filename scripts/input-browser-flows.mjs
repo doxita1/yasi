@@ -130,9 +130,9 @@ export async function smokeInputRoutes(page, base) {
     const filter = page.locator('[data-part="' + part + '"]');
     await filter.click();
     assert.equal(await filter.getAttribute("aria-pressed"), "true");
-    assert.equal(await page.locator(".il-tile").count(), part ? 2 : 16);
+    assert.equal(await page.locator(".il-tile").count(), part ? 4 : 24);
     if (part)
-      assert.deepEqual(await page.locator(".il-tile .il-kicker").allTextContents(), ["PART " + part, "PART " + part]);
+      assert.deepEqual(await page.locator(".il-tile .il-kicker").allTextContents(), Array(4).fill("PART " + part));
   }
   await page.locator('[data-part="2"]').click();
   const market = listeningSets.find((s) => s.id === "market-hall");

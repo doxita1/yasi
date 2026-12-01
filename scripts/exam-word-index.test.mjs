@@ -66,7 +66,7 @@ test("all imported study routes have source text and the published index rebuild
   assert.equal(books.size, 26);
   assert.deepEqual(Object.fromEntries(["real-exam", "essay", "exercise", "sentence", "translation", "material", "grammar"]
     .map(kind => [kind, sourcesOf(kind).length])), {
-    "real-exam": 400, essay: 281, exercise: 48, sentence: 108, translation: 80, material: 20, grammar: 40,
+    "real-exam": 400, essay: 281, exercise: 56, sentence: 108, translation: 80, material: 20, grammar: 40,
   });
   for (const source of sources) assert.ok(source.texts.some(line => /[A-Za-z]{2}/.test(line)), source.route);
   const find = route => sources.find(source => source.route === route);
@@ -86,7 +86,7 @@ test("all imported study routes have source text and the published index rebuild
   assert.ok(paperAnswers["pastpapers/cam15-a/2/reading"].includes("w-carbon-emissions"));
   assert.ok(paperAnswers["listening/1"].includes("w-disturbance"));
   assert.deepEqual(Object.keys(paperWords), sources.filter(s => s.reverse).map(s => s.route));
-  assert.equal(Object.keys(paperWords).length, 104 + 96 + 32 + 16);
+  assert.equal(Object.keys(paperWords).length, 104 + 96 + 32 + 24);
   const matcher = buildMatcher(bank);
   for (const source of sources.filter(s => s.reverse)) {
     const { route } = source;

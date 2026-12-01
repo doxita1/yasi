@@ -4,15 +4,42 @@ import { test } from "node:test";
 import { bank, byId, latestReview, maskedSentence, selectWords, topics, wordMp3Url, wordStatus } from "../public/core-word-bank.js";
 import {
   createSession, flashcardSchedule, flipCard, rateCard, saveFlashcardRating,
-  selectFlashcards, sessionSummary, toggleHint,
+  resolveFlashcard, selectFlashcards, sessionSummary, toggleHint,
 } from "../public/flashcard-engine.js";
 import { getState, listDueReviews, saveReview } from "../public/sync.js";
 import { dueFlashcardLink } from "../public/word-study-links.js";
+import { inNotebook } from "../public/review-notebook.js";
 import { loadWordManifest, localWordUrl, verifyWordRecording } from "./verify-word-audio.mjs";
 import { findPaperWordSource } from "../public/real-exam-word-source.js";
 
 const hour = 3_600_000;
 const grades = ["again", "hard", "good", "easy"];
+
+test("blind listening cards keep their source cue and their own due schedule, including words outside the bank", () => {
+  const review = getState().review, now = Date.now();
+  const source = "transcript/listening/set-1/blind/cue/2";
+  for (const term of ["Haversham", bank[0].term]) {
+    const id = "blind-word:listening/set-1:" + term.toLowerCase();
+    const row = saveReview(id, { blindDictation: true, word: term, meaning: "____ is the word.",
+      gap: "____ is the word.", example: term + " is the word.", due: new Date(now).toISOString(),
+      labRoute: source, labTitle: "听写练习", lastSpelling: "missing" });
+    const card = resolveFlashcard(id, review);
+    assert.ok(inNotebook(row));
+    assert.ok(dueFlashcardLink({ [id]: row }));
+    assert.ok(selectFlashcards("due", review).includes(id));
+    assert.equal(card.term, term);
+    assert.equal(card.pronunciation, term === "Haversham" ? undefined : bank[0]);
+    assert.equal(maskedSentence(card), row.gap);
+    assert.equal(card.sourceRoute, source);
+    const rated = saveFlashcardRating(card, "good", now);
+    assert.equal(rated.labRoute, source);
+    assert.equal(rated.lastSpelling, "missing");
+    assert.equal(rated.due, new Date(now + 72 * hour).toISOString());
+    assert.equal(getState().queue["progress/review." + id].value, rated);
+    assert.equal(dueFlashcardLink({ [id]: rated }), "");
+    assert.ok(!selectFlashcards("due", review).includes(id));
+  }
+});
 
 test("previews and schedules use the previous streak for new, learning and mastered words", () => {
   const word = bank[0], now = Date.parse("2026-02-04T12:00:00Z");

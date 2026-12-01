@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { listeningSets } from "../public/input-listening.js";
+import { listeningScripts } from "../public/mock-listening.js";
+import { listeningQuestions } from "../public/mock-listening-questions.js";
+import { tedSentences } from "../public/ted-segments.js";
 import { lexisModules } from "../public/input-lexis.js";
 import { gradeInput, lexicalQuestions } from "../public/input-lab.js";
 import { dictationCards, dictationVerdict } from "../public/input-dictation.js";
@@ -20,17 +23,21 @@ test("dictation recognises plural errors and accepts the compound spelling for w
   assert.equal(dictationVerdict("recycle waste paper", "recycle wastepaper", 1).right, false);
   assert.equal(dictationVerdict("lecture theatre", "lecture theater", 1).right, true);
 });
-test("160 listening questions retain two sets per exam Part and add eight TED sets with measured audio", async () => {
-  assert.equal(listeningSets.length, 16);
-  assert.equal(new Set(listeningSets.map(s => s.id)).size, 16);
-  assert.equal(listeningSets.flatMap(s => s.questions).length, 160);
+test("240 listening questions cover four sets per IELTS Part and eight TED talks with measured sentence cues", async () => {
+  assert.equal(listeningSets.length, 24);
+  assert.equal(new Set(listeningSets.map(s => s.id)).size, 24);
+  assert.equal(listeningSets.flatMap(s => s.questions).length, 240);
+  assert.equal(listeningSets.filter(s => s.ted).length, 8);
   assert.ok(new Set(listeningSets.map(s => s.minutes)).size >= 3);
   for (const part of [1, 2, 3, 4])
-    assert.equal(listeningSets.filter(s => s.part === part).length, 2);
+    assert.equal(listeningSets.filter(s => s.part === part).length, 4);
   const marks = JSON.parse(
     await readFile(path.join(publicRoot, "input-audio/marks.json")),
   );
+  const ieltsSentences = JSON.parse(await readFile(path.join(publicRoot, "input-audio/sentence-marks.json")));
+  assert.deepEqual(Object.keys(ieltsSentences).sort(), listeningSets.filter(s => !s.ted).map(s => s.id).sort());
   assert.deepEqual(Object.keys(marks).sort(), listeningSets.map(s => s.id).sort());
+  const tracks = new Set();
   for (const set of listeningSets) {
     assert.equal(set.questions.length, 10);
     const { duration, marks: starts } = marks[set.id];
@@ -39,8 +46,17 @@ test("160 listening questions retain two sets per exam Part and add eight TED se
     assert.ok(duration > 120, set.id);
     assert.ok(Number.isInteger(set.minutes) && set.minutes > duration / 60 && set.minutes <= 20, set.id);
     assert.ok(starts.every((s, i) => Number.isFinite(s) && s < duration && (!i || s > starts[i - 1])));
-    const file = path.join(publicRoot, "input-audio", set.id + ".mp3");
-    assert.ok((await stat(file)).size > 600000, set.id);
+    const rows = set.ted ? marks[set.id].sentenceMarks : ieltsSentences[set.id];
+    assert.equal(rows.length, set.turns.length, set.id);
+    for (const [turn, row] of rows.entries()) {
+      assert.equal(row.length, tedSentences(set.turns[turn][1]).length, set.id + " sentence count");
+      assert.equal(row[0], starts[turn], set.id + " turn start");
+      assert.ok(row.every((t, i) => Number.isFinite(t) && t < (starts[turn + 1] ?? duration) &&
+        (i === 0 || t > row[i - 1])), set.id + " cue bounds");
+    }
+    const url = set.audioUrl || "/input-audio/" + set.id + ".mp3";
+    tracks.add(url);
+    assert.ok((await stat(path.join(publicRoot, url))).size > 600000, set.id);
     let lastTurn = -1;
     for (const q of set.questions) {
       assert.ok(Number.isInteger(q.turn) && set.turns[q.turn]?.[1]);
@@ -49,12 +65,32 @@ test("160 listening questions retain two sets per exam Part and add eight TED se
       assert.match(q.explanation, /[\u3400-\u9fff]/u);
       assert.ok(gradeInput(q, q.answer.toUpperCase()));
       if (q.limit) {
-        assert.ok(q.answer.split(/\s+/).length <= q.limit);
-        assert.ok(
-          set.turns[q.turn][1].toLowerCase().includes(q.answer.toLowerCase()),
-        );
-        assert.equal(gradeInput(q, "the extra " + q.answer), false);
+        const accepted = [q.answer, ...(q.alternatives || [])];
+        for (const answer of accepted) {
+          assert.ok(answer.split(/\s+/).length <= q.limit && gradeInput(q, answer), set.id + " accepted answer " + answer);
+        }
+        const turn = set.turns[q.turn][1].toLowerCase();
+        assert.ok(accepted.some(answer => turn.includes(answer.toLowerCase())), set.id + " evidence for " + q.prompt);
+        assert.equal(gradeInput(q, "extra ".repeat(q.limit) + q.answer), false);
       } else assert.ok(q.options.includes(q.answer));
+    }
+  }
+  assert.equal(tracks.size, 24);
+});
+
+test("the eight added IELTS sets use the recordings, scripts and answer keys from their mock exams", async () => {
+  const manifest = JSON.parse(await readFile(path.join(publicRoot, "audio/manifest.json")));
+  for (const [i, set] of listeningSets.slice(16).entries()) {
+    const script = listeningScripts[i][1];
+    assert.equal(set.turns.map(([, line]) => line).join("\n\n"), script);
+    assert.equal(set.audioUrl, "/audio/" + manifest[script]);
+    for (const [j, question] of set.questions.entries()) {
+      const original = listeningQuestions[i][j];
+      assert.equal(question.prompt, original.prompt);
+      assert.equal(question.explanation, original.explanation);
+      assert.equal(question.answer, original.answer);
+      assert.deepEqual(question.alternatives || [], original.alternatives || []);
+      assert.deepEqual(question.options, original.choices);
     }
   }
 });

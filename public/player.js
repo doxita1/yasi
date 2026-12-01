@@ -1263,12 +1263,12 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
         draw();
         return;
       }
-      if (!w.homeWarmup && fromStudio(w)) {
-        const prompt = w.problem?.prompt || w.word;
-        const answer = w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
+      if (w.blindDictation || (!w.homeWarmup && fromStudio(w))) {
+        const prompt = w.blindDictation ? w.gap || w.meaning : w.problem?.prompt || w.word;
+        const answer = w.blindDictation ? w.word : w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
         container.innerHTML = `<main class="ep-wrap">
           <button data-act="return" class="ep-link">← 返回复习本</button>
-          <div class="ep-heading"><h1>${w.labRoute.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" : "通识与深度精进复习"}</h1></div><section class="ep-card">
+          <div class="ep-heading"><h1>${w.blindDictation ? "听写词回想" : w.labRoute.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" : "通识与深度精进复习"}</h1></div><section class="ep-card">
           <p class="ep-muted">${safe(w.topic || w.category || "表达复习")}</p><h2>${lines(prompt)}</h2>
           ${w.drillId && w.problem?.options ? '<ol type="A">' + w.problem.options.map(o => "<li>" + safe(o) + "</li>").join("") + "</ol>" : ""}
           <label class="ep-field">我的回答<textarea data-review-input>${safe(typed)}</textarea></label>
@@ -1504,7 +1504,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
     if (b.dataset.key) {
       target = b.dataset.key;
       const w = findTarget();
-      tier = fromStudio(w) ? "掌握" :
+      tier = w.blindDictation ? "听得出" : fromStudio(w) ? "掌握" :
         levels.find((l) => w?.tiers?.[l] !== "practised") ||
         levels[(w.streak || 0) % 3];
       typed = "";

@@ -17,6 +17,10 @@
 .ts-console { padding: 15px clamp(12px,2vw,24px); }
 .ts-transport audio { display: block; flex: 1 1 250px; width: min(100%, 340px); min-width: 0; height: 40px; }
 .ts-transport audio[hidden], .ts-page [hidden] { display: none; }
+.ts-mode { display: inline-flex; align-items: center; gap: 6px; }
+.ts-rate-label { color: var(--muted); font-size: .8rem; }
+.ts-page[data-blind-mode] .ts-transport { justify-content: space-between; }
+.ts-prose [data-current] { background: var(--green-soft); border-radius: 3px; }
 .ts-options { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
 .ts-size { display: inline-flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 20px; }
 .ts-size button { background: var(--surface); color: var(--ink); border: 0; padding: 6px 10px; font: inherit; font-size: .85rem; cursor: pointer; }

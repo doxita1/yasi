@@ -22,12 +22,14 @@ const units = listeningSets.map((_, i) => canonicalInputUnit("listening", i));
 const grammarIds = [...grammarUnits.map((_, i) => String(i + 1)), ...cet4GrammarUnits.map(unit => unit.id)];
 const writing = writingBank("all");
 
-test("all 16 practice transcripts, 384 objective Audioscripts and 32 archive parts resolve with their original text", async t => {
+test("all 24 practice transcripts, 384 objective Audioscripts and 32 archive parts resolve with their original text", async t => {
   t.mock.method(globalThis, "fetch", async path => Response.json(readAsset(path.replace(/^\//, ""))));
   for (const [i, unit] of units.entries()) {
     const result = await loadTranscript(["listening", unit]);
     assert.equal(result.paperKey, "listening/" + unit);
     assert.deepEqual(result.set.turns, listeningSets[i].turns);
+    const blind = await loadTranscript(["listening", unit, "blind", "cue", "2"]);
+    assert.ok(blind.blind && blind.initialIndex === 1 && blind.paperKey === result.paperKey);
     for (const question of result.set.questions) {
       assert.ok(result.set.turns[question.turn][1].length && question.answer && question.explanation);
     }
@@ -50,8 +52,9 @@ test("all 16 practice transcripts, 384 objective Audioscripts and 32 archive par
       }
     }
   }
-  assert.deepEqual([units.length, usablePapers, archivePapers], [16, 96, 8]);
-  for (const bad of [["listening", "set-99"], ["pastpapers", "cam12-a", "1"], ["pastpapers", "cam17-a", "1", "part", "5"]])
+  assert.deepEqual([units.length, usablePapers, archivePapers], [24, 96, 8]);
+  for (const bad of [["listening", "set-99"], ["listening", "1", "blind", "cue", "999"], ["listening", "1", "blind", "cue", "0"],
+    ["pastpapers", "cam12-a", "1"], ["pastpapers", "cam17-a", "1", "part", "5"]])
     await assert.rejects(() => loadTranscript(bad));
 });
 

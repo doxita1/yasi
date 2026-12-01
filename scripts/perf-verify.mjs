@@ -12,6 +12,8 @@ import { fixture } from "../server/test-fixture.mjs";
 import { GUIDE_CHAPTERS } from "../public/guide-data.js";
 import { placementQuestions } from "../public/placement-data.js";
 import { APPEARANCE_KEY, MIKU_THEMES } from "../public/theme.js";
+import { listeningSets } from "../public/input-listening.js";
+import { canonicalInputUnit } from "../public/input-routes.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const ambientTheme = process.argv.find(arg => arg.startsWith("--ambient="))?.slice("--ambient=".length);
@@ -211,6 +213,8 @@ async function benchmark(browser, dist, verify) {
         "Flashcard styling should stay outside the cold stylesheet");
       assert.ok(!files.includes("/placement.css"), "Placement CSS should load on first visit");
       assert.ok(!files.includes("/flashcard-studio.css"), "Flashcard CSS should load on first use");
+      assert.ok(!files.includes("/listening-blind.css") && coldScripts.every(js => !js.includes("data-blind-check")),
+        "Blind dictation must load on demand");
       const builtFiles = new Set(await readdir(site.client, { recursive: true }));
       const sourceFiles = await readdir(path.join(root, "public"), { recursive: true });
       const sourceHTML = await readFile(path.join(root, "public/index.html"), "utf8");
@@ -248,6 +252,10 @@ async function benchmark(browser, dist, verify) {
     const adminData = { overview: ".admBars", users: "[data-action=detail]", whitelist: "[data-form=add]", activity: "[data-results] .admRow" };
     const individuallyMeasured = new Set(["home", "guide", "placement", "report", "words", "reading", "pastpapers", "materials", "settings", "admin"]);
     const remainingNav = await page.locator(".sidebar a[data-nav]").evaluateAll(links => links.map(el => el.dataset.nav));
+    const listeningRoutes = verify ? listeningSets.flatMap((_, i) => [
+      ["listening", "[data-open-blind]", i > 0],
+      ["transcript/listening/" + canonicalInputUnit("listening", i) + "/blind", "[data-blind-input]"],
+    ]) : [];
     for (const [route, marker, cached] of [
       ...guideRoutes,
       ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
@@ -271,6 +279,8 @@ async function benchmark(browser, dist, verify) {
         ["pastpapers/cam10-a/1/listening", ".re-audio-spread .re-questions"],
       ] : []),
       ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
+      ...(verify ? [["listening", "[data-open-transcript]"], ["transcript/listening/1", ".ts-manuscript"]] : []),
+      ...listeningRoutes,
       ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
         .map(route => [route, verify && route === "writing" ? "[data-wd-progress]" : "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
@@ -287,7 +297,9 @@ async function benchmark(browser, dist, verify) {
       await page.locator('a[href="#/' + route + '"]').first().click();
       const ms = await page.evaluate(() => window.measuredPaint);
       const label = route + (cached ? " (cached)" : "");
-      metrics["Route " + label + " (ms)"] = Number(ms.toFixed(1));
+      const metric = "Route " + label + " (ms)";
+      // Report the slowest paint when a route is revisited between tracks.
+      metrics[metric] = Math.max(metrics[metric] ?? 0, Number(ms.toFixed(1)));
       if (verify) assert.ok(ms < 120, label + " painted in " + ms.toFixed(1) + " ms");
       if (route === "pastpapers/cam17-a/1/writing") {
         await page.goBack();

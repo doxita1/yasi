@@ -34,9 +34,9 @@ export function bindTedStudyAudio({
     loopButton.disabled = false;
     showCurrent();
     if (pendingRange) {
-      const [first, end] = pendingRange;
+      const range = pendingRange;
       pendingRange = undefined;
-      playRange(first, end);
+      playRange(...range);
     }
   }
   async function play() {
@@ -46,24 +46,33 @@ export function bindTedStudyAudio({
         status.textContent = "录音暂时无法播放，请再试一次。";
     }
   }
-  function playRange(first, end) {
+  function stopRange() {
+    pendingRange = undefined;
+    stopAt = null;
+    loop = null;
+    clearTimeout(boundaryTimer);
+    loopButton.setAttribute("aria-pressed", "false");
+    audio.pause();
+  }
+  function playRange(first, end, repeat = false) {
     if (!marks.length || !audio.readyState) {
-      pendingRange = [first, end];
+      pendingRange = [first, end, repeat];
       return;
     }
-    loop = null;
-    loopButton.setAttribute("aria-pressed", "false");
-    stopAt = marks[end] ?? audio.duration;
+    loop = repeat ? first : null;
+    loopButton.setAttribute("aria-pressed", String(repeat));
+    stopAt = repeat ? null : marks[end] ?? audio.duration;
     audio.currentTime = marks[first];
     showCurrent();
     play();
   }
   async function loadMarks() {
     try {
-      const response = await fetch(folder + "marks.json", { signal });
+      const ielts = listening && !set.ted;
+      const response = await fetch(folder + (ielts ? "sentence-marks.json" : "marks.json"), { signal });
       if (!response.ok) throw Error("Missing timestamps");
       const timing = (await response.json())[set.id];
-      const starts = listening && set.ted ? timing?.sentenceMarks?.flat() : timing?.marks;
+      const starts = ielts ? timing?.flat() : listening ? timing?.sentenceMarks?.flat() : timing?.marks;
       if (starts?.length !== segments.length) throw Error("Incomplete timeline");
       marks = starts;
       enableSeek();
@@ -74,7 +83,7 @@ export function bindTedStudyAudio({
   // Blob playback stays seekable on static sites without HTTP byte-range support.
   async function loadAudio() {
     try {
-      const response = await fetch(set.ted?.audioUrl || folder + set.id + ".mp3", { signal });
+      const response = await fetch(set.audioUrl || set.ted?.audioUrl || folder + set.id + ".mp3", { signal });
       if (!response.ok) throw Error("Missing audio");
       const blob = await response.blob();
       if (signal.aborted) return;
@@ -128,5 +137,5 @@ export function bindTedStudyAudio({
   }, { once: true });
   loadMarks();
   loadAudio();
-  return { play, playRange };
+  return { play, playRange, stopRange };
 }

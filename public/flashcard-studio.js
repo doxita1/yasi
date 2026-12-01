@@ -1,8 +1,8 @@
-import { byId, findTopic, maskedSentence, wordMp3Url } from "./core-word-bank.js";
+import { findTopic, maskedSentence, wordMp3Url } from "./core-word-bank.js";
 import { isHighFrequencyWord, loadExamWordIndex, wordPartOfSpeech } from "./exam-vocab-lookup.js";
 import {
   selectFlashcards, createSession, flipCard, toggleHint, rateCard,
-  saveFlashcardRating, flashcardSchedule, sessionSummary,
+  saveFlashcardRating, flashcardSchedule, sessionSummary, resolveFlashcard,
 } from "./flashcard-engine.js";
 import { getState } from "./sync.js";
 import { esc, icon } from "./icons.js";
@@ -37,6 +37,7 @@ function highlightedExample(word) {
 
 function sourceLinks(word, index, paper) {
   const refs = [...(index?.words[word.id]?.refs || [])];
+  if (word.sourceRoute) refs.unshift([word.sourceRoute, (word.sourceTitle || "听写练习") + " · 原句"]);
   if (paper && index?.paperWords[paper]?.includes(word.id)) {
     const at = refs.findIndex(([route]) => route === paper);
     refs.unshift(at < 0 ? [paper, "本卷原文"] : refs.splice(at, 1)[0]);
@@ -86,7 +87,8 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
   const live = studio.querySelector("[data-fc-live]");
   const switchButton = studio.querySelector("[data-fc=autoplay]");
   switchButton.setAttribute("aria-checked", String(autoplay));
-  const current = () => byId.get(session?.queue[0]);
+  const resolve = id => resolveFlashcard(id, getState().review);
+  const current = () => resolve(session?.queue[0]);
 
   function requestSources() {
     if (examIndex !== undefined) return;
@@ -119,7 +121,9 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
   }
 
   async function play(automatic = false) {
-    const word = current();
+    const card = current();
+    if (card?.blindDictation && !session.flipped) return;
+    const word = card?.blindDictation ? card.pronunciation : card;
     if (!word) return;
     stopAudio();
     const ticket = audioTicket;
@@ -163,19 +167,25 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
     const isBack = session.flipped;
     const hint = maskedSentence(word);
     const topic = findTopic(word.topic);
-    const tags = `<span class="fc-pos">${esc(wordPartOfSpeech(word))}</span>
+    const tags = word.blindDictation ? '<span class="fc-word-tag">听写复习词</span>' : `<span class="fc-pos">${esc(wordPartOfSpeech(word))}</span>
       <span class="fc-word-tag">${esc(wordTag(word, topic, examIndex?.words[word.id]))}</span>`;
+    const audio = word.blindDictation && !word.pronunciation ? "" : audioButton();
     const term = `<h2 lang="en" data-fc-term class="${word.term.length > 22 ? "fc-long-term" : ""}">${esc(word.term)}</h2>`;
     let body;
     if (isBack) {
       const cue = word.collocation || word.nuance || word.definition || topic?.title;
       body = `<div class="fc-back-word"><div><div class="fc-tags">${tags}</div>${term}
-        <p class="fc-gloss">${esc(word.gloss)}</p></div>${audioButton()}</div>
+        ${word.gloss !== word.gap ? `<p class="fc-gloss">${esc(word.gloss)}</p>` : ""}</div>${audio}</div>
         <div class="fc-study-notes"><div><h3>语境例句</h3><p class="fc-example" lang="en">${highlightedExample(word)}</p></div>
         ${cue ? `<div class="fc-usage"><h3>${word.collocation ? "常用搭配" : cue === topic?.title ? "使用场景" : "用法提示"}</h3>
           <p ${word.collocation || word.definition === cue ? 'lang="en"' : ""}>${esc(cue)}</p></div>` : ""}</div>
         <div data-fc-sources>${sourceLinks(word, examIndex, paper)}</div>
         <div class="fc-back-footer">${flippedButton(true)}</div>`;
+    } else if (word.blindDictation) {
+      body = `<div class="fc-recall"><div class="fc-tags">${tags}</div>
+        <h2 class="fc-cloze" data-fc-cue lang="en">${esc(hint)}</h2>
+        <a class="miniAction" href="#/${esc(word.sourceRoute)}">${icon("headphones", 16)} 回听原句</a></div>
+        <div class="fc-actions">${flippedButton(false)}</div>`;
     } else {
       body = `<div class="fc-deck-art" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="fc-recall"><div class="fc-tags">${tags}</div>${term}${audioButton()}
@@ -184,7 +194,7 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
           ${icon("chat", 16)}${session.hint ? "收起提示" : "语境提示"}${keycap("H")}</button>` : ""}
           ${flippedButton(false)}</div>`;
     }
-    return `<article tabindex="-1" aria-label="${esc(word.term)}${isBack ? "背面" : "正面"}" data-fc-card
+    return `<article tabindex="-1" aria-label="${!isBack && word.blindDictation ? "听写词" : esc(word.term)}${isBack ? "背面" : "正面"}" data-fc-card
       data-face="${isBack ? "back" : "front"}" data-word-id="${esc(word.id)}" class="fc-card">
       ${faceLabel(isBack, session.ids.indexOf(word.id) + 1, summary.total, session.presentations[word.id])}${body}</article>`;
   }
@@ -201,13 +211,13 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
 
   function summaryView(summary) {
     const count = Object.values(summary.counts).reduce((a, b) => a + b, 0);
-    const practice = "#/" + flashcardPracticeRoute(scope, [...summary.difficultIds, ...session.ids]);
+    const practiceIds = [...summary.difficultIds, ...session.ids];
+    const practice = "#/" + (resolve(practiceIds[0])?.sourceRoute || flashcardPracticeRoute(scope, practiceIds));
     const bars = ratings.map(([rating, label]) => {
       const n = summary.counts[rating] || 0;
       return `<li data-score="${rating}"><span>${label}</span><span class="fc-meter"><i style="width:${100 * n / (count || 1)}%"></i></span><b>${n} 次</b></li>`;
     }).join("");
-    const difficult = summary.difficultIds.map(id => {
-      const word = byId.get(id);
+    const difficult = summary.difficultIds.map(resolve).filter(Boolean).map(word => {
       return `<li><b lang="en">${esc(word.term)}</b><span>${esc(word.gloss)}</span></li>`;
     });
     return `<section class="fc-summary" data-fc-summary tabindex="-1" aria-labelledby="fc-result-title">
@@ -227,10 +237,14 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
   function render(focus = false) {
     const word = current();
     const summary = sessionSummary(session);
+    const nav = studio.querySelector(".fc-nav-practice");
+    const source = word?.sourceRoute || (!summary.remaining && resolve(session.ids[0])?.sourceRoute);
+    nav.href = source ? "#/" + source : practiceHref;
+    nav.innerHTML = (source ? "回到听写" : "题型巩固") + " " + icon("right", 14);
     if (word) {
       stage.innerHTML = showProgress(summary) + card(word, summary) +
         (session.flipped ? ratingControls(word) : "");
-      if (session.flipped) requestSources();
+      if (session.flipped && !word.blindDictation) requestSources();
       paintAudio();
       if (focus) stage.querySelector("[data-fc-card]").focus({ preventScroll: true });
     } else if (summary.total) {
@@ -269,7 +283,7 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
     if (name === "flip") {
       session = flipCard(session);
       render(true);
-    } else if (name === "hint" && !session.flipped && maskedSentence(word)) {
+    } else if (name === "hint" && !word.blindDictation && !session.flipped && maskedSentence(word)) {
       session = toggleHint(session);
       render(true);
       live.textContent = session.hint ? maskedSentence(word) : "";

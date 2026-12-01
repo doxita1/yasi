@@ -1,4 +1,4 @@
-import { bank, byId, latestReview, seenLegacy, wordDueTime, wordScopeIds, wordStatus } from "./core-word-bank.js";
+import { bank, byId, findWordByTerm, latestReview, seenLegacy, wordDueTime, wordScopeIds, wordStatus } from "./core-word-bank.js";
 import { getState, saveReview } from "./sync.js";
 
 const ratings = ["again", "hard", "good", "easy"];
@@ -6,11 +6,33 @@ const remembered = grade => grade === "good" || grade === "easy";
 const maxPresentations = 3;
 const hour = 3_600_000;
 
+// A saved transcript spelling keeps the cue, example and schedule from that track.
+// Core-word identities stay unchanged when the same term occurs in a book.
+export function resolveFlashcard(id, review) {
+  const published = byId.get(id);
+  if (published) return published;
+  const row = review[id];
+  if (!row?.blindDictation || !row.word) return;
+  const pronunciation = findWordByTerm(row.word);
+  return {
+    id, reviewKey: id, reviewKeys: [id], term: row.word, gloss: row.meaning,
+    example: row.example, gap: row.gap, sourceRoute: row.labRoute, sourceTitle: row.labTitle,
+    pronunciation, blindDictation: true,
+  };
+}
+
 export function selectFlashcards(scope, review, { index, limit, exclude = [] } = {}) {
   const used = new Set(exclude);
   const now = Date.now();
   const words = scope === "due" || scope === "errors" ? bank : wordScopeIds(scope, index).map(id => byId.get(id));
   const candidates = [];
+  if (scope === "due") {
+    for (const [id, row] of Object.entries(review)) {
+      if (!row.blindDictation || !row.word || used.has(id)) continue;
+      const due = row.due ? Date.parse(row.due) : 0;
+      if (due <= now) candidates.push({ id, priority: 0, due });
+    }
+  }
   for (const word of words) {
     if (used.has(word.id)) continue;
     const due = wordDueTime(word, review);

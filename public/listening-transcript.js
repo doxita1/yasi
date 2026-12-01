@@ -11,11 +11,17 @@ import { mountVocabLens, renderStudyLinks, vocabLensToggle } from "./study-links
 
 export async function loadTranscript(parts) {
   const [kind, id, number, segment, partNumber] = parts;
-  if (kind === "listening" && parts.length === 2 && /^(?:set-)?[1-9]\d*$/.test(id)) {
+  const blind = number === "blind" && (parts.length === 3 ||
+    (parts.length === 5 && segment === "cue" && /^[1-9]\d*$/.test(partNumber)));
+  if (kind === "listening" && (parts.length === 2 || blind) && /^(?:set-)?[1-9]\d*$/.test(id)) {
     const index = setIndex("listening", id, listeningSets.length);
     if (index !== null) {
       const set = listeningSets[index];
-      return { title: set.title, set, unit: id, paperKey: "listening/" + canonicalInputUnit("listening", index) };
+      const initialIndex = partNumber ? Number(partNumber) - 1 : undefined;
+      if (initialIndex !== undefined && initialIndex >= set.turns.reduce((n, [, line]) => n + tedSentences(line).length, 0))
+        throw Error("没有找到这份听力原文。");
+      return { title: set.title, set, unit: id, paperKey: "listening/" + canonicalInputUnit("listening", index),
+        blind, initialIndex };
     }
   }
   if (kind === "pastpapers" && /^[1-9]\d*$/.test(number) && Number.isSafeInteger(Number(number)) &&
@@ -41,10 +47,12 @@ export async function loadTranscript(parts) {
 function practiceScript(set) {
   let segment = 0;
   return set.turns.map(([speaker, text], turn) => {
-    const lines = set.ted ? tedSentences(text) : [text];
-    const body = lines.map(line => {
+    const lines = tedSentences(text);
+    const body = lines.map((line, i) => {
       const n = ++segment;
-      return `<span data-script-line data-seek-index="${n - 1}" lang="en">${esc(line)}</span>`;
+      const cue = i ? `<button type="button" class="ts-sentence-cue" data-transcript-cue="${n - 1}"
+        aria-label="播放该句 ${esc(line)}" disabled>▶</button>` : "";
+      return `${cue}<span data-script-line data-seek-index="${n - 1}" lang="en">${esc(line)}</span>`;
     }).join(" ");
     return `<section class="ts-turn" data-script-turn="${turn}">
       <header><button type="button" class="ts-cue" data-transcript-cue="${segment - lines.length}" aria-label="播放第 ${turn + 1} 段" disabled>▶</button>
@@ -65,12 +73,13 @@ function panel(data) {
     `<a class="pill" ${n === part.number ? 'aria-current="page"' : ""} href="#/transcript/pastpapers/${book.id}/${info.number}/part/${n}">Part ${n}</a>`).join("")}</nav>`;
   return `<a class="ts-back" href="#/${esc(unit)}">← 返回听力做题页</a>
     <header class="ts-head"><div class="ts-label">${icon("headphones",15)} ${esc(badge)}</div>
-      <h1>${esc(title)}</h1><p>${set ? "听力原文复盘" : "Audioscript 原文复盘"}${set?.ted ? " · " + esc(set.ted.speaker) + " · 训练版录音" : ""}</p></header>
+      <h1>${esc(title)}</h1><p><span data-ts-caption>${set ? "听力原文复盘" : "Audioscript 原文复盘"}</span>${set?.ted ? " · " + esc(set.ted.speaker) + " · 训练版录音" : ""}</p></header>
     ${partNav}<section class="panel ts-console" aria-label="复盘工具">
       <div class="ts-transport"><audio controls preload="${set ? "auto" : "none"}" aria-label="听力录音"></audio>
-      ${set ? `<div class="ts-tools" role="group" aria-label="播放倍速">${[0.75,1,1.25].map(rate =>
+      ${set ? `<div class="ts-tools" role="group" aria-label="播放倍速"><span class="ts-rate-label">播放速度</span>${[0.75,0.9,1,1.15,1.25].map(rate =>
           `<button class="pill" type="button" data-ts-rate value="${rate}" aria-pressed="${rate === 1}">${rate === 1 ? "1.0" : rate}×</button>`).join("")}
-        <button class="pill" type="button" data-ts-loop aria-pressed="false" disabled>循环复读</button></div>` :
+        <button class="pill" type="button" data-ts-loop aria-pressed="false" disabled>循环复读</button></div>
+        <button class="pill ts-mode" type="button" data-ts-blind aria-pressed="false" aria-controls="ts-blind-lab">${icon("headphones", 16)}<span>精听盲听模式</span></button>` :
         `${audioPickers("ts")}
           <button class="btn" type="button" data-ts-read ${window.speechSynthesis ? "" : "disabled"}>朗读本段原文</button>`}</div>
       <div class="ts-tools ts-options"><span class="ts-size" role="group" aria-label="原文字号">
@@ -80,10 +89,11 @@ function panel(data) {
         ${set ? '<button type="button" class="pill" data-ts-evidence aria-pressed="false">显示题目考点与答案定位</button>' : ""}
         ${set?.ted ? '<button type="button" class="pill" data-ts-bilingual aria-pressed="false">中英对照</button>' : ""}</div>
       <p class="ts-status" role="status"></p></section>
-    <article class="panel ts-manuscript" aria-label="听力原文">${set ? practiceScript(set) :
+    ${set ? '<div id="ts-blind-lab" hidden></div>' : ""}
+    <div class="ts-full"><article class="panel ts-manuscript" aria-label="听力原文">${set ? practiceScript(set) :
       `<div class="ts-past-prose ts-prose" data-script-line lang="en">${esc(part.audioscript)}</div>`}</article>
     <div data-ts-drawer></div>${renderStudyLinks({page:"transcript", paperKey, unit:data.unit,
-      part: part?.number, text: set ? title + " " + (set.ted?.topic || set.subtitle || "") : part.audioscript})}`;
+      part: part?.number, text: set ? title + " " + (set.ted?.topic || set.subtitle || "") : part.audioscript})}</div>`;
 }
 
 function bindPractice(root, set, signal) {
@@ -91,19 +101,8 @@ function bindPractice(root, set, signal) {
   const lines = [...root.querySelectorAll("[data-seek-index]")];
   // Play controls sit beside the text, keeping the prose selectable and allowing
   // inline dictionary buttons without nested interactive elements.
-  const buttons = lines.map((line, index) => {
-    const cue = root.querySelector(`[data-transcript-cue="${index}"]`);
-    if (cue) return cue;
-    const sentence = document.createElement("button");
-    sentence.type = "button";
-    sentence.disabled = true;
-    sentence.className = "ts-sentence-cue";
-    sentence.setAttribute("aria-label", "播放该句 " + line.textContent);
-    sentence.textContent = "▶";
-    line.before(sentence);
-    return sentence;
-  });
-  bindTedStudyAudio({
+  const buttons = [...root.querySelectorAll("[data-transcript-cue]")];
+  const player = bindTedStudyAudio({
     set, audio, segments:buttons, loopButton:root.querySelector("[data-ts-loop]"),
     rates:root.querySelectorAll("[data-ts-rate]"), status:root.querySelector(".ts-status"), signal,
     highlight(i, prev) {
@@ -111,6 +110,8 @@ function bindPractice(root, set, signal) {
       lines[i]?.closest(".ts-turn").setAttribute("data-current", "");
       buttons[prev]?.removeAttribute("aria-current");
       buttons[i]?.setAttribute("aria-current", "true");
+      lines[prev]?.removeAttribute("data-current");
+      lines[i]?.setAttribute("data-current", "");
     },
   });
   root.addEventListener("click", event => {
@@ -119,7 +120,72 @@ function bindPractice(root, set, signal) {
       buttons[Number(line.dataset.seekIndex)].click();
     }
   }, {signal});
-  return () => audio.pause();
+  return player;
+}
+
+let blindStyle;
+function loadBlindStyle() {
+  return blindStyle ??= new Promise((resolve, reject) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/listening-blind.css";
+    link.onload = resolve;
+    link.onerror = () => { blindStyle = undefined; link.remove(); reject(Error("stylesheet")); };
+    document.head.append(link);
+  });
+}
+
+function bindBlindMode(root, data, player, signal) {
+  const button = root.querySelector("[data-ts-blind]");
+  const host = root.querySelector("#ts-blind-lab");
+  const fullOnly = root.querySelectorAll(".ts-full, .ts-options, audio, [data-ts-loop]");
+  const sentences = [...root.querySelectorAll("[data-seek-index]")].map(line => ({
+    text: line.textContent,
+    speaker: data.set.turns[Number(line.closest("[data-script-turn]").dataset.scriptTurn)][0],
+  }));
+  const route = "transcript/listening/" + data.unit;
+  function replaceRoute(path) {
+    history.replaceState(history.state, "", "#/" + path);
+    root.parentElement.dataset.route = path;
+  }
+  let active = false, revision = 0, unmount;
+  async function select(blind, updateUrl) {
+    const ticket = ++revision;
+    active = blind;
+    unmount?.();
+    unmount = undefined;
+    player.stopRange();
+    button.setAttribute("aria-pressed", String(blind));
+    button.querySelector("span").textContent = blind ? "返回完整原文" : "精听盲听模式";
+    root.querySelector("[data-ts-caption]").textContent = blind ? "精听盲听模式" : "听力原文复盘";
+    root.toggleAttribute("data-blind-mode", blind);
+    for (const el of fullOnly) el.hidden = blind;
+    host.hidden = !blind;
+    if (updateUrl) replaceRoute(route + (blind ? "/blind" : ""));
+    if (!blind) return;
+    root.querySelector("[data-ts-drawer] details").open = false;
+    host.innerHTML = '<p role="status">正在打开逐句听写…</p>';
+    try {
+      const [{mountBlindDictation}] = await Promise.all([import("./listening-blind.js"), loadBlindStyle()]);
+      if (signal.aborted || ticket !== revision) return;
+      unmount = mountBlindDictation(host, {
+        data, sentences, initialIndex: !updateUrl ? data.initialIndex : undefined,
+        onNavigateSentence() {
+          // After following a notebook citation, subsequent navigation resumes
+          // from the learner's saved position, including on a page reload.
+          if (location.hash.includes("/blind/cue/")) replaceRoute(route + "/blind");
+        },
+        playSentence: (i, loop) => player.playRange(i, i + 1, loop), stopSentence: player.stopRange,
+      });
+    } catch {
+      if (signal.aborted || ticket !== revision) return;
+      host.innerHTML = '<p role="alert">逐句听写暂时无法打开。</p><button type="button" class="btn" data-blind-retry>重新加载</button>';
+      host.querySelector("button").addEventListener("click", () => select(true, false), {once:true, signal});
+    }
+  }
+  button.addEventListener("click", () => select(!active, true), {signal});
+  signal.addEventListener("abort", () => unmount?.(), {once:true});
+  if (data.blind) void select(true, false);
 }
 
 function bindPaper(root, data, signal) {
@@ -169,10 +235,12 @@ export function mountListeningTranscript(container, parts) {
     const data = await loadTranscript(parts);
     if (signal.aborted) return;
     root.innerHTML = panel(data);
-    const pause = data.set ? bindPractice(root, data.set, signal) : bindPaper(root, data, signal);
+    const player = data.set && bindPractice(root, data.set, signal);
+    const pause = player ? player.stopRange : bindPaper(root, data, signal);
     const options = {paperKey: data.paperKey, title: data.title, beforePlay: pause};
     stopLens = mountVocabLens(root, {...options, selector: "[data-script-line]"});
     stopDrawer = mountExamVocabDrawer(root.querySelector("[data-ts-drawer]"), options);
+    if (player) bindBlindMode(root, data, player, signal);
     let font = 19;
     root.addEventListener("click", event => {
       const button = event.target.closest("button");

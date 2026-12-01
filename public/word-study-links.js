@@ -15,6 +15,8 @@ export function flashcardPracticeRoute(scope, ids) {
 
 export function dueFlashcardLink(review) {
   const now = Date.now();
-  if (!Object.keys(review).length || !bank.some(word => wordDueTime(word, review) <= now)) return "";
+  const rows = Object.values(review);
+  const hasBlindWord = rows.some(row => row.blindDictation && row.word && (!row.due || Date.parse(row.due) <= now));
+  if (!rows.length || (!hasBlindWord && !bank.some(word => wordDueTime(word, review) <= now))) return "";
   return '<a class="btn" href="#/words/due/flashcards">用闪卡刷到期词</a>';
 }

@@ -3,6 +3,7 @@ import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, req
 import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
 import { handleAccountApi, resolveAccountContext, sessionPayload } from "./accounts.js";
 import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
+import { blindSummary } from "../public/blind-progress.js";
 import { callAIProvider, checkProviderNetwork, validateBaseUrl, validateModelId, validateProviderKey } from "./ai-providers.js";
 
 const instructions = {
@@ -160,7 +161,9 @@ async function attempt(request, db, user) {
 function mergeAttempt(previous, incoming, progressKey) {
   if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
     fail(400, "invalid_attempt");
-  if (!previous) return incoming;
+  const blind = progressKey.startsWith("attempt.blind:listening/");
+  if (!previous && !blind) return incoming;
+  previous ??= {};
   // Placement records are finished snapshots. A delayed device may upload an
   // older test after a retake; never combine choices or dates from two runs.
   if (/^attempt\.placement:(?:latest|\d+)$/.test(progressKey))
@@ -249,6 +252,26 @@ function mergeAttempt(previous, incoming, progressKey) {
     Number(previous.elapsedSeconds) || 0,
     Number(incoming.elapsedSeconds) || 0,
   );
+  if (blind) {
+    const sentences = Object.create(null);
+    // Cursors advance independently of grading. Only a new submission for this
+    // particular sentence may replace an earlier grade in the CAS retry loop.
+    for (const record of [previous, incoming]) {
+      for (const [index, row] of Object.entries(record.sentences || {})) {
+        if (!/^(?:0|[1-9]\d*)$/.test(index) || typeof row?.typed !== "string" ||
+            !Number.isSafeInteger(row.matched) || !Number.isSafeInteger(row.totalRefWords) ||
+            row.matched < 0 || row.matched > row.totalRefWords || row.totalRefWords < 1) continue;
+        const saved = sentences[index];
+        const savedAt = saved?.updatedAt || "", nextAt = row.updatedAt || "";
+        if (!saved || nextAt > savedAt || (nextAt === savedAt && row.typed >= saved.typed)) sentences[index] = row;
+      }
+    }
+    const count = combined.sentenceCount;
+    const summary = blindSummary(sentences, Number.isSafeInteger(count) && count > 0 ? count : Infinity);
+    // Older records lacked the count needed to establish completion.
+    if (!count) summary.completed = Boolean(previous.completed || incoming.completed);
+    return { ...combined, sentences, ...summary };
+  }
   if (previous.completed || incoming.completed) {
     combined.completed = true;
     combined.completedAt = [previous.completedAt, incoming.completedAt]

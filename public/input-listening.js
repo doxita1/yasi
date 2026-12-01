@@ -1,5 +1,6 @@
 // Original IELTS-style exercises. "turn" indexes the spoken evidence; alternatives include only equivalent answers.
 import { tedListeningSets } from "./ted-listening.js";
+import { mockListeningSets } from "./input-listening-mocks.js";
 const gap = (prompt, answer, limit, turn, explanation, alternatives = []) => ({
   kind: "gap",
   prompt,
@@ -710,6 +711,7 @@ export const listeningSets = [
     ],
   ),
   ...tedListeningSets,
+  ...mockListeningSets,
 ].map(practice => {
   const spokenWords = practice.turns.reduce((n, [, line]) => n + line.trim().split(/\s+/).length, 0);
   // Allow a first listen and targeted replay, then time for checking each question.

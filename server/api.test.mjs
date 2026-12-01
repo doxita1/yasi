@@ -5,6 +5,9 @@ import { DatabaseSync } from "node:sqlite";
 import { fixture } from "./test-fixture.mjs";
 import { seal, unseal } from "./api-shared.js";
 import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
+import { blindInputLimit } from "../public/blind-progress.js";
+import { listeningSets } from "../public/input-listening.js";
+import { tedSentences } from "../public/ted-segments.js";
 
 test("unexpected API failures log the method, pathname and error message and return a generic 503", async (t) => {
   const { call, env } = fixture();
@@ -136,6 +139,52 @@ test("independent device checkpoints merge answers and preserve completed tasks"
   assert.equal(value.elapsedSeconds, 45);
   assert.equal(value.answers[0].submitted, true);
   assert.equal(value.answers[1].submitted, true);
+});
+
+test("blind attempts merge concurrent cue grades and retain the latest cursor on stale retries", async () => {
+  const { call } = fixture();
+  const key = "attempt.blind:listening/set-1";
+  const put = async (currentIndex, updatedAt, sentences) => {
+    const response = await call("progress/" + encodeURIComponent(key), "PUT", {
+      value: { sentenceCount: 2, currentIndex, updatedAt, sentences, accuracy: 0, completed: false },
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).value;
+  };
+  const at = minute => `2026-02-01T12:0${minute}:00.000Z`;
+  const first = { typed: "I listen", matched: 2, totalRefWords: 5, updatedAt: at(1) };
+  const second = { typed: "Yes", matched: 1, totalRefWords: 1, updatedAt: at(2) };
+  const corrected = { ...first, typed: "I listen to the guide", matched: 5, updatedAt: at(3) };
+  await Promise.all([put(0, at(1), { 0: first }), put(1, at(2), { 1: second })]);
+  const state = (await (await call("state")).json()).progress[key];
+  assert.equal(state.currentIndex, 1);
+  assert.deepEqual(state.sentences, { 0: first, 1: second });
+  assert.deepEqual(state.completedIndices, [0, 1]);
+  assert.deepEqual([state.matched, state.totalRefWords, state.accuracy, state.completed], [3, 6, 50, true]);
+  await put(0, at(3), { 0: corrected });
+  const cursorOnly = await put(1, at(4), { 0: first });
+  assert.deepEqual(cursorOnly.sentences, { 0: corrected, 1: second });
+  assert.deepEqual([cursorOnly.currentIndex, cursorOnly.accuracy, cursorOnly.completed], [1, 100, true]);
+  assert.deepEqual(await put(0, at(3), { 0: corrected }), cursorOnly);
+});
+
+test("full blind attempts fit the progress and completion API bodies even for JSON-escaped answers", async () => {
+  const { call } = fixture();
+  const updatedAt = "2026-02-01T12:00:00.000Z";
+  for (const set of listeningSets) {
+    const lines = set.turns.flatMap(([, text]) => tedSentences(text));
+    const id = "blind:listening/" + set.id;
+    const sentences = Object.fromEntries(lines.map((text, index) => {
+      const limit = blindInputLimit(text, lines.length);
+      assert.ok(limit > text.length);
+      return [index, { typed: "\u0001".repeat(limit), matched: 0, totalRefWords: 10, updatedAt }];
+    }));
+    const value = { id, sentences, currentIndex: 0, sentenceCount: lines.length, updatedAt, completed: true,
+      completedIndices: lines.map((_, i) => i), accuracy: 0, matched: 0, totalRefWords: lines.length * 10,
+      activity: { "2026-02-01": 0 }, studyDate: "2026-02-01" };
+    assert.equal((await call("progress/" + encodeURIComponent("attempt." + id), "PUT", { value })).status, 200, set.id);
+    assert.equal((await call("attempts", "POST", value)).status, 200, set.id);
+  }
 });
 
 test("audio sync stores immutable user-scoped objects and only serves supported types", async () => {

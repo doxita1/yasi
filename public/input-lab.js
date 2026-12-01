@@ -145,7 +145,7 @@ function describe(q, i, value, results, mode, showPlan) {
     '</div><div class="il-question"><small>' +
     esc(type) +
     (q.numberOnly ? " · WRITE A NUMBER" : q.wordOrNumber ? " · ONE WORD OR A NUMBER" : q.limit
-      ? " · NO MORE THAN " + (q.limit === 1 ? "ONE WORD" : "TWO WORDS")
+              ? " · NO MORE THAN " + ["", "ONE WORD", "TWO WORDS", "THREE WORDS"][q.limit]
       : "") +
     "</small><h3>" +
     esc(q.prompt) +
@@ -247,8 +247,9 @@ export function mountInputLab(
     onNavigate ? onNavigate(cut) : (location.hash = "#" + cut);
   const packageAt = () => library[idx];
   function transcriptLink(unit) {
-    return '<a class="il-inline il-open-transcript" data-open-transcript href="#/transcript/listening/' +
-      esc(unit) + '">打开听力原文复盘页 →</a>';
+    const route = "#/transcript/listening/" + esc(unit);
+    return `<div class="il-transcript-links"><a class="il-inline il-open-transcript" data-open-transcript href="${route}">打开听力原文复盘页 →</a>
+      <a class="il-inline" data-open-blind href="${route}/blind">去精听盲听 →</a></div>`;
   }
   function stopMedia() {
     releaseAt++;
@@ -593,7 +594,7 @@ export function mountInputLab(
     playingPending = true;
     // A local blob remains seekable when an HTTP host does not implement byte ranges.
     if (!clipPromise)
-      clipPromise = fetch("/input-audio/" + packageAt().id + ".mp3")
+      clipPromise = fetch(packageAt().audioUrl || "/input-audio/" + packageAt().id + ".mp3")
         .then(async (r) => {
           if (!r.ok) throw Error("missing audio");
           const blob = await r.blob();
@@ -843,7 +844,7 @@ export function mountInputLab(
   function click(e) {
     const transcript = e.target.closest('a[href^="#/transcript/listening/"]');
     if (transcript) {
-      const unit = transcript.hash.split("/").at(-1);
+      const unit = transcript.hash.split("/")[3];
       const entry = idx === null
         ? activeRecords(mode, setIndex(mode, unit, library.length))[0]
         : [key, run];

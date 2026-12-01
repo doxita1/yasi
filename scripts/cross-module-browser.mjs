@@ -30,7 +30,7 @@ async function checkTranscript(page, base) {
   assert.equal(await lens.getAttribute("aria-pressed"), "false");
   assert.equal(await evidence.getAttribute("aria-pressed"), "false");
   await page.locator('[data-ts-rate][value="0.75"]').click();
-  await page.locator('[data-transcript-cue="1"]').click();
+  await page.locator('[data-script-turn="1"] header [data-transcript-cue]').click();
   await page.waitForFunction(() => {
     const audio = document.querySelector(".ts-page audio");
     return !audio.paused && audio.currentTime > 1 && audio.playbackRate === 0.75;
