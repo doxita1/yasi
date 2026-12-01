@@ -11,6 +11,7 @@ import { sleep } from "./reading-sleep.js";
 import { soundscapes } from "./reading-soundscapes.js";
 import { allotment, equipment } from "./reading-general-wave2.js";
 import { tedReadingSets } from "./reading-ted-collection.js";
+import { deepWave28 } from "./reading-deep-wave28.js";
 
 export const readingSets = [
   counter,
@@ -27,13 +28,15 @@ export const readingSets = [
   soundscapes,
   allotment,
   equipment,
+  ...deepWave28,
   ...tedReadingSets,
 ];
 
 export function readingsForTrack(track) {
-  return track === "all"
-    ? readingSets
-    : readingSets.filter((set) => (track === "ted" ? set.collection : set.track) === track);
+  if (track === "all") return readingSets;
+  if (track === "ted") return readingSets.filter(set => set.collection === "ted");
+  if (track === "deep") return readingSets.filter(set => set.track === "academic" && !set.ted);
+  return readingSets.filter(set => set.track === track);
 }
 
 const formatLabels = {

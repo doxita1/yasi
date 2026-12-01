@@ -2,28 +2,29 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listeningSets } from "../public/input-listening.js";
-import { readingSets } from "../public/reading-lab.js";
+import { tedReadingSets } from "../public/reading-ted-collection.js";
 import { tedSentences } from "../public/ted-segments.js";
 
 const root = fileURLToPath(new URL("../public/", import.meta.url));
-const sampleRate = 22050, budget = 14_000_000, bytesPerSecond = 6000;
+const sampleRate = 22050, budget = 26_000_000, bytesPerSecond = 6000;
 const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
 const ffprobe = process.env.FFPROBE_PATH || path.join(path.dirname(ffmpeg), "ffprobe" + path.extname(ffmpeg));
 const jobs = [
   ...listeningSets.filter(s => s.ted).map(s => ({
     id: s.id, dir: "input-audio", paragraphs: s.turns.map(([, en]) => tedSentences(en)),
   })),
-  ...readingSets.filter(s => s.ted).map(s => ({
+  ...tedReadingSets.map(s => ({
     id: s.id, dir: "ted-audio", paragraphs: s.paragraphs.map(p => [p.text]),
   })),
 ];
 assert.equal(jobs.filter(job => job.dir === "input-audio").length, 8);
-assert.equal(jobs.length, 14);
+assert.equal(jobs.length, 20);
 const dirs = ["input-audio", "ted-audio"];
 const loadJson = async file => JSON.parse(await readFile(file, "utf8"));
 const hash = data => createHash("sha256").update(data).digest("hex");
@@ -67,12 +68,29 @@ async function verify(dir) {
     byteCount += mp3.length;
     duration += t.duration;
   }
-  assert.ok(byteCount <= budget, "TED MP3s exceed 14 MB: " + byteCount);
+  assert.ok(byteCount <= budget, "TED MP3s exceed 26 MB: " + byteCount);
   return { byteCount, duration };
 }
 
-async function generate(scratch) {
-  const batches = jobs.map(job => ({
+async function generate(scratch, missingOnly) {
+  const manifests = {};
+  for (const dir of dirs) {
+    await mkdir(path.join(scratch, dir));
+    const file = path.join(root, dir, "marks.json");
+    manifests[dir] = existsSync(file) ? await loadJson(file) : {};
+  }
+  const pending = [];
+  let preservedBytes = 0;
+  for (const job of jobs) {
+    const name = nameOf(job), source = path.join(root, name);
+    if (missingOnly && manifests[job.dir][job.id] && existsSync(source)) {
+      await copyFile(source, path.join(scratch, name));
+      preservedBytes += (await stat(source)).size;
+    } else pending.push(job);
+  }
+  if (!pending.length) return;
+  console.log("Synthesizing " + pending.length + " recordings: " + pending.map(job => job.id).join(", "));
+  const batches = pending.map(job => ({
     url: nameOf(job), rate: job.dir === "input-audio" ? 0 : 1,
     turns: job.paragraphs.flat().map(text => ["Narrator", text]),
   }));
@@ -80,14 +98,15 @@ async function generate(scratch) {
   execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
     fileURLToPath(new URL("./wave1-speech.ps1", import.meta.url)), "-Scratch", scratch], { ...opts, stdio: "inherit" });
   const frameCounts = await loadJson(path.join(scratch, "frames.json"));
-  const lengths = jobs.map((_, i) => frameCounts[i].reduce((a, b) => a + b, 0) / sampleRate);
-  const target = jobs.map((job, i) => job.dir === "input-audio" ? Math.max(122, Math.min(175, lengths[i])) : lengths[i]);
+  const lengths = pending.map((_, i) => frameCounts[i].reduce((a, b) => a + b, 0) / sampleRate);
+  const target = pending.map((job, i) => job.dir === "input-audio" ? Math.max(122, Math.min(175, lengths[i])) : lengths[i]);
   // Reserve one percent for encoding overhead and end effects from per-segment tempo adjustment.
-  const remaining = budget * 0.99 / bytesPerSecond - target.slice(0, 8).reduce((a, b) => a + b);
-  const readingScale = Math.min(1, remaining / lengths.slice(8).reduce((a, b) => a + b));
-  const manifests = { "input-audio": await loadJson(path.join(root, "input-audio", "marks.json")), "ted-audio": {} };
-  for (const d of dirs) await mkdir(path.join(scratch, d));
-  for (const [i, job] of jobs.entries()) {
+  const secondsFor = dir => pending.reduce((sum, job, i) => sum + (job.dir === dir ? target[i] : 0), 0);
+  const remaining = (budget - preservedBytes) * 0.99 / bytesPerSecond - secondsFor("input-audio");
+  assert.ok(remaining >= 0, "Insufficient budget for missing recordings");
+  const readingSeconds = secondsFor("ted-audio");
+  const readingScale = readingSeconds ? Math.min(1, remaining / readingSeconds) : 1;
+  for (const [i, job] of pending.entries()) {
     const listening = job.dir === "input-audio";
     const tempo = lengths[i] / (listening ? target[i] : target[i] * readingScale);
     const raw = await readFile(path.join(scratch, i + ".pcm"));
@@ -122,8 +141,9 @@ async function generate(scratch) {
   for (const d of dirs) await writeFile(path.join(scratch, d, "marks.json"), JSON.stringify(manifests[d], null, 2) + "\n");
   await verify(scratch);
   // Replace finished files atomically and install timelines after audio.
-  for (const d of dirs) await mkdir(path.join(root, d), { recursive: true });
-  for (const name of [...jobs.map(nameOf), ...dirs.map(d => path.join(d, "marks.json"))]) {
+  const changedDirs = [...new Set(pending.map(job => job.dir))];
+  for (const d of changedDirs) await mkdir(path.join(root, d), { recursive: true });
+  for (const name of [...pending.map(nameOf), ...changedDirs.map(d => path.join(d, "marks.json"))]) {
     const dest = path.join(root, name), temp = dest + "." + process.pid + ".tmp";
     try {
       await copyFile(path.join(scratch, name), temp);
@@ -134,7 +154,7 @@ async function generate(scratch) {
 
 if (!process.argv.includes("--verify")) {
   const scratch = await mkdtemp(path.join(tmpdir(), "yasi-ted-"));
-  try { await generate(scratch); }
+  try { await generate(scratch, process.argv.includes("--missing")); }
   finally {
     if (path.dirname(scratch) === path.resolve(tmpdir()) && path.basename(scratch).startsWith("yasi-ted-"))
       await rm(scratch, { recursive: true, force: true });

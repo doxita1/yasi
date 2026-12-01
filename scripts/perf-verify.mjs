@@ -217,7 +217,8 @@ async function benchmark(browser, dist, verify) {
     const adminData = { overview: ".admBars", users: "[data-action=detail]", whitelist: "[data-form=add]", activity: "[data-results] .admRow" };
     for (const [route, marker, cached] of [
       ...guideRoutes,
-      ["words", ".cw-feature h2"], ["pastpapers", ".real-exams h1"], ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
+      ["words", ".cw-feature h2"], ["reading", "[data-reading-cards] .readingCard"],
+      ["pastpapers", ".real-exams h1"], ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
       const admin = route.startsWith("admin");

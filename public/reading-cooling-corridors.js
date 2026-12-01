@@ -1,0 +1,80 @@
+import { passage, locate, views, selectOne, gaps } from "./reading-model.js";
+
+// Physical background: Stuttgart Climate Atlas (air exchange maps) and the
+// Phoenix field study of reflective paving (doi:10.1038/s41467-023-36972-5).
+export const coolingCorridors = passage(
+  "ac-16-urban-cooling-corridors",
+  "Designing Cities for Night-Time Cooling",
+  "academic",
+  [
+    "A city engineer looking for a place to begin a cooling project might open a map made by a satellite on a bright summer afternoon. The freight yard glows red. The older streets near the station look relatively cool because their narrow pavements lie in shadow. At midnight the residents of those streets may give a different account. Brick walls that absorbed energy earlier in the day are still releasing it, and upstairs bedrooms have had little chance to cool. To decide where a night breeze would do most good, the engineer needs to know how long the warmth lasts and who is still exposed to it.",
+    "Outside the built district, an open meadow can lose heat rapidly to a clear night sky. The grass cools the air along the slope until it is denser than the surrounding air at the same elevation. Gravity can then carry a shallow layer downhill, even on an evening when a flag above the station roof hangs almost motionless. The temperature difference drives a flow whose course depends on the ground over which it travels. Stuttgart's climate atlas maps routes by which such air can reach developed areas. Following one of those arrows on foot would mean crossing property boundaries that have no physical significance for the flow.",
+    "Consider a proposal to build flats across the lower end of a valley. A drawing shows generous open space on the roof of a common garage. In the calculation of landscaped area, the roof could replace the patch of ground now occupied by the garage. In a calculation of ventilation, its height makes the exchange doubtful. A shallow current may collect against the garage wall while the roof garden sits entirely above it. The planning authority ought to require a section drawing through the valley floor. On a plan viewed from above, a break in the buildings can appear much more useful than it really is.",
+    "Colour offers a second opportunity to misread the plan. Albedo is the fraction of incoming sunlight that a surface reflects. A pale coating can limit the energy that enters a road during the day, leaving less stored heat to emerge after dusk. In field measurements in Phoenix, however, a person standing over reflective paving could receive more radiation around midday even while the paving itself was cooler. Where an uncovered footpath crosses the entrance to a school, the timing of that extra exposure deserves attention. Two places with identical road coatings can present quite different conditions to people waiting to cross.",
+    "There is a further journey to consider once the air reaches a street. On a warm night a resident on the ground floor might feel a current near an open door, while a neighbour upstairs waits in vain for the bedroom to cool. A through flat with openings towards areas of different pressure offers the air a route through the rooms. In a flat facing only one way, it can be much harder to exchange air at the same rate. Noise from late deliveries may persuade either household to shut its windows. A design assessment should allow for the hours during which occupants can actually use the openings provided.",
+    "How could an engineer show that a gap left beside the garage had benefited the streets beyond it? A single thermometer at the entrance would give a particularly flattering account if the cool air dispersed before reaching the houses. A series of instruments extending into the residential streets could record both wind direction and temperature at the same height. Simultaneous readings in a comparable valley without the gap would help distinguish the local effect from a change in the regional weather. The strongest case would include observations before construction in both valleys, since quite similar districts can differ in how quickly they cool.",
+    "These distinctions matter when money is scarce. A housing department might be offered a choice between buying a narrow strip of land to keep a passage open and fitting external shades to the bedrooms that overheat. The value of the land depends partly on decisions still to be made upstream. If a future embankment will intercept the current, securing the strip alone may achieve little. Shades can be fitted to particular homes, including some beyond the reach of the breeze. The appropriate comparison would count the occupied hours of excessive indoor heat that each scheme could prevent over its working life.",
+  ],
+  [
+    locate([
+      ["an apparent benefit that changes when the measurement concerns the pedestrian", "D",
+        "a person standing over reflective paving could receive more radiation around midday even while the paving itself was cooler",
+        "路面测温时，浅色涂层显示出降温效果；把测量对象换成站在路上的人体，正午承受的辐射却可能增加。", "the pedestrian 对应 a person standing over reflective paving，两个测量对象决定了结论的差别。"],
+      ["an example of a wind indicator missing a movement of air nearby", "B",
+        "Gravity can then carry a shallow layer downhill, even on an evening when a flag above the station roof hangs almost motionless.",
+        "屋顶旗帜几乎不动时，贴近草地的浅薄冷空气仍可能沿坡下沉。两者处于不同高度。", "wind indicator 指旗帜，movement nearby 指 carry a shallow layer downhill 所描写的近地气流。"],
+      ["a reason to collect observations outside the area where a design has been adopted", "F",
+        "Simultaneous readings in a comparable valley without the gap would help distinguish the local effect from a change in the regional weather.",
+        "在没有留设通道的相似谷地同时观测，可估计区域天气变化的影响，再判断项目本身的贡献。", "outside the area 对应另一处 comparable valley，该地点在试验中起参照作用。"],
+      ["a practical reason why a household might give up an opportunity for ventilation", "E",
+        "Noise from late deliveries may persuade either household to shut its windows.",
+        "即使建筑开口和气流都合适，深夜送货的噪声也可能促使住户关窗，缩短实际通风时间。", "give up an opportunity 指住户主动 shut its windows；题目问生活条件，不是建筑构造。"],
+    ]),
+    views([
+      ["An afternoon image is sufficient for deciding where night ventilation would relieve the most exposure.", "NO", "A",
+        "the engineer needs to know how long the warmth lasts and who is still exposed to it",
+        "作者要求了解热量持续时间和夜间暴露人群；单张午后影像并不能提供这两项信息。", "sufficient 把单幅图当作充分依据，而 how long 和 who 是作者明确提出的额外条件。"],
+      ["The authority assessing the proposed flats should ask for a cross-section showing the garage roof's height above the valley floor.", "YES", "C",
+        "The planning authority ought to require a section drawing through the valley floor.",
+        "剖面图能显示车库、屋顶花园和贴地气流之间的高差。ought to 表明这是作者提出的审查要求。", "cross-section 对应 section drawing，height above the valley floor 指剖面图能显示的高差。"],
+      ["Homes with windows facing in two directions should be given priority when external shades are allocated.", "NOT GIVEN", "G",
+        "Shades can be fitted to particular homes, including some beyond the reach of the breeze.",
+        "文中提到遮阳设施可装在特定住宅，也讨论过不同朝向的通风效果，却没有按窗户朝向排列遮阳改造的优先级。", "given priority 引入了分配次序，can be fitted 只说明遮阳设施的适用范围。"],
+    ]),
+    selectOne([
+      ["Why does the writer mention the open space on top of the garage?", [
+        "To explain why plants above street level require less water",
+        "To question the use of landscaped area as a measure of ventilation",
+        "To suggest that a heavier roof could improve air exchange",
+        "To identify a suitable place to measure regional wind speeds",
+      ], 1, "C", "In a calculation of ventilation, its height makes the exchange doubtful.",
+        "屋顶花园也能计入绿化面积，但它高于浅层气流，无法据此认定原有通风能力已得到补偿。", "the exchange 指用屋顶绿化替代地面空地；measure of ventilation 问的是这个指标能否代表气流通行。"],
+      ["What is the purpose of taking readings before construction in the two valleys?", [
+        "To determine how many flats could fit in each valley",
+        "To select an evening when the wind reverses direction",
+        "To take account of differences that predate the project",
+        "To find the height at which the regional wind is strongest",
+      ], 2, "F", "since quite similar districts can differ in how quickly they cool",
+        "两个谷地本来就可能有不同的降温速度。施工前的观测提供基线，避免把原有差别都归因于新通道。", "predate the project 对应 before construction，differences 对应各地原有的冷却速率差异。"],
+      ["Which outcome does the writer propose for comparing the two investments?", [
+        "The length of the route a night breeze could travel",
+        "The number of flats overlooking open land",
+        "The largest fall in outdoor temperature on a single night",
+        "The time residents would be spared excessive heat in their homes",
+      ], 3, "G", "the occupied hours of excessive indoor heat that each scheme could prevent over its working life",
+        "作者把评价单位设为有人在家时可以避免的室内过热时数，使买地与装遮阳设施能按同一实际效益比较。", "time residents would be spared 对应 occupied hours ... could prevent，限定条件是室内有人且过热。"],
+    ]),
+    gaps([
+      ["The physical property that describes the proportion of sunlight returned by a surface is called ______.", "albedo", "D",
+        "Albedo is the fraction of incoming sunlight that a surface reflects.",
+        "定义句直接给出术语：地表反射的太阳辐射与接收到的太阳辐射之比叫反照率。", "proportion 对应 fraction，returned 对应 reflects；空格需要一个名词。"],
+      ["The openings in a through flat may serve areas that differ in ______.", "pressure", "E",
+        "A through flat with openings towards areas of different pressure offers the air a route through the rooms.",
+        "贯通式住宅两侧的开口面向压力不同的区域，压差有助于形成穿过房间的气流。", "differ in 要接差异所在的物理量，与 different pressure 互为改写。"],
+      ["One upstream structure that could reduce the value of buying the strip is a future ______.", "embankment", "G",
+        "If a future embankment will intercept the current, securing the strip alone may achieve little.",
+        "题目要求给出一种可能在上游截断浅层气流的结构。原文提出的是未来修建的堤体。", "buying the strip 对应 securing the strip，reduce the value 由 may achieve little 推出。"],
+    ], 1),
+  ],
+  "从谷地冷空气到卧室通风：城市热岛、地表反照率与夜间降温廊道",
+);

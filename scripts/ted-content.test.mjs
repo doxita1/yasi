@@ -9,7 +9,7 @@ import { trainingCounts } from "../public/training-catalog.js";
 import { buildStudyIndex, searchStudyIndex } from "../public/study-toolbar.js";
 import { buildSmartPlan } from "../public/smart-planner.js";
 
-const listens = listeningSets.slice(8), reads = readingSets.slice(14);
+const listens = listeningSets.filter(s => s.ted), reads = readingSets.filter(s => s.ted);
 const speakers = [
   ["ted-procrastination", "Tim Urban"], ["ted-conversation", "Celeste Headlee"],
   ["ted-speak-listen", "Julian Treasure"], ["ted-sleep", "Matt Walker"],
@@ -18,18 +18,21 @@ const speakers = [
   ["ted-r1-introverts", "Susan Cain"], ["ted-r2-stress-friend", "Kelly McGonigal"],
   ["ted-r3-brain-plasticity", "Lara Boyd"], ["ted-r4-memory-palace", "Joshua Foer"],
   ["ted-r5-computer-vision", "Fei-Fei Li"], ["ted-r6-planetary-bounds", "Johan Rockström"],
+  ["ted-r7-choice-paradox", "Barry Schwartz"], ["ted-r8-body-language", "Amy Cuddy"],
+  ["ted-r9-single-story", "Chimamanda Ngozi Adichie"], ["ted-r10-great-leaders", "Simon Sinek"],
+  ["ted-r11-good-life", "Robert Waldinger"], ["ted-r12-bioluminescence", "Edith Widder"],
 ];
 const han = /\p{Script=Han}/u;
 const file = rel => new URL("../public/" + rel, import.meta.url);
 const routeOf = set => set.track === "academic" ? "#/reading/" + set.id :
   "#/listening/" + canonicalInputUnit("listening", listeningSets.indexOf(set));
 
-test("all fourteen talks have bilingual, searchable attributions and stable practice routes", () => {
+test("all twenty talks have bilingual, searchable attributions and stable practice routes", () => {
   const sets = [...listens, ...reads], index = buildStudyIndex();
-  assert.deepEqual([trainingCounts.tedListening, trainingCounts.tedReading], [8, 6]);
+  assert.deepEqual([trainingCounts.tedListening, trainingCounts.tedReading], [8, 12]);
   assert.deepEqual(sets.map(s => [s.id, s.ted.speaker]), speakers);
-  assert.equal(new Set(sets.map(s => s.ted.watchUrl)).size, 14);
-  assert.deepEqual(new Set(searchStudyIndex(index, "TED").slice(0, 14).map(hit => hit.href)),
+  assert.equal(new Set(sets.map(s => s.ted.watchUrl)).size, 20);
+  assert.deepEqual(new Set(searchStudyIndex(index, "TED").slice(0, 20).map(hit => hit.href)),
     new Set(sets.map(routeOf)));
   for (const s of sets) {
     const t = s.ted;
@@ -43,7 +46,7 @@ test("all fourteen talks have bilingual, searchable attributions and stable prac
     for (const query of [t.speaker, t.talkTitle, t.zhTitle, "TED " + t.zhTitle])
       assert.ok(searchStudyIndex(index, query).some(hit => hit.href === routeOf(s)), query);
   }
-  assert.ok(searchStudyIndex(index, "Johan Rockstrom").some(hit => hit.href === routeOf(reads.at(-1))));
+  assert.ok(searchStudyIndex(index, "Johan Rockstrom").some(hit => hit.href === "#/reading/ted-r6-planetary-bounds"));
 });
 
 test("TED listening contains full translations, vocabulary and three question formats per talk", () => {
@@ -72,6 +75,10 @@ test("TED readings align every translated paragraph, expression and audio URL to
     assert.ok(s.groups.length >= 3);
     assert.equal(s.ted.zhParagraphs.length, s.paragraphs.length);
     assert.ok(s.ted.zhParagraphs.every(zh => han.test(zh) && zh.length >= 45));
+    if (reads.indexOf(s) >= 6) {
+      assert.ok(s.ted.zhParagraphs.every(zh => (zh.match(/\p{Script=Han}/gu) || []).length >= 60), s.id);
+      assert.ok([5, 6].includes(s.ted.keyExpressions.length), s.id);
+    }
     assert.ok(s.ted.keyExpressions.length && s.ted.keyExpressions.every(k => k.en && han.test(k.zh)));
     for (const { en } of s.ted.keyExpressions)
       assert.ok(s.paragraphs.some(p => p.text.toLowerCase().includes(en.toLowerCase())), en);
@@ -79,7 +86,7 @@ test("TED readings align every translated paragraph, expression and audio URL to
   }
 });
 
-test("audio cues follow every English sentence or reading paragraph within the 14 MB budget", async () => {
+test("audio cues follow every English sentence or reading paragraph within the 26 MB budget", async () => {
   let bytes = 0;
   for (const [sets, directory] of [[listens, "input-audio"], [reads, "ted-audio"]]) {
     const timeline = JSON.parse(await readFile(file(directory + "/marks.json")));
@@ -99,14 +106,15 @@ test("audio cues follow every English sentence or reading paragraph within the 1
       bytes += mp3.length;
     }
   }
-  assert.ok(bytes <= 14_000_000);
+  assert.ok(bytes <= 26_000_000);
 });
 
 test("CET-4 foundations and everyday extensions both recommend the friendly TED levels", () => {
   const friendly = [...listens, ...reads].filter(s => s.ted.level.includes("CET-4")).map(routeOf).sort();
   for (const mode of ["cet4_to_ielts", "lifelong"]) {
     const found = new Set();
-    for (let date = 1; date <= 30; date++) {
+    // Lifelong schedules one TED reading per week. Exercise a full rotation.
+    for (let date = 1; date <= 7 * reads.filter(s => s.ted.level.includes("CET-4")).length; date++) {
       const plan = buildSmartPlan({ profile: { dailyMinutes: 30, planMode: mode, planStartDate: "2028-03-01" } },
         { now: new Date(2028, 2, date, 12) });
       const hrefs = plan.tasks.map(t => t.href);

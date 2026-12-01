@@ -11,7 +11,7 @@ const flatten = (set) =>
     group.questions.map((question) => ({ ...question, group })),
   );
 
-test("The original fourteen routes retain their content and order and filters cover all 260 questions", () => {
+test("The original fourteen routes retain their content and order and filters cover all 416 questions", () => {
   assert.deepEqual(readingSets.slice(0, 8).map((s) => s.id), [
     "ac-01-beyond-the-counter", "ac-02-bell-and-clock", "ac-03-what-a-pot-remembers",
     "ac-04-the-life-of-a-sail", "ac-05-queue-that-disappeared", "ac-06-the-earliest-quotation",
@@ -21,12 +21,20 @@ test("The original fourteen routes retain their content and order and filters co
   assert.equal(createHash("sha256").update(JSON.stringify(readingSets.slice(0, 14))).digest("hex"),
     "b987fd752625fe97ddc3ed6698a4b5ecb78ef61b5aec784b20dd3e25782bfff0");
   assert.equal(readingSets.slice(0, 14).flatMap(flatten).length, 182);
-  assert.equal(readingSets.length, 20);
-  assert.equal(new Set(readingSets.map((s) => s.id)).size, 20);
-  assert.equal(readingSets.flatMap(flatten).length, 260);
-  assert.deepEqual(readingsForTrack("ted"), readingSets.slice(14));
+  assert.equal(readingSets.length, 32);
+  assert.equal(new Set(readingSets.map((s) => s.id)).size, 32);
+  assert.equal(readingSets.flatMap(flatten).length, 416);
+  const ted = readingSets.filter(s => s.collection === "ted");
+  assert.equal(ted.length, 12);
+  assert.deepEqual(readingsForTrack("ted"), ted);
+  assert.equal(createHash("sha256").update(JSON.stringify(ted.slice(0, 6))).digest("hex"),
+    "d70128f1155ffd589b2c589c66df886b1535b43b5053a84fe207e9c8a44fcf3d");
+  const deep = readingSets.filter(s => s.track === "academic" && !s.ted);
+  assert.equal(deep.length, 16);
+  assert.deepEqual(readingsForTrack("deep"), deep);
+  assert.deepEqual(readingSets.slice(14), [...deep.slice(10), ...ted]);
   assert.deepEqual(readingsForTrack("all"), readingSets);
-  for (const [track, count] of [["academic", 16], ["general", 4]]) {
+  for (const [track, count] of [["academic", 28], ["general", 4]]) {
     const filtered = readingsForTrack(track);
     assert.equal(filtered.length, count);
     assert.deepEqual(filtered, readingSets.filter((s) => s.track === track));
@@ -41,6 +49,12 @@ test("The original fourteen routes retain their content and order and filters co
     ["ac-08-portolan-charts", ["段落定位", "观点判断题", "单选"]],
     ["ac-09-sleep-and-consolidation", ["判断题", "段落定位", "填空"]],
     ["ac-10-underwater-soundscapes", ["标题匹配", "观点判断题", "单选", "填空"]],
+    ["ac-11-soil-mycelium-networks", ["标题匹配", "判断题", "填空"]],
+    ["ac-12-roman-marine-concrete", ["段落定位", "观点判断题", "单选"]],
+    ["ac-13-algorithmic-friction", ["判断题", "段落定位", "填空"]],
+    ["ac-14-glacial-ice-cores", ["标题匹配", "观点判断题", "单选", "填空"]],
+    ["ac-15-bilingual-executive-control", ["判断题", "段落定位", "填空"]],
+    ["ac-16-urban-cooling-corridors", ["段落定位", "观点判断题", "单选", "填空"]],
   ]) {
     const set = readingSets.find((s) => s.id === id);
     assert.equal(set?.track, "academic", id);
@@ -71,7 +85,12 @@ test("Practice passages meet their word limits and neither prose nor questions r
     // General notices start with a section heading in capitals.
     const body = s.paragraphs.map((p) => p.text.replace(/^[A-Z][A-Z ,'’-]+\.\s+/, ""));
     const length = words(body.join(" ")).length;
-    if (s.track === "academic")
+    if (/^(ac-1[1-6]-|ted-r(?:[7-9]|1[0-2])-)/.test(s.id)) {
+      assert.ok(length >= 690 && length <= 810, s.id + ": " + length + " words");
+      assert.deepEqual(s.paragraphs.map(p => p.label), [..."ABCDEFG"]);
+      assert.ok(s.groups.length >= 3 && s.groups.length <= 4);
+      for (const q of flatten(s)) assert.match(q.paraphrase, /\p{Script=Han}/u, q.id);
+    } else if (s.track === "academic")
       assert.ok(
         length >= 650 && length <= 850,
         s.title + " should contain a full-length original passage",

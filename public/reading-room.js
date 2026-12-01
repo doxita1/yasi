@@ -5,7 +5,7 @@ import {
   readingsForTrack,
   readingFormatTags,
 } from "./reading-lab.js";
-import { esc } from "./icons.js";
+import { esc, icon } from "./icons.js";
 import { getState, saveAttempt, saveReview } from "./sync.js";
 import { cleanAnswer } from "./mock-format.js";
 import { accountFetch } from "./account-request.js";
@@ -112,29 +112,57 @@ function readingCard(set) {
       <b class="readingAction">${action} →</b></div></a>`;
 }
 
-function mountReadingCatalogue(container, initialTrack = "all") {
-  const filters = { all: "全部", academic: "Academic A 类", general: "General G 类", ted: "TED 深度精读" };
+const readingFilters = {
+  all: "全部", deep: "原创深度长文", ted: "TED 深度精读", academic: "Academic 全部", general: "General G 类",
+};
+const normalizeSearch = text => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+function mountReadingCatalogue(container, track) {
+  const searchLabel = "搜索标题、讲者、话题或题型";
+  const searchText = new Map(readingSets.map(set => [set, normalizeSearch([
+    set.id, set.title, set.subtitle, set.ted?.speaker, set.ted?.talkTitle, set.ted?.zhTitle,
+    set.ted?.topic, set.ted?.level, ...readingFormatTags(set), ...set.groups.map(g => g.title),
+  ].join(" "))]));
   container.innerHTML = `<header class="pageHead"><div><span class="eyebrow">IELTS READING</span>
     <h1>阅读训练</h1><p>整篇限时作答。交卷后可逐题对照同义替换与原文证据。</p></div></header>
-    <div class="filters" role="group" aria-label="阅读方向">${Object.entries(filters)
-      .map(([key, label]) => `<button class="pill" data-filter="${key}">${label}</button>`)
-      .join("")}</div><div class="weeksGrid" data-reading-cards></div>`;
+    <div class="readingBrowse"><div class="filters" role="group" aria-label="阅读方向">${Object.entries(readingFilters)
+      .map(([key, label]) => `<button class="pill" data-filter="${key}">${label} · <span data-count></span></button>`)
+      .join("")}</div><label class="readingSearch">${icon("search", 17)}
+      <input type="search" data-reading-search aria-label="${searchLabel}" placeholder="${searchLabel}">
+    </label></div><div class="weeksGrid readingGrid" data-reading-cards></div>
+    <p data-search-empty role="status" hidden>没有符合条件的文章，请更换关键词或筛选方向。</p>`;
+  const input = container.querySelector("[data-reading-search]");
   const cards = container.querySelector("[data-reading-cards]");
-  function show(track) {
+  const empty = container.querySelector("[data-search-empty]");
+  function render() {
+    const terms = normalizeSearch(input.value).split(/\s+/).filter(Boolean);
+    const matching = new Set(readingSets.filter(set => terms.every(term => searchText.get(set).includes(term))));
     for (const button of container.querySelectorAll("[data-filter]")) {
-      const selected = button.dataset.filter === track;
+      const key = button.dataset.filter;
+      const matches = readingsForTrack(key).filter(set => matching.has(set));
+      button.querySelector("[data-count]").textContent = matches.length;
+      const selected = key === track;
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", String(selected));
+      if (selected) {
+        cards.innerHTML = matches.map(readingCard).join("");
+        empty.hidden = matches.length > 0;
+      }
     }
-    cards.innerHTML = readingsForTrack(track).map(readingCard).join("");
   }
   function filter(event) {
     const button = event.target.closest("[data-filter]");
-    if (button) show(button.dataset.filter);
+    if (!button) return;
+    track = button.dataset.filter;
+    render();
   }
-  show(initialTrack);
+  render();
+  input.addEventListener("input", render);
   container.addEventListener("click", filter);
-  return () => container.removeEventListener("click", filter);
+  return () => {
+    input.removeEventListener("input", render);
+    container.removeEventListener("click", filter);
+  };
 }
 
 export function firstReading(track) {
@@ -147,7 +175,7 @@ export function firstReading(track) {
 }
 export function mountReadingRoom(container, { setId, question, attemptId }) {
   const set = readingSets.find((s) => s.id === setId);
-  if (!set) return mountReadingCatalogue(container, setId === "ted" ? "ted" : "all");
+  if (!set) return mountReadingCatalogue(container, Object.hasOwn(readingFilters, setId) ? setId : "all");
   const qs = allQuestions(set),
     total = qs.length,
     route = "reading/" + set.id;

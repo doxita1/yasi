@@ -102,6 +102,39 @@
   color: var(--green);
   font-weight: 650;
 }
+.readingBrowse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-bottom: 17px;
+}
+.readingBrowse .filters { margin: 0; }
+.readingSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 18rem);
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.readingSearch:focus-within { outline: 2px solid var(--green); }
+.readingSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: .85rem;
+}
+.readingGrid { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
 .readingCard {
   display: flex;
   flex-direction: column;

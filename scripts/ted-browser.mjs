@@ -35,7 +35,7 @@ async function verifyAudio(page) {
       return files.length;
     } finally { await ctx.close(); }
   });
-  assert.equal(count, 14);
+  assert.equal(count, 20);
 }
 
 async function checkLayout(page, controls) {
@@ -61,11 +61,27 @@ async function checkLayout(page, controls) {
 async function verifyReading(page, base) {
   const set = readingSets.find(s => s.ted);
   await page.goto(base + "/#/reading");
-  await page.locator('[data-filter="ted"]').click();
   const cards = page.locator("[data-reading-cards] .readingCard");
-  assert.equal(await cards.count(), 6);
+  for (const [key, total] of [["all", 32], ["academic", 28], ["general", 4], ["deep", 16], ["ted", 12]]) {
+    const filter = page.locator(`[data-filter="${key}"]`);
+    await filter.click();
+    assert.equal(await filter.locator("[data-count]").textContent(), String(total));
+    assert.equal(await cards.count(), total);
+  }
+  const search = page.getByRole("searchbox", { name: "搜索标题、讲者、话题或题型" });
+  await search.fill("sCHWarTz");
+  assert.equal(await cards.count(), 1);
+  assert.equal(await cards.first().getAttribute("href"), "#/reading/ted-r7-choice-paradox");
+  assert.equal(await page.locator("[data-filter=deep] [data-count]").textContent(), "0");
+  await page.locator("[data-filter=deep]").click();
+  assert.ok(await page.locator("[data-search-empty]").isVisible());
+  await search.fill("fungi 标题匹配");
+  assert.equal(await cards.count(), 1);
+  assert.equal(await cards.first().getAttribute("href"), "#/reading/ac-11-soil-mycelium-networks");
+  await search.fill("");
+  await page.locator("[data-filter=ted]").click();
   assert.match(await cards.first().innerText(), /Susan Cain/);
-  await checkLayout(page, "[data-filter], .tedReadBadge, .tedReadLevel");
+  await checkLayout(page, "[data-filter], [data-reading-search], .tedReadBadge, .tedReadLevel");
   await cards.first().click();
   await page.locator('[data-act="study"]').click();
   const audio = page.locator("[data-reading-audio]");
@@ -223,6 +239,6 @@ export async function verifyTedFlow(browser, base) {
     await verifyReading(page, base);
     await verifyListening(page, base);
     assert.deepEqual(errors, []);
-    console.log("PASS · 14 TED audio decodes, synchronized bilingual study, looping, exam locks, saved expressions and three themes at 390/1280px");
+    console.log("PASS · 20 TED audio decodes, reading catalogue search and counts, synchronized bilingual study, looping, exam locks, saved expressions and three themes at 390/1280px");
   } finally { await context.close(); }
 }
