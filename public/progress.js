@@ -1,7 +1,7 @@
 import { esc, icon } from "./icons.js";
 import { getAudio, getState } from "./sync.js";
 import { dateLabel } from "./smart-planner.js";
-import { skillRadar, studyHeatmap } from "./report-analytics.js";
+import { milestoneShelf, skillRadar, studyHeatmap } from "./report-analytics.js";
 
 const areas = {
   listening: "听力",
@@ -521,14 +521,7 @@ function placementCard(store) {
 }
 
 export function plannerReportHtml(plan, store = getState()) {
-  if (typeof document !== "undefined" && !document.querySelector("link[data-report-style]")) {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "/report-analytics.css";
-    link.dataset.reportStyle = "";
-    document.head.append(link);
-  }
-  return `<div class="reportOverview">${placementCard(store)}${radarPanel(skillRadar(store))}${activityChart(studyHeatmap(store))}
+  return `<div class="reportOverview">${placementCard(store)}${milestoneShelf(store)}${radarPanel(skillRadar(store))}${activityChart(studyHeatmap(store))}
     <section class="panel reportCard reportTraining" aria-labelledby="ability-title">
       <header class="reportCardHead"><span class="reportSymbol">${icon("chart", 21)}</span><h2 id="ability-title">专项训练进度</h2></header>
       <div class="abilityLegend"><span title="词汇按独立回忆或听写掌握的词条计，其余按当前训练库中已完成的项目计">训练完成度</span><span>客观题正确率</span><small>— 暂无评分</small></div>

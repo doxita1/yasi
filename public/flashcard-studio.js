@@ -4,7 +4,7 @@ import {
   selectFlashcards, createSession, flipCard, toggleHint, rateCard,
   saveFlashcardRating, flashcardSchedule, sessionSummary, resolveFlashcard,
 } from "./flashcard-engine.js";
-import { getState } from "./sync.js";
+import { getState, saveAttempt } from "./sync.js";
 import { esc, icon } from "./icons.js";
 import { flashcardPracticeRoute } from "./word-study-links.js";
 
@@ -72,7 +72,7 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
   const paper = scope.startsWith("paper:") ? scope.slice(6) : "";
   let session, indexRequest, audio, audioTicket = 0, audioState = "", active = true, autoplay = false;
   try { autoplay = localStorage.getItem(autoplayKey) === "1"; } catch { /* Storage is optional. */ }
-  const selectBatch = () => selectFlashcards(scope, getState().review, { index: examIndex, exclude: seen });
+  const selectBatch = () => selectFlashcards(scope, getState().review, { index: examIndex, exclude: seen, attempts: getState().attempts });
   const practiceLink = (text, cls, href = practiceHref) =>
     `<a class="${cls}" href="${esc(href)}" data-fc-practice>${text} ${icon("right", 14)}</a>`;
 
@@ -123,7 +123,7 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
   async function play(automatic = false) {
     const card = current();
     if (card?.blindDictation && !session.flipped) return;
-    const word = card?.blindDictation ? card.pronunciation : card;
+    const word = card?.blindDictation || card?.notebookWord ? card.pronunciation : card;
     if (!word) return;
     stopAudio();
     const ticket = audioTicket;
@@ -167,9 +167,10 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
     const isBack = session.flipped;
     const hint = maskedSentence(word);
     const topic = findTopic(word.topic);
-    const tags = word.blindDictation ? '<span class="fc-word-tag">听写复习词</span>' : `<span class="fc-pos">${esc(wordPartOfSpeech(word))}</span>
+    const tags = word.notebookWord ? '<span class="fc-word-tag">错题本</span>' :
+      word.blindDictation ? '<span class="fc-word-tag">听写复习词</span>' : `<span class="fc-pos">${esc(wordPartOfSpeech(word))}</span>
       <span class="fc-word-tag">${esc(wordTag(word, topic, examIndex?.words[word.id]))}</span>`;
-    const audio = word.blindDictation && !word.pronunciation ? "" : audioButton();
+    const audio = (word.blindDictation || word.notebookWord) && !word.pronunciation ? "" : audioButton();
     const term = `<h2 lang="en" data-fc-term class="${word.term.length > 22 ? "fc-long-term" : ""}">${esc(word.term)}</h2>`;
     let body;
     if (isBack) {
@@ -188,7 +189,7 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
         <div class="fc-actions">${flippedButton(false)}</div>`;
     } else {
       body = `<div class="fc-deck-art" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="fc-recall"><div class="fc-tags">${tags}</div>${term}${audioButton()}
+        <div class="fc-recall"><div class="fc-tags">${tags}</div>${term}${audio}
         ${session.hint && hint ? `<p lang="en" class="fc-context" data-fc-hint>${esc(hint)}</p>` : ""}</div>
         <div class="fc-actions">${hint ? `<button type="button" data-fc="hint" class="fc-hint" aria-expanded="${session.hint}">
           ${icon("chat", 16)}${session.hint ? "收起提示" : "语境提示"}${keycap("H")}</button>` : ""}
@@ -238,9 +239,11 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
     const word = current();
     const summary = sessionSummary(session);
     const nav = studio.querySelector(".fc-nav-practice");
-    const source = word?.sourceRoute || (!summary.remaining && resolve(session.ids[0])?.sourceRoute);
+    const sourceCard = word || (!summary.remaining && resolve(session.ids[0]));
+    const source = sourceCard?.sourceRoute;
+    const linkText = sourceCard?.notebookWord ? "回到原题" : "回到听写";
     nav.href = source ? "#/" + source : practiceHref;
-    nav.innerHTML = (source ? "回到听写" : "题型巩固") + " " + icon("right", 14);
+    nav.innerHTML = (source ? linkText : "题型巩固") + " " + icon("right", 14);
     if (word) {
       stage.innerHTML = showProgress(summary) + card(word, summary) +
         (session.flipped ? ratingControls(word) : "");
@@ -291,6 +294,12 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
       saveFlashcardRating(word, name);
       stopAudio();
       session = rateCard(session, name);
+      if (!session.queue.length) {
+        saveAttempt("flashcard-round:" + crypto.randomUUID(), {
+          flashcardRound: true, completed: true, completedAt: new Date().toISOString(),
+          wordCount: session.ids.length, labArea: "words", labRoute: "words", labTitle: "闪卡记忆",
+        });
+      }
       render(true);
       if (current() && autoplay) void play(true);
     }

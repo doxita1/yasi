@@ -24,8 +24,7 @@ let initPromise,
   store,
   retryDelay = 5000;
 const memoryAudio = new Map();
-export function localDate() {
-  const date = new Date();
+export function localDate(date = new Date()) {
   return [
     date.getFullYear(),
     String(date.getMonth() + 1).padStart(2, "0"),
@@ -604,11 +603,24 @@ export function saveRepeat(key, round) {
   changed();
 }
 export function saveReview(key, patch) {
+  const previous = getState().review[key];
   const val = {
-    ...getState().review[key],
+    ...previous,
     ...patch,
     updatedAt: new Date().toISOString(),
   };
+  // Keep the learner's calendar day while the device still knows its time zone.
+  // Include legacy timestamps before a newer rating replaces them.
+  const reviewDays = new Set(Array.isArray(previous?.reviewDays) ? previous.reviewDays : []);
+  const before = [previous?.lastReviewedAt, previous?.flashcard?.at, previous?.corePractice?.at];
+  const after = [val.lastReviewedAt, val.flashcard?.at, val.corePractice?.at];
+  const timestamps = reviewDays.size ? after.filter((at, i) => at !== before[i]) : before.concat(after);
+  for (const at of timestamps) {
+    if (!at) continue;
+    const date = new Date(at);
+    if (Number.isFinite(+date)) reviewDays.add(localDate(date));
+  }
+  if (reviewDays.size) val.reviewDays = [...reviewDays].sort();
   store.review[key] = val;
   entry("progress", "review." + key, val);
   changed();

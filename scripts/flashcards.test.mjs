@@ -27,6 +27,7 @@ test("blind listening cards keep their source cue and their own due schedule, in
     assert.ok(inNotebook(row));
     assert.ok(dueFlashcardLink({ [id]: row }));
     assert.ok(selectFlashcards("due", review).includes(id));
+    assert.ok(selectFlashcards("errors", review).includes(id));
     assert.equal(card.term, term);
     assert.equal(card.pronunciation, term === "Haversham" ? undefined : bank[0]);
     assert.equal(maskedSentence(card), row.gap);
@@ -38,7 +39,24 @@ test("blind listening cards keep their source cue and their own due schedule, in
     assert.equal(getState().queue["progress/review." + id].value, rated);
     assert.equal(dueFlashcardLink({ [id]: rated }), "");
     assert.ok(!selectFlashcards("due", review).includes(id));
+    assert.ok(!selectFlashcards("errors", review).includes(id));
   }
+});
+
+test("off-bank vocabulary mistakes launch a source-linked flashcard and retain their original review key", () => {
+  const key = "spelling:place-name";
+  const row = saveReview(key, { word: "Thistledown", meaning: "地名", example: "Meet at Thistledown.",
+    blockId: "vocab", labRoute: "dictation/15", labQuestion: 1, labAttempt: "input:dictation:round",
+    category: "拼写偏差", lastSpelling: "Thisteldown" });
+  const id = "mistake-word:" + key;
+  assert.ok(selectFlashcards("errors", { [key]: row }).includes(id));
+  const word = resolveFlashcard(id, { [key]: row });
+  assert.equal(word.sourceRoute, "dictation/15/q2/input%3Adictation%3Around");
+  assert.equal(word.term, row.word);
+  const rated = saveFlashcardRating(word, "good");
+  assert.equal(rated, getState().review[key]);
+  assert.equal(rated.labRoute, row.labRoute);
+  assert.ok(!selectFlashcards("errors", { [key]: rated }).includes(id));
 });
 
 test("previews and schedules use the previous streak for new, learning and mastered words", () => {

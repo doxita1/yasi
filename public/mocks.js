@@ -12,21 +12,10 @@ import {
 } from "./sync.js";
 import { accountFetch } from "./account-request.js";
 import { isCorrect } from "./mock-format.js";
-import { listeningScripts, getMockAudioTexts } from "./mock-listening.js";
-import { listeningQuestions } from "./mock-listening-questions.js";
-import academicOne from "./mock-reading-a1.js";
-import academicTwo from "./mock-reading-a2.js";
-import academicThree from "./mock-reading-a3.js";
-import generalOne from "./mock-reading-g1.js";
-import generalTwo from "./mock-reading-g2.js";
-import generalThree from "./mock-reading-g3.js";
-import { writtenTasks, speakingTasks, mockRounds as rounds } from "./mock-production.js";
+import { getMockAudioTexts, mockSections, mockKey, readingTrack, trackLabel, rounds } from "./mock-papers.js";
+import { buildMockCertificate, certificateHTML, copyCertificate, initialMockSelection } from "./mock-certificate.js";
 
-export { getMockAudioTexts };
-const readingSets = {
-  academic: [academicOne, academicTwo, academicThree],
-  general: [generalOne, generalTwo, generalThree],
-};
+export { getMockAudioTexts, mockSections, mockKey };
 const skills = {
   listening: { title: "听力", minutes: 30, note: "4 段原创录音 · 40 题" },
   reading: { title: "阅读", minutes: 60, note: "3 组原文 · 40 题" },
@@ -37,35 +26,10 @@ const skills = {
   },
   speaking: { title: "口语", minutes: 14, note: "3 部分 · 含 1 分钟准备" },
 };
-const readingTrack = (value) => (value === "general" ? "general" : "academic");
-const trackLabel = (value) =>
-  readingTrack(value) === "academic"
-    ? "A 类 Academic"
-    : "G 类 General Training";
 const timeText = (sec) =>
   String(Math.floor(sec / 60)).padStart(2, "0") +
   ":" +
   String(sec % 60).padStart(2, "0");
-export function mockSections(round, skill, track = "academic") {
-  if (!rounds.includes(round)) throw new Error("Unknown mock paper");
-  if (skill === "reading") return readingSets[readingTrack(track)][round];
-  if (skill === "writing") return writtenTasks[round][readingTrack(track)];
-  if (skill === "speaking") return speakingTasks[round];
-  if (skill !== "listening") throw new Error("Unknown mock section");
-  return Array.from({ length: 4 }, (_, i) => {
-    const index = round * 4 + i,
-      [title, text] = listeningScripts[index];
-    return { title, text, questions: listeningQuestions[index] };
-  });
-}
-export function mockKey(round, skill, track) {
-  return [
-    "mock",
-    round + 1,
-    ["reading", "writing"].includes(skill) ? readingTrack(track) : "shared",
-    skill,
-  ].join(":");
-}
 export function scoreMock(sections, answers) {
   let correct = 0,
     n = 0;
@@ -86,18 +50,20 @@ const words = (text) =>
   ).length;
 
 export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
-  let chosenTrack = readingTrack(track),
-    round = rounds.includes(Number(roundNumber) - 1) ? Number(roundNumber) - 1 : 0,
-    skill,
+  let { round, track: chosenTrack } = initialMockSelection(getState().attempts, track, roundNumber);
+  let selectedPaper = rounds.includes(Number(roundNumber) - 1), displayedAttempts = [];
+  let skill,
     part = 0,
     runKey,
     sections = [],
     attempt = {},
     reviewing = false,
     ended = false,
-    disposed = false;
+    disposed = false,
+    certificate;
   let tick,
     saveTimer,
+    copyNoticeTimer,
     activeAudio,
     recorder,
     mediaStream,
@@ -177,6 +143,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
   function exitView() {
     clearInterval(tick);
     clearTimeout(saveTimer);
+    clearTimeout(copyNoticeTimer);
     generation++;
     stopPlayback();
     coachController?.abort();
@@ -187,6 +154,9 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
     exitView();
     skill = null;
     textNote = "";
+    const attempts = getState().attempts;
+    displayedAttempts = Object.keys(skills).map(s => attempts[mockKey(round, s, chosenTrack)]);
+    certificate = buildMockCertificate(attempts, round, chosenTrack);
     const options = [
       ["academic", "A 类 Academic"],
       ["general", "G 类 General Training"],
@@ -208,7 +178,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
     ).join("");
     const rows = Object.entries(skills)
       .map(([s, details]) => {
-        const old = getState().attempts[mockKey(round, s, chosenTrack)];
+        const old = attempts[mockKey(round, s, chosenTrack)];
         const label = old?.completed
           ? "查看结果"
           : old?.deadline
@@ -239,7 +209,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
       ' 轮原创模拟可分科进行。进入一科即开始倒计时，离开页面仍然计时。</p></div></div><div class="mock-controls"><label>读写试卷　<select data-track>' +
       options +
       '</select></label><div role="group" aria-label="模拟轮次" class="mock-controls">' + roundSwitch +
-      '</div></div><section class="panel panelBody"><h2 class="cardTitle">第 ' + (round + 1) +
+      '</div></div>' + certificateHTML(certificate) + '<section class="panel panelBody"><h2 class="cardTitle">第 ' + (round + 1) +
       ' 轮模拟</h2><div class="mock-grid">' + rows +
       '</div></section><p class="pageNote">听说两科共用，读写按所选类型切换。客观题报告原始答对数，作文与口语按量表复盘。</p>';
   }
@@ -568,7 +538,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
       : "";
     container.innerHTML =
       '<div class="mock-controls">' +
-      button("home", "← 模考首页") +
+      button("home", reviewing && objective() ? "查看本轮成绩单" : "← 模考首页") +
       "<span>" +
       (reviewing
         ? "已提交"
@@ -778,7 +748,17 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
   async function click(e) {
     const id = e.target.closest("[data-mock]")?.dataset.mock;
     if (!id) return;
+    if (id === "print-certificate") return window.print();
+    if (id === "copy-certificate" && certificate) {
+      const status = find("[data-trf-status]");
+      clearTimeout(copyNoticeTimer);
+      status.textContent = "";
+      await copyCertificate(certificate, status);
+      if (status.isConnected) copyNoticeTimer = setTimeout(() => { status.textContent = ""; }, 4000);
+      return;
+    }
     if (id.startsWith("round:")) {
+      selectedPaper = true;
       round = Number(id.split(":")[1]);
       home();
       find('[data-mock="round:' + round + '"]').focus();
@@ -848,6 +828,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
   }
   function change(e) {
     if (e.target.matches("[data-track]")) {
+      selectedPaper = true;
       chosenTrack = readingTrack(e.target.value);
       home();
     } else if (e.target.matches("select[data-answer]")) flushInputs();
@@ -862,6 +843,20 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
   const hidden = () => {
     if (document.hidden) flushInputs();
   };
+  function refreshOverview() {
+    if (skill) return;
+    const attempts = getState().attempts;
+    const next = selectedPaper ? { round, track: chosenTrack } : initialMockSelection(attempts, track);
+    if (next.round === round && next.track === chosenTrack &&
+        Object.keys(skills).every((s, i) => displayedAttempts[i] === attempts[mockKey(round, s, chosenTrack)])) return;
+    const focus = document.activeElement?.dataset;
+    round = next.round;
+    chosenTrack = next.track;
+    home();
+    if (focus?.track !== undefined) find("[data-track]")?.focus({ preventScroll: true });
+    else if (focus?.mock) find('[data-mock="' + CSS.escape(focus.mock) + '"]')?.focus({ preventScroll: true });
+  }
+  window.addEventListener("remotesync", refreshOverview);
   container.addEventListener("click", click);
   container.addEventListener("input", input);
   container.addEventListener("change", change);
@@ -869,6 +864,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
   document.addEventListener("visibilitychange", hidden);
   home();
   return () => {
+    window.removeEventListener("remotesync", refreshOverview);
     flushInputs();
     disposed = true;
     exitView();

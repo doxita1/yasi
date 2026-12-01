@@ -1,4 +1,4 @@
-// npm run build && node scripts/perf-verify.mjs [--ambient=miku|miku-night] [--baseline=path/to/previous/dist]
+// npm run build && node scripts/perf-verify.mjs [--theme=paper|...] [--ambient=miku|miku-night] [--baseline=path/to/previous/dist]
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
@@ -11,14 +11,17 @@ import { chromium } from "playwright-core";
 import { fixture } from "../server/test-fixture.mjs";
 import { GUIDE_CHAPTERS } from "../public/guide-data.js";
 import { placementQuestions } from "../public/placement-data.js";
-import { APPEARANCE_KEY, MIKU_THEMES } from "../public/theme.js";
+import { APPEARANCE_KEY, MIKU_THEMES, THEME_LABELS } from "../public/theme.js";
 import { listeningSets } from "../public/input-listening.js";
 import { canonicalInputUnit } from "../public/input-routes.js";
 import { speakingComparisons } from "../public/speaking-comparison.js";
+import { objectiveSubmission } from "./mock-attempt-fixture.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const ambientTheme = process.argv.find(arg => arg.startsWith("--ambient="))?.slice("--ambient=".length);
 if (ambientTheme !== undefined) assert.ok(MIKU_THEMES.has(ambientTheme), "Choose --ambient=miku or --ambient=miku-night");
+const theme = ambientTheme ?? process.argv.find(arg => arg.startsWith("--theme="))?.slice("--theme=".length);
+if (theme !== undefined) assert.ok(Object.hasOwn(THEME_LABELS, theme), "Unknown theme: " + theme);
 const apiLatency = 200;
 const mime = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json",
   svg: "image/svg+xml", webp: "image/webp", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg" };
@@ -54,6 +57,10 @@ async function serve(dist) {
   sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run("perf-admin", "review.core:evidence",
     JSON.stringify({word: "evidence", meaning: "证据", blockId: "vocab", due: "2020-01-01T00:00:00Z",
       corePractice: {open: ["audio"], total: 1, misses: 1}}));
+  for (const skill of ["listening", "reading"]) {
+    const [key, submission] = objectiveSubmission(skill, index => index % 4 !== 0);
+    sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run("perf-admin", "attempt." + key, JSON.stringify(submission));
+  }
   const calls = [];
   env.ASSETS = { async fetch(request) {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
@@ -162,9 +169,11 @@ async function benchmark(browser, dist, verify) {
     if (url.origin === site.base) requests.push(url.pathname);
   });
   try {
-    if (ambientTheme) {
-      await page.addInitScript(({ key, theme }) => localStorage.setItem(key,
-        JSON.stringify({ theme, wallpaper: "miku-stage", wallpaperMode: "ambient" })), { key: APPEARANCE_KEY, theme: ambientTheme });
+    if (theme) {
+      await page.addInitScript(({ key, appearance }) => localStorage.setItem(key, JSON.stringify(appearance)), {
+        key: APPEARANCE_KEY, appearance: MIKU_THEMES.has(theme) ?
+          { theme, wallpaper: "miku-stage", wallpaperMode: "ambient" } : { theme },
+      });
     }
     // Isolate loopback traffic without Playwright routing, which disables the HTTP cache.
     const network = await page.context().newCDPSession(page);
@@ -175,7 +184,8 @@ async function benchmark(browser, dist, verify) {
     ] });
     await page.goto(site.base + "/#/home");
     await page.locator(".deskHeader h1").waitFor();
-    if (ambientTheme) await page.locator(`html[data-theme="${ambientTheme}"][data-wallpaper="miku-stage"][data-wallpaper-mode="ambient"]`).waitFor();
+    if (theme) await page.locator(`html[data-theme="${theme}"]` + (MIKU_THEMES.has(theme) ?
+      '[data-wallpaper="miku-stage"][data-wallpaper-mode="ambient"]' : "")).waitFor();
     await page.waitForLoadState("networkidle");
     // Include delayed empty-queue flushes or a spurious cooldown refresh in the cold counts.
     await delay(2600);
@@ -265,14 +275,14 @@ async function benchmark(browser, dist, verify) {
     for (const [route, marker, cached] of [
       ...guideRoutes,
       ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
-      ...(verify ? [["report", "[data-report-radar]"]] : []),
+      ...(verify ? [["report", "[data-milestone-shelf] [data-milestone]"]] : []),
       ["words", ".cw-feature h2"],
       ...(verify ? [
         ["words/exam-reading-01/flashcards", "[data-fc-term]"],
         ["pastpapers/cam14-a/3/reading/word/w-investigate", "[data-re-passage-text]"],
         ["words", ".cw-feature h2", true],
         ["words/errors", ".cw-entry"], ["words/errors/flashcards", "[data-fc-term]"],
-        ["mistakes", "h1"], ["review", ".ep-library h1"], ["words/due/flashcards", "[data-fc-term]"],
+        ["mistakes", 'a[href="#/words/errors/flashcards"]'], ["review", ".ep-library h1"], ["words/due/flashcards", "[data-fc-term]"],
       ] : []),
       ["reading", "[data-reading-cards] .readingCard"],
       ...(verify ? [["reading/ac-01-beyond-the-counter", ".readSplit .exam-separator"]] : []),
@@ -288,7 +298,8 @@ async function benchmark(browser, dist, verify) {
       ...(verify ? [["listening", "[data-open-transcript]"], ["transcript/listening/1", ".ts-manuscript"]] : []),
       ...listeningRoutes,
       ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
-        .map(route => [route, verify && route === "writing" ? "[data-wd-progress]" :
+        .map(route => [route, verify && route === "mocks" ? "[data-mock-certificate] [data-trf-type]" :
+          verify && route === "writing" ? "[data-wd-progress]" :
           verify && route === "speaking" ? ".sp-recorder [data-ol=record]" : "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {

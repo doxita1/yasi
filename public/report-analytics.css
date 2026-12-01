@@ -2,6 +2,15 @@
   grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
 }
 .reportPlacement, .reportTraining { grid-column: 1/-1; }
+/* Let Chromium lay out detailed history as it approaches the viewport. */
+@media screen {
+  #main[data-route="report"] > .dashboard .panel,
+  #main[data-route="report"] > .trainingInventory,
+  .reportOverview > :is(.reportTraining, .radarPanel, .activityCard) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 280px;
+  }
+}
 .reportPlacement {
   display: flex;
   align-items: center;
@@ -64,6 +73,43 @@
 .radarReadings a, .radarReadings small { display: block; color: var(--muted); font-size: .72rem; line-height: 1.35; }
 .radarReadings a { color: var(--green); text-underline-offset: 3px; }
 .chartNote { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; line-height: 1.55; }
+.milestoneShelf { grid-column: 1 / -1; min-width: 0; }
+.milestoneTally { margin-inline-start: auto; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.milestoneTally strong { color: var(--green); font: 600 1.45rem/1 var(--serif); }
+.milestoneGrid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 16px; }
+.milestoneBadge {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 5px; padding: 13px 14px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--surface); text-decoration: none; color: var(--ink);
+}
+.milestoneMark {
+  display: grid; place-items: center; width: 33px; height: 33px; border: 1px solid var(--line-strong); border-radius: 50%;
+  color: var(--muted); background: var(--surface);
+}
+.milestoneName { grid-column: 1 / -1; font: 680 1.03rem/1.3 var(--serif); }
+.milestoneState { grid-area: 1 / 2; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  font: 600 .72rem/1.4 var(--letter); color: var(--muted); font-variant-numeric: tabular-nums; }
+.milestoneHint { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+.milestoneBadge[data-unlocked="true"] {
+  border-color: color-mix(in srgb, var(--green) 35%,var(--line));
+  background: color-mix(in srgb, var(--green) 4%,var(--surface));
+}
+[data-unlocked="true"] .milestoneMark {
+  color: var(--on-green); background: var(--green); border-color: var(--green);
+  outline: 1px solid color-mix(in srgb,var(--green) 45%,transparent); outline-offset: 2px;
+  box-shadow: 0 0 12px color-mix(in srgb,var(--green) 23%,transparent);
+}
+[data-unlocked="true"] .milestoneState { color: var(--green); }
+.milestoneBadge:hover, .milestoneBadge:focus-visible { border-color: var(--green); }
+.milestoneBadge:hover .milestoneName, .milestoneBadge:focus-visible .milestoneName { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 850px) {
+  .milestoneGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 480px) {
+  .milestoneGrid { gap: 8px; }
+  .milestoneBadge { padding: 10px; gap: 6px 2px; }
+  .milestoneMark { width: 27px; height: 27px; }
+  .milestoneMark svg { width: 17px; height: 17px; }
+}
 .calendarStats { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin: 16px 0; }
 .calendarStats dd { margin: 0; color: var(--green); font: 600 clamp(1.65rem,2.8vw,2.35rem)/1.2 var(--serif); font-variant-numeric: tabular-nums; }
 .calendarStats small { font: 500 .72rem var(--letter); }
@@ -117,21 +163,31 @@
     --hero-bg: #ecf1eb; --hero-text: #1d3a2b; --hero-rule: #9aac9e; --hero-detail: #334e40;
     margin: 0; padding: 0; max-width: none; background: #fff; color: var(--ink);
   }
-  #main[data-route="report"] .pageHead { margin-bottom: 5mm; }
-  .reportOverview { display: block; margin: 0; }
-  .reportOverview > section { box-shadow: none; break-inside: avoid; margin: 0 0 3mm; }
+  #main[data-route="report"] .pageHead { margin-bottom: 3mm; }
+  #main[data-route="report"] .pageHead h1 { font-size: 20pt; line-height: 1.15; }
+  #main[data-route="report"] .pageHead p { margin: 1mm 0 0; font-size: 9pt; }
+  .reportOverview { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3mm; margin: 0; }
+  .reportOverview > section { box-shadow: none; break-inside: avoid; margin: 0; }
   .reportOverview .reportPlacement { display: flex; flex-wrap: nowrap; padding: 3mm 5mm; border: 1px solid var(--line); }
+  .reportPlacement .placementStamp { min-height: 13mm; }
   .reportOverview .reportCard { padding: 3mm 5mm; }
+  .milestoneShelf .milestoneGrid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1.5mm; margin-top: 2mm; }
+  .milestoneShelf .milestoneBadge { grid-template-columns: auto 1fr; padding: 1.5mm 2mm; gap: 1mm 2mm; }
+  .milestoneShelf .milestoneMark { width: 5mm; height: 5mm; outline: 0; box-shadow: none; }
+  .milestoneShelf .milestoneMark svg { width: 3.3mm; height: 3.3mm; }
+  .milestoneShelf .milestoneName { grid-area: 1 / 2; font-size: 8.5pt; }
+  .milestoneShelf .milestoneState { grid-area: 2 / 2; font-size: 7pt; }
+  .milestoneShelf .milestoneHint { display: none; }
   .reportOverview .reportCardHead h2 { font-size: 13pt; }
   .reportOverview .reportSymbol { height: 26px; width: 26px; }
-  .reportOverview .radarLayout { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
-  .reportOverview .skillRadar { height: 46mm; margin: 0; }
-  .reportOverview .radarReadings { display: block; margin: 0; }
+  .reportOverview .radarLayout { display: block; }
+  .reportOverview .skillRadar { height: 38mm; margin: 0 auto 2mm; }
+  .reportOverview .radarReadings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3mm; margin: 0; }
   .reportOverview .radarReadings li { padding: 1px 0; border: 0; }
   .reportOverview .chartNote { padding-top: 2mm; }
   .reportOverview .calendarStats { margin: 2mm 0; }
   .reportOverview .calendarStats dd { font-size: 17pt; }
-  .reportOverview .calendarDays button.studyHeat { height: 2.9mm; }
+  .reportOverview .calendarDays button.studyHeat { height: 4.2mm; }
   .reportOverview .calendarFooter { padding-top: 2mm; }
   .reportTraining .abilityNext { border: 0; margin: 0; padding: 0; }
 }

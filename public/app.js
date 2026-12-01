@@ -14,7 +14,6 @@ import {
   deskHtml,
   bindDesk,
   mountStudyDay,
-  mistakesHtml,
   labReportHtml,
   isDayDone,
   currentStudyDay,
@@ -466,21 +465,21 @@ let dispose = () => {},
   version = 0,
   suspended = false,
   pendingSummary;
-let speakingStyles;
-function loadSpeakingStyles() {
-  if (!speakingStyles) speakingStyles = new Promise(resolve => {
+const routeStyles = new Map();
+function loadRouteStyles(href) {
+  if (!routeStyles.has(href)) routeStyles.set(href, new Promise(resolve => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/speaking-pro.css";
+    link.href = href;
     link.onload = resolve;
     link.onerror = () => {
       link.remove();
-      speakingStyles = null;
+      routeStyles.delete(href);
       resolve();
     };
     document.head.append(link);
-  });
-  return speakingStyles;
+  }));
+  return routeStyles.get(href);
 }
 async function render({ navigation = false, remote = false } = {}) {
   if (suspended) return;
@@ -678,7 +677,7 @@ async function render({ navigation = false, remote = false } = {}) {
     }
     if (page === "writing" || page === "speaking") {
       const [{ mountOutputLab }] = await Promise.all([
-        import("./output-lab.js"), page === "speaking" && loadSpeakingStyles(),
+        import("./output-lab.js"), page === "speaking" && loadRouteStyles("/speaking-pro.css"),
       ]);
       if (run === version)
         dispose = mountOutputLab(main, {
@@ -701,9 +700,8 @@ async function render({ navigation = false, remote = false } = {}) {
       return;
     }
     if (page === "mistakes") {
-      main.innerHTML =
-        mistakesHtml() +
-        '<p><a class="miniAction" href="#/review">打开我的复习本 →</a></p>';
+      const { mountMistakeNotebook } = await import("./mistake-notebook.js");
+      if (run === version) dispose = mountMistakeNotebook(main);
       return;
     }
     if (page === "learn") {
@@ -721,7 +719,7 @@ async function render({ navigation = false, remote = false } = {}) {
     if (page === "review") {
       const { mountReview } = await import("./player.js");
       if (run !== version) return;
-      dispose = mountReview(main, { onNavigate: nav, onUpdate: () => {} });
+      dispose = mountReview(main, { itemKey: a === "item" && b ? decodeURIComponent(b) : "", onNavigate: nav, onUpdate: () => {} });
       return;
     }
     if (page === "settings") {
@@ -743,7 +741,9 @@ async function render({ navigation = false, remote = false } = {}) {
       main.innerHTML = page === "courses" ? courses(a) + resourcePanel() : subject(a, b) + resourcePanel(a);
       void bindHomeLibrary(main, getState);
     } else if (page === "report") {
-      const { skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart } = await import("./progress.js");
+      const [{ skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart }] = await Promise.all([
+        import("./progress.js"), loadRouteStyles("/report-analytics.css"),
+      ]);
       if (run !== version) return;
       main.innerHTML = report(plannerReportHtml);
       void bindHomeLibrary(main, getState);
@@ -829,7 +829,7 @@ window.addEventListener("hashchange", () => {
   if (document.querySelector("#main").dataset.route !== (route().join("/") || "home"))
     void render({ navigation: true });
 });
-const summaries = new Set(["home", "day", "courses", "report", "mistakes", "subject"]);
+const summaries = new Set(["home", "day", "courses", "report", "subject"]);
 function refreshSummary() {
   if (!pendingSummary || pendingSummary !== (route().join("/") || "home")) return;
   if (document.activeElement?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false]), form, [role=dialog], dialog, #main button")) return;

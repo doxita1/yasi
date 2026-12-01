@@ -241,7 +241,7 @@ async function checkReviewRoutes(page, base, example, saved, index) {
   const link = page.locator('a[href="#/' + saved.route + '"]');
   await link.waitFor();
   await page.goto(base + "/#/mistakes");
-  await link.click();
+  await page.locator('[data-mistake-key] a[href="#/' + saved.route + '"]').click();
   await page.locator(step).waitFor();
   assert.equal(await page.locator(jump).inputValue(), String(index));
   await page.goto(base + "/#/words/due/flashcards");

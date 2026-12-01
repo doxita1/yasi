@@ -311,7 +311,8 @@ export async function verifyRealExams(browser, base) {
     assert.match(await m.locator("[data-error-save-status]").innerText(),/39 道错题/);
     assert.equal(await flush(m),true);
     await p.goto(base + "/#/mistakes");
-    const source = p.locator(`a[href="${route.slice(1)}reading/q2"]`);
+    await p.locator("[data-mistake-search]").fill("Q2");
+    const source = p.locator(`[data-mistake-key] a[href="${route.slice(1)}reading/q2"]`);
     await source.click();
     assert.equal(await answer(p,2).isDisabled(),true);
     await p.locator("[data-paper-retry]").click();

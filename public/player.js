@@ -1218,7 +1218,7 @@ export function mountPlayer(
   };
 }
 
-export function mountReview(container, { onNavigate, onUpdate } = {}) {
+export function mountReview(container, { onNavigate, onUpdate, itemKey } = {}) {
   let filter = "due",
     target = null,
     tier = "看得懂",
@@ -1243,6 +1243,21 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
   const findTarget = () =>
     getState().review[target] ||
     listDeferredWords().find((v) => v.key === target);
+  function selectTarget(key) {
+    target = key;
+    const w = findTarget();
+    tier = w.blindDictation ? "听得出" : fromStudio(w) ? "掌握" :
+      levels.find(l => w.tiers?.[l] !== "practised") || levels[(w.streak || 0) % 3];
+    typed = "";
+    revealed = false;
+    reviewSelection = null;
+  }
+  function returnToNotebook() {
+    stop();
+    target = null;
+    if (itemKey && onNavigate) onNavigate("/review");
+    else draw();
+  }
   function drawContent() {
     if (disposed) return;
     const words = entries().filter(
@@ -1263,12 +1278,12 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
         draw();
         return;
       }
-      if (w.blindDictation || (!w.homeWarmup && fromStudio(w))) {
+      if (w.blindDictation || (!w.homeWarmup && fromStudio(w)) || (w.problem && !Array.isArray(w.problem.options))) {
         const prompt = w.blindDictation ? w.gap || w.meaning : w.problem?.prompt || w.word;
         const answer = w.blindDictation ? w.word : w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
         container.innerHTML = `<main class="ep-wrap">
           <button data-act="return" class="ep-link">← 返回复习本</button>
-          <div class="ep-heading"><h1>${w.blindDictation ? "听写词回想" : w.labRoute.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" : "通识与深度精进复习"}</h1></div><section class="ep-card">
+          <div class="ep-heading"><h1>${w.blindDictation ? "听写词回想" : w.labRoute?.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" : w.labRoute ? "通识与深度精进复习" : "错题回想"}</h1></div><section class="ep-card">
           <p class="ep-muted">${safe(w.topic || w.category || "表达复习")}</p><h2>${lines(prompt)}</h2>
           ${w.drillId && w.problem?.options ? '<ol type="A">' + w.problem.options.map(o => "<li>" + safe(o) + "</li>").join("") + "</ol>" : ""}
           <label class="ep-field">我的回答<textarea data-review-input>${safe(typed)}</textarea></label>
@@ -1278,7 +1293,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
             ${w.problem?.explanation ? '<p>' + safe(w.problem.explanation) + '</p>' : ""}</div>
             <div class="ep-actions">${button("remember", "独立答出", "ep-primary") + button("again", "需要再练")}</div>`
             : button("reveal", "对照答案", "ep-primary")}
-          <p><a class="miniAction" href="#/${safe(w.labRoute)}${/^accuracy\/\d+$/.test(w.labRoute) && /^q[1-6]$/.test(w.drillId) ? "/" + w.drillId : ""}">回到原练习 →</a></p></section></main>`;
+          ${w.labRoute ? `<p><a class="miniAction" href="#/${safe(w.labRoute)}${/^accuracy\/\d+$/.test(w.labRoute) && /^q[1-6]$/.test(w.drillId) ? "/" + w.drillId : ""}">回到原练习 →</a></p>` : ""}</section></main>`;
         return;
       }
       if (w.problem) {
@@ -1334,7 +1349,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
         ? "听后说出含义"
         : production
           ? w.meaning || "用本轮短语造句"
-          : w.word;
+          : w.word || w.term;
       container.innerHTML =
         '<main class="ep-wrap">' +
         '<button data-act="return" class="ep-link">← 返回词库</button><div class="ep-heading"><div><span class="ep-kicker">间隔复习</span><h1>词汇回想</h1></div></div>' +
@@ -1502,14 +1517,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
       return;
     }
     if (b.dataset.key) {
-      target = b.dataset.key;
-      const w = findTarget();
-      tier = w.blindDictation ? "听得出" : fromStudio(w) ? "掌握" :
-        levels.find((l) => w?.tiers?.[l] !== "practised") ||
-        levels[(w.streak || 0) % 3];
-      typed = "";
-      revealed = false;
-      reviewSelection = null;
+      selectTarget(b.dataset.key);
       draw();
       return;
     }
@@ -1528,9 +1536,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
     }
     switch (b.dataset.act) {
       case "return":
-        stop();
-        target = null;
-        draw();
+        returnToNotebook();
         break;
       case "home":
         if (onNavigate) onNavigate("/home");
@@ -1558,10 +1564,8 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
           due: nextDue(correct ? [1, 3, 7, 14, 21, 30][streak] : 1),
           lastReviewedAt: nowISO(),
         });
-        stop();
-        target = null;
         onUpdate?.(getState());
-        draw();
+        returnToNotebook();
         break;
       }
       case "reveal":
@@ -1586,10 +1590,8 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
           lastAnswer: typed,
           lastReviewedAt: nowISO(),
         });
-        stop();
-        target = null;
         onUpdate?.(getState());
-        draw();
+        returnToNotebook();
         break;
       }
     }
@@ -1607,6 +1609,7 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
   }
   container.addEventListener("click", click);
   container.addEventListener("input", input);
+  if (itemKey && Object.hasOwn(getState().review, itemKey)) selectTarget(itemKey);
   draw();
   return () => {
     disposed = true;

@@ -1,5 +1,6 @@
 import { bank, byId, findWordByTerm, latestReview, seenLegacy, wordDueTime, wordScopeIds, wordStatus } from "./core-word-bank.js";
 import { getState, saveReview } from "./sync.js";
+import { collectMistakes, mistakeSourceHref } from "./mistake-data.js";
 
 const ratings = ["again", "hard", "good", "easy"];
 const remembered = grade => grade === "good" || grade === "easy";
@@ -11,6 +12,16 @@ const hour = 3_600_000;
 export function resolveFlashcard(id, review) {
   const published = byId.get(id);
   if (published) return published;
+  if (id?.startsWith("mistake-word:")) {
+    const key = id.slice("mistake-word:".length);
+    const row = review[key];
+    const term = row?.word || row?.term || row?.problem?.prompt || row?.labTitle;
+    if (!term) return;
+    const pronunciation = findWordByTerm(term);
+    return { id, reviewKey: key, reviewKeys: [key], term, gloss: row.meaning || row.problem?.explanation || "",
+      example: row.example || "", sourceRoute: mistakeSourceHref(key, row, pronunciation).slice(2),
+      sourceTitle: row.labTitle || "错题本", pronunciation, notebookWord: true };
+  }
   const row = review[id];
   if (!row?.blindDictation || !row.word) return;
   const pronunciation = findWordByTerm(row.word);
@@ -21,11 +32,20 @@ export function resolveFlashcard(id, review) {
   };
 }
 
-export function selectFlashcards(scope, review, { index, limit, exclude = [] } = {}) {
+export function selectFlashcards(scope, review, { index, limit, exclude = [], attempts = {} } = {}) {
   const used = new Set(exclude);
   const now = Date.now();
   const words = scope === "due" || scope === "errors" ? bank : wordScopeIds(scope, index).map(id => byId.get(id));
   const candidates = [];
+  if (scope === "errors") {
+    for (const item of collectMistakes(review, attempts)) {
+      const id = item.flashcardId;
+      if (id && !byId.has(id) && !used.has(id)) {
+        const due = Date.parse(review[item.key].due) || 0;
+        candidates.push({ id, priority: due <= now ? 0 : 1, due });
+      }
+    }
+  }
   if (scope === "due") {
     for (const [id, row] of Object.entries(review)) {
       if (!row.blindDictation || !row.word || used.has(id)) continue;
@@ -130,14 +150,14 @@ export function saveFlashcardRating(word, rating, now = Date.now()) {
   else open.add("meaning");
   const patch = {
     word: word.term, meaning: word.gloss, example: word.example,
-    blockId: "vocab", due,
-    ...(!prior.labRoute && { labRoute: "words/card/" + word.id, labTitle: word.term }),
+    blockId: prior.blockId || "vocab", due,
+    ...(!prior.labRoute && !word.notebookWord && { labRoute: "words/card/" + word.id, labTitle: word.term }),
     tiers: { ...prior.tiers, 看得懂: right ? "practised" : "learning" },
     flashcard: { at, rating, streak },
     corePractice: {
       ...core, at, streak,
       total: (core.total || 0) + 1,
-      misses: (core.misses || Number(status.ever)) + Number(!right),
+      misses: (core.misses || Number(Boolean(status.ever || word.blindDictation || word.notebookWord))) + Number(!right),
       open: [...open],
       ...(!right && { lastMiss: { at, mode: "meaning", input: "", label: rating === "again" ? "闪卡忘记" : "闪卡模糊" } }),
       skills: { ...core.skills, meaning: { at, right } },

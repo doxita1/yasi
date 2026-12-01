@@ -332,6 +332,8 @@ async function mergeProgress(db, user, key, value) {
         ...newer,
         tiers: { ...older?.tiers, ...newer?.tiers },
       };
+      const reviewDays = new Set([older, newer].flatMap(row => Array.isArray(row?.reviewDays) ? row.reviewDays : []));
+      if (reviewDays.size) merged.reviewDays = [...reviewDays].sort();
     }
     const result = await one(
       db,

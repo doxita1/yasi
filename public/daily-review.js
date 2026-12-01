@@ -1,3 +1,4 @@
+import { reviewSourceHref } from "./review-notebook.js";
 import { esc } from "./icons.js";
 import { currentStudyDay } from "./exam-desk.js";
 import { lexisModules } from "./input-lexis.js";
@@ -72,26 +73,6 @@ function cardSnapshot(card) {
     week,
     starter,
   };
-}
-function linkToSource(card) {
-  const route = String(card.labRoute || "").replace(/^#?\//, "");
-  if (route && /^[a-z][a-z0-9-]*(?:\/[A-Za-z0-9%._:-]+)*$/i.test(route)) {
-    const suffix =
-      Number.isInteger(card.labQuestion) && card.labQuestion >= 0
-        ? "/q" +
-          (card.labQuestion + 1) +
-          (card.labAttempt ? "/" + encodeURIComponent(card.labAttempt) : "")
-        : "";
-    return "#/" + route + suffix;
-  }
-  if (
-    Number.isInteger(card.day) &&
-    card.day >= 1 &&
-    card.day <= 156 &&
-    ["exam", "work", "grammar", "vocab"].includes(card.blockId)
-  )
-    return "#/learn/" + card.day + "/" + card.blockId;
-  return "";
 }
 function mask(text, word, required = false) {
   const target = String(word || "").trim();
@@ -310,7 +291,7 @@ export function mountQuickReview(container, { minutes } = {}) {
     const reviewed = Object.values(run.answers || {}).filter(
       (a) => a.submitted,
     ).length;
-    const source = linkToSource(c);
+    const source = reviewSourceHref(c);
     let html =
       '<div class="sectionRow"><span class="eyebrow">' +
       (c.starter ? "本周起步词" : "到期复习") +

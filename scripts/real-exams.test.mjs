@@ -10,9 +10,27 @@ import { answerVariants, gradeExam } from "../public/real-exams-grader.js";
 import { paperProgressSnapshot, readPaperProgress, mergePaperProgress } from "../public/real-exams-transfer.js";
 import { referenceBand } from "../public/real-exams-results.js";
 import { verifyProductiveSource } from "./real-exam-productive-source.mjs";
+import { readingRangeModule } from "./build-reading-ranges.mjs";
+import { evaluateMilestones } from "../public/milestones.js";
 
 const read = name => JSON.parse(readFileSync(new URL("../public/real-exams/"+name+".json",import.meta.url),"utf8"));
 const internal = name => JSON.parse(readFileSync(new URL("./real-exam-" + name + ".json", import.meta.url), "utf8"));
+test("milestone ranges match all published Cambridge papers and individual General Training texts", async () => {
+  const published = readFileSync(new URL("../public/cambridge-reading-ranges.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  assert.equal(published, await readingRangeModule());
+  function progress(book, responses, retryHistory = []) {
+    const key = "pastpaper:" + book + ":1:reading";
+    return evaluateMilestones({ attempts: { [key]: { completed: true, responses, retryHistory } } })
+      .find(row => row.id === "reading").current;
+  }
+  const answered = (from, to) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [i + from, "answer"]));
+  // Cambridge 17 General, Test 1 opens with separate airport arrival, tax and city-guide texts.
+  assert.equal(progress("cam17-g", { 1: "a", 6: "b", 11: "c", 15: "d", 21: "e", 28: "f" }), 0);
+  assert.equal(progress("cam17-g", answered(1, 14)), 3);
+  assert.equal(progress("cam17-g", answered(1, 13), [{ at: "2025-01-01", responses: { 14: "guide" } }]), 3);
+  assert.equal(progress("cam3-a", answered(1, 13)), 0);
+  assert.equal(progress("cam3-a", answered(1, 14)), 1);
+});
 test("Cambridge progress migration keeps absolute offsets, colors and the target's existing answers", async () => {
   const text = "First note.\n\nNext paragraph.";
   const paper = {parts:[{number:1,text}], questions:[{number:1,answer:"yes"}]};

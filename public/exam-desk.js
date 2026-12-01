@@ -11,8 +11,8 @@ import { renderAppearancePicker, bindAppearancePicker } from "./appearance-picke
 import { trainingCounts, outputTitle, studioSections } from "./training-catalog.js";
 import { scenarios } from "./lesson-scenarios.js";
 import { getAccountInfo, getAccountScope, getState, saveAttempt, saveDraft, getDraft, subscribe, updateProfile } from "./sync.js";
-import { reviewStarterActions } from "./review-notebook.js";
 import { buildSmartPlan, objectiveScore } from "./smart-planner.js";
+import { countMistakes } from "./mistake-data.js";
 import { paperExpressHtml, trainingOverviewHtml, bindHomeLibrary } from "./home-library.js";
 import { warmupPanel, roadmapPanel, discoveryPanel, bindHomeWidgets } from "./home-widgets.js";
 export { trainingOverviewHtml };
@@ -346,9 +346,9 @@ function weekCard(day) {
       ${aLink("day/" + Math.min(day + 1, LIMIT), "学习下一天 " + icon("right", 13), "miniAction")}</div></section>`;
 }
 
-function mistakeCountText(review) {
-  const cases = Object.values(review).filter(entry => entry.labRoute && !entry.savedExpression).length;
-  return cases ? "已收录 " + cases + " 条待复盘的考点。" : "读听练习和首页热身的错题会收在这里。";
+function mistakeCountText({ review, attempts }) {
+  const count = countMistakes(review, attempts);
+  return count ? "错题本已收录 " + count + " 条考点。" : "读听练习和首页热身的错题会收在这里。";
 }
 
 const dismissedNotices = new Set();
@@ -434,7 +434,7 @@ export function deskHtml() {
         <div class="paperOptions">${button("words/start", "开始练词", true)}${aLink("words/errors", "单词错题本 →", "miniAction")}${aLink("words/all", "浏览词库 →", "miniAction")}</div>
       </div></section><section class="panel sideCard"><div class="sideCardHead"><h2 class="cardTitle">错题与薄弱点</h2>${icon("target", 18)}</div>
         <p class="pageNote">专项客观题正确率 <b>${graded ? Math.round(100 * correct / graded) + "%" : "—"}</b> · 已交专项 ${submitted.length} 次</p>
-        <p class="pageNote" data-desk-mistake-count>${mistakeCountText(store.review)}</p>
+        <p class="pageNote" data-desk-mistake-count>${mistakeCountText(store)}</p>
         <div class="deskWeekActions">${aLink("mistakes", "进入雅思错题本 " + icon("arrow", 14), "miniAction")}${aLink("report", "查看学习报告 " + icon("arrow", 14), "miniAction")}</div></section></div>
       <div class="deskDaily">${pacingHtml(day, dayPlan(day))}${weekCard(day)}</div>
       ${pending.length ? `<section class="panel sideCard"><h2 class="cardTitle">未完成的练习</h2>
@@ -541,7 +541,7 @@ export function bindDesk(container) {
   const unsubscribe = subscribe((state) => {
     refreshNotices(state, profile);
     refreshLibrary();
-    select("[data-desk-mistake-count]").textContent = mistakeCountText(state.review);
+    select("[data-desk-mistake-count]").textContent = mistakeCountText(state);
     const nextKey = settingsKey(state.profile);
     if (nextKey === key) { widgets.refresh(); return; }
     const pace = select("[data-pace-day]");
@@ -692,49 +692,6 @@ export function mountStudyDay(container, n) {
       : "复盘已保存，完成专项后计入学习日。";
   };
   return bindPacing(container, dayPlan);
-}
-export function mistakesHtml() {
-  const store = getState(),
-    items = Object.entries(store.review || {})
-      .filter(([, a]) => a.labRoute && !a.savedExpression)
-      .sort((a, b) =>
-        String(b[1].updatedAt || "").localeCompare(a[1].updatedAt || ""),
-      );
-  return (
-    '<header class="pageHead"><div><span class="eyebrow">ERROR LOG</span><h1>雅思错题本</h1><p>回到原题检查证据，再用新题验证同一个考点。</p></div><a class="btn green" href="#/words/errors">单词错题本 →</a></header>' +
-    (items.length
-      ? '<div class="rowSet">' +
-        items
-          .map(
-            ([k, a]) =>
-              '<section class="panel panelBody"><b>' +
-              esc(a.word || a.labTitle || "专项错题") +
-              '</b><p class="pageNote">' +
-              esc(a.meaning || "") +
-              "</p>" +
-              (a.example
-                ? '<blockquote lang="en">' + esc(a.example) + "</blockquote>"
-                : "") +
-              aLink(
-                routeOf(a) +
-                  (Number.isInteger(a.labQuestion)
-                    ? "/q" +
-                      (a.labQuestion + 1) +
-                      (a.labAttempt
-                        ? "/" + encodeURIComponent(a.labAttempt)
-                        : "")
-                    : ""),
-                "回到原题 " + icon("right", 14),
-                "miniAction",
-              ) +
-              "</section>",
-          )
-          .join("") +
-        "</div>"
-      : '<section class="panel panelBody deskEmpty"><span class="deskEmptyIcon">' + icon("book", 24) + '</span><h2 class="cardTitle">从第一篇练习开始积累错题</h2><p class="pageNote">做一篇限时阅读。交卷后，你可以从这里回到错题，找到支持答案的原文。</p>' +
-        reviewStarterActions(store.profile.track) +
-        "</section>")
-  );
 }
 export function labReportHtml() {
   const all = Object.entries(getState().attempts)

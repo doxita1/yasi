@@ -1,4 +1,6 @@
 import { units } from "./material-lessons.js";
+import { icon } from "./icons.js";
+import { evaluateMilestones } from "./milestones.js";
 import { attemptInfo, dateLabel, fromOrdinal, objectiveScore, ordinal } from "./smart-planner.js";
 
 const dimensions = [
@@ -76,7 +78,7 @@ export function skillRadar(store = {}, now = new Date()) {
     else if (key.startsWith("pastpaper:") || a.labRoute?.startsWith("pastpapers/"))
       score = { correct: a.score, graded: a.total };
     else score = objectiveScore(a, !a.labRoute && key.startsWith("accuracy:") ? attemptInfo(a, key).href.slice(2) : a.labRoute);
-    if (a.quickSession && !score.graded) continue;
+    if (a.flashcardRound || (a.quickSession && !score.graded)) continue;
     axis.attempts++;
     if (validScore(score.correct, score.graded)) {
       axis.correct += score.correct;
@@ -140,4 +142,16 @@ export function studyHeatmap(store = {}, now = new Date()) {
   while (byDate.has(fromOrdinal(cursor--))) streak++;
   return { days, streak, activeDays: days.filter(row => row.level).length,
     totalRecords: days.reduce((n, row) => n + row.items + row.focusSessions, 0) };
+}
+
+export function milestoneShelf(store, now = new Date()) {
+  const rows = evaluateMilestones(store, now);
+  return `<section class="panel reportCard milestoneShelf" data-milestone-shelf aria-labelledby="milestone-title">
+    <header class="reportCardHead"><span class="reportSymbol">${icon("shield", 21)}</span><h2 id="milestone-title">学习里程碑</h2>
+      <span class="milestoneTally"><strong>${rows.filter(row => row.unlocked).length}</strong> / 8 已点亮</span></header>
+    <div class="milestoneGrid">${rows.map(m => `<a class="milestoneBadge" href="${m.href}" data-milestone="${m.id}" data-unlocked="${m.unlocked}">
+      <span class="milestoneMark">${icon(m.symbol, 20)}</span>
+      <span class="milestoneName">${m.title}</span><span class="milestoneState">${m.unlocked ? icon("check", 12) + " 已点亮" : m.current + " / " + m.target + " " + m.unit}</span>
+      <span class="milestoneHint">${m.hint}</span>
+    </a>`).join("")}</div></section>`;
 }

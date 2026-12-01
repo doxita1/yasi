@@ -85,7 +85,8 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
     if (submitted()) return;
     const result = gradeExam(currentQuestions(), responses());
     if (retrying()) {
-      const review = {at:new Date().toISOString(),numbers:record.retryNumbers,responses:{...responses()},score:result.score};
+      const review = {at:new Date().toISOString(),numbers:record.retryNumbers,responses:{...responses()},score:result.score,
+        correctNumbers:result.results.filter(q => q.correct).map(q => q.number)};
       store({retrySubmitted:true,retryHistory:[...(record.retryHistory || []),review]});
     }
     else store({score:result.score,total:result.total,completed:true,completedAt:new Date().toISOString()});
@@ -118,7 +119,7 @@ export function mountObjective(root, {book, info, skill, paper, meta, question})
       const context = group?.text && (q.prompt.length < 32 || !/[A-Za-z]{2}/.test(q.prompt)) ? group.text + "\n\n" : "";
       saveReview(id, {word:`${meta.title} · Q${q.number}`, category:"剑雅真题", topic:meta.title,
         meaning:String(answer), example:group?.instruction, labRoute:`${meta.route}/q${q.number}`,
-        problem:{prompt:context + q.prompt,correctAnswer:String(answer)},due:new Date().toISOString()});
+        problem:{prompt:context + q.prompt,correctAnswer:String(answer),userAnswer:r.response},due:new Date().toISOString()});
       count++;
     }
     root.querySelector("[data-error-save-status]").textContent =

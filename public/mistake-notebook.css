@@ -1,0 +1,108 @@
+.mistakeNotebook { --mistake-rule: color-mix(in srgb, var(--green) 25%, var(--line)); }
+.mistakeHead { align-items: center; }
+.mistakeHead h1, .mistakeListHead h2, .mistakeEmpty h3 { font-family: var(--serif); }
+.mistakeDesk { margin-bottom: 24px; }
+.mistakeDrill, .mistakeSearchRow, .mistakeActions, .mistakeTotals, .mistakeCategories,
+.mistakeStatuses, .mistakeEntryHead, .mistakeListHead, .mistakeFooter { display: flex; align-items: center; }
+.mistakeDrill {
+  padding: 15px 20px; gap: 16px; justify-content: space-between; flex-wrap: wrap;
+  background: var(--green-soft); border-bottom: 1px solid var(--mistake-rule);
+}
+.mistakeTotals { gap: 12px; font-size: .82rem; color: var(--green); }
+.mistakeTotals b { font-size: 1.25rem; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.mistakeDivider { display: inline-block; height: 13px; border-inline-start: 1px solid var(--line-strong); margin: 0 10px; }
+.mistakeDeskIcon {
+  width: 37px; height: 37px; border: 1px solid var(--mistake-rule); border-radius: 50%;
+  display: grid; place-items: center; background: var(--surface);
+}
+.mistakeActions { gap: 8px; flex-wrap: wrap; }
+.mistakeActions:empty { display: none; }
+.mistakeFilterBody { padding: 16px 20px; }
+.mistakeSearchRow { gap: 12px; justify-content: space-between; margin-bottom: 13px; }
+.mistakeSearch {
+  display: flex; align-items: center; gap: 9px; border: 1px solid var(--line-strong);
+  padding: 0 11px; background: var(--surface); border-radius: 8px; color: var(--muted);
+  flex: 1; max-width: 31rem; min-width: 0;
+}
+.mistakeSearch:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
+.mistakeSearch svg { flex-shrink: 0; }
+.mistakeSearch input {
+  width: 100%; min-width: 0; color: var(--ink); background: transparent; padding: 8px 0;
+  border: 0; outline: none; font: inherit; font-size: .85rem;
+}
+.mistakeSearch input::placeholder { color: var(--muted); opacity: 1; }
+.mistakeStatuses { gap: 2px; padding: 3px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); }
+.mistakeCategories { gap: 6px; flex-wrap: wrap; }
+.mistakeCategories button, .mistakeStatuses button {
+  font: inherit; font-weight: 600; font-size: .78rem; cursor: pointer; color: var(--muted); line-height: 1.6;
+}
+.mistakeStatuses button { padding: 4px 10px; border-radius: 5px; border: 1px solid transparent; background: transparent; }
+.mistakeStatuses button[aria-pressed="true"] { color: var(--ink); border-color: var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.mistakeCategories button { padding: 4px 9px; border: 1px solid var(--line); border-radius: 40px; background: var(--surface); }
+.mistakeCategories button span { margin-left: .25em; font-variant-numeric: tabular-nums; }
+.mistakeCategories button[aria-pressed="true"] { border-color: var(--green); color: var(--on-green); background: var(--green); }
+.mistakeCategories button:not([aria-pressed="true"]):hover, .mistakeStatuses button:hover { color: var(--green); border-color: var(--green); }
+.mistakeListHead { justify-content: space-between; margin: 0 1px 12px; }
+.mistakeListHead h2 { font-size: 1.32rem; margin: 0; }
+.mistakeListHead span, .mistakeState { font-size: .76rem; color: var(--muted); }
+.mistakeList { display: grid; gap: 11px; }
+.mistakeMore { margin-top: 14px; }
+.mistakeMore[hidden] { display: none; }
+.mistakeEntry { padding: 15px 20px 13px; overflow-wrap: anywhere; }
+.mistakeEntryHead { gap: 9px; }
+.mistakeOrigin { color: var(--muted); font-size: .76rem; }
+.mistakeEntryHead :is(.mistakeBadge, .mistakeState) { flex-shrink: 0; }
+.mistakeBadge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 5px; font-weight: 650; font-size: .69rem; color: var(--green); background: var(--green-soft); }
+.mistakeBadge[data-kind="exam"], .mistakeBadge[data-kind="grammar"] { color: var(--accent-ink); background: var(--accent-soft); }
+.mistakeBadge[data-kind="listening"] { color: var(--blue-ink); background: var(--blue-soft); }
+.mistakeState { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--accent-ink); font-weight: 600; }
+.mistakeState::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.mistakeState[data-state="resolved"] { color: var(--green); }
+.mistakeEntry h3 { color: var(--ink); font: 650 1.08rem/1.45 var(--serif); margin: 8px 0; }
+.mistakeDetails { margin: 0; display: grid; gap: 3px; font-size: .82rem; line-height: 1.55; }
+.mistakeDetails > div { display: grid; grid-template-columns: 4.5em minmax(0,1fr); gap: 8px; }
+.mistakeDetails dt { color: var(--muted); }
+.mistakeDetails dd { margin: 0; color: var(--ink); white-space: pre-line; }
+.mistakeSource { margin-top: 9px; }
+.mistakeFooter { flex-wrap: wrap; gap: 1.4rem; margin-top: 17px; }
+.mistakeEmpty { padding: 25px; }
+.mistakeEmpty h3 { font-size: 1.12rem; margin: 0 0 8px; }
+.mistakeEmpty p { font-size: .85rem; color: var(--muted); }
+.mistakePrintHead, .mistakePrintCheck { display: none; }
+
+@media (max-width: 650px) {
+  .mistakeHead, .mistakeSearchRow { flex-direction: column; align-items: stretch; }
+  .mistakePrintBtn, .mistakeStatuses { align-self: flex-start; }
+  .mistakeDrill, .mistakeFilterBody, .mistakeEntry { padding: 13px 14px; }
+  .mistakeSearch { max-width: none; }
+  .mistakeSearchRow, .mistakeDrill { gap: 10px; }
+  .mistakeCategories { gap: 6px; }
+  .mistakeCategories button { padding: 4px 8px; }
+  .mistakeDesk { margin-bottom: 18px; }
+}
+
+@page studio-mistakes { size: A4 portrait; margin: 15mm; }
+@media print {
+  body:has(#main[data-route="mistakes"]) { page: studio-mistakes; }
+  html:has(.mistakeNotebook), body:has(.mistakeNotebook) { background: white !important; color: #151d19; }
+  body:has(.mistakeNotebook) > :not(#shell), .shell:has(.mistakeNotebook) :is(.sidebar,.topbar,.shade,.studioFooter),
+  .mistakeNotebook :is(.mistakeHead,.mistakeDesk,.mistakeFooter,.mistakeListHead,.mistakeSource,.mistakeEmpty,.mistakeMore) { display: none !important; }
+  .shell:has(.mistakeNotebook), .mainarea:has(.mistakeNotebook) { display: block; min-height: 0; background: white; }
+  #main[data-route="mistakes"] { margin: 0; padding: 0; max-width: none; }
+  .mistakeNotebook { --ink: #152019; --muted: #444d47; --line: #adb4ae; }
+  .mistakePrintHead { display: block; border-bottom: 1.5pt solid #354b3e; padding: 0 0 4mm; margin-bottom: 1mm; }
+  .mistakePrintHead span { font: 600 9pt var(--letter); color: #415d4b; }
+  .mistakePrintHead h1 { font: 700 22pt var(--serif); margin: 2mm 0; }
+  .mistakePrintHead p { margin: 0; font-size: 9pt; overflow-wrap: anywhere; }
+  .mistakeList { display: block; }
+  .mistakeEntry {
+    position: relative; break-inside: avoid; border: 0; border-bottom: .6pt solid #aeb8b1; overflow: visible;
+    padding: 4mm 28mm 4mm 0; margin: 0; border-radius: 0; background: #fff; box-shadow: none; backdrop-filter: none;
+  }
+  .mistakeEntryHead { justify-content: flex-start; }
+  .mistakeEntry h3 { font: 700 12pt/1.4 var(--serif); margin: 1.5mm 0; }
+  .mistakeEntry .mistakeBadge { border: .5pt solid #aeb8b1; background: #fff; color: #263b2d; font-size: 8pt; }
+  .mistakeState, .mistakeState[data-state="resolved"] { color: #37413b; font-size: 8pt; }
+  .mistakeDetails { font: 9pt/1.45 var(--letter); gap: 1mm; }
+  .mistakePrintCheck { display: block; position: absolute; top: 5mm; right: 0; font-size: 9pt; }
+}
