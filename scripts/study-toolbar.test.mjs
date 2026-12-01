@@ -18,7 +18,8 @@ test("search contains every entry exactly once and uses each library's address",
   const catalogs = { words: bank, reading: readingSets, listening: listeningSets, lexis: lexisModules,
     accuracy: grammarUnits, writing: writingBank("all"), speaking: speakingBank(), materials: units };
   const counts = Object.fromEntries(Object.entries(catalogs).map(([key, rows]) => [key, rows.length]));
-  assert.deepEqual(counts, { words: 2717, reading: 20, listening: 16, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 20 });
+  const cataloguedWords = new Set(topics.flatMap(book => book.words));
+  assert.deepEqual(counts, { words: cataloguedWords.size, reading: 20, listening: 16, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 20 });
   assert.equal(urls.size, index.length);
   const studios = { sentences: 1 + 12 + 108 + 24, realenglish: 1 + 18 + 84 + 12, translation: 1 + 80 };
   const drills = index.filter(e => /^#\/accuracy\/\d+\/q[1-6]$/.test(e.href));
@@ -52,9 +53,10 @@ test("search contains every entry exactly once and uses each library's address",
   }
 });
 
-test("Ctrl+K finds all 192 CET-4 headwords and 12 foundation lessons by their real titles", () => {
+test("Ctrl+K finds every CET-4 headword and all 12 foundation lessons by their real titles", () => {
   const words = bank.filter(w => w.topic.startsWith("cet4-"));
-  assert.equal(words.length, 192);
+  const books = topics.filter(book => book.kind === "四级夯基");
+  assert.deepEqual(new Set(words.map(w => w.id)), new Set(books.flatMap(book => book.words)));
   for (const w of words)
     assert.equal(searchStudyIndex(index, w.term)[0].href, "#/words/card/" + w.id);
   assert.equal(searchStudyIndex(index, "四级基础入门").filter(entry => entry.section === "accuracy").length, 12);
@@ -62,13 +64,14 @@ test("Ctrl+K finds all 192 CET-4 headwords and 12 foundation lessons by their re
     assert.equal(searchStudyIndex(index, lesson.title)[0].href, "#/accuracy/" + lesson.id);
 });
 
-test("Ctrl+K opens each new book by title and its cards by headword or Chinese definition", () => {
+test("Ctrl+K opens every book with its own size and finds exam cards by headword or Chinese definition", () => {
   const withBooks = buildStudyIndex({ includeWordBooks: true });
-  const books = topics.filter(t => t.kind === "真题高频" || t.kind === "题目疑难");
-  assert.equal(books.length, 40);
-  for (const book of books) {
-    assert.ok(searchStudyIndex(withBooks, book.title).slice(0, 10)
-      .some(e => e.href === "#/words/" + book.id + "/train"), book.title);
+  for (const book of topics) {
+    const result = searchStudyIndex(withBooks, book.title).slice(0, 10)
+      .find(e => e.href === "#/words/" + book.id + "/train");
+    assert.ok(result, book.title);
+    assert.equal(result.detail, book.kind + "词书 · " + book.words.length + " 词");
+    if (!book.id.startsWith("exam-")) continue;
     const word = byId.get(book.words.at(-1));
     for (const query of [word.term, word.gloss]) {
       assert.ok(searchStudyIndex(withBooks, query).slice(0, 10)

@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 
-async function decodeWordBank(page, directory, expectedCount) {
-  const count = await page.evaluate(async directory => {
+async function decodeWordBank(page) {
+  return page.evaluate(async () => {
     const { bank, audioUrl } = await import("/core-word-bank.js");
-    const prefix = "/" + directory + "/";
-    const words = bank.filter(word => word.url?.startsWith(prefix));
     const context = new OfflineAudioContext(1, 1, 22_050);
     async function decode(word) {
       const url = await audioUrl(word);
-      if (url !== prefix + word.term + ".mp3") throw Error("Incorrect audio URL for " + word.term);
       const response = await fetch(url);
       if (!response.ok) throw Error(url + " returned HTTP " + response.status);
       const clip = await context.decodeAudioData(await response.arrayBuffer());
@@ -19,12 +16,11 @@ async function decodeWordBank(page, directory, expectedCount) {
       }
       if (audible < 0.03 * clip.sampleRate) throw Error("Inaudible clip: " + url);
     }
-    for (let i = 0; i < words.length; i += 12) {
-      await Promise.all(words.slice(i, i + 12).map(decode));
+    for (let i = 0; i < bank.length; i += 12) {
+      await Promise.all(bank.slice(i, i + 12).map(decode));
     }
-    return words.length;
-  }, directory);
-  assert.equal(count, expectedCount);
+    return bank.length;
+  });
 }
 
 export async function checkMobileThemes(page) {
@@ -66,6 +62,32 @@ export async function checkPlayback(page, button, expectedPath) {
   })), { path: expectedPath, error: "" });
 }
 
+async function resumePublishedRun(page, base) {
+  // This was a valid three-card session in the published connectors book.
+  const saved = await page.evaluate(async () => {
+    const { saveAttempt, saveReview, flushSync } = await import("/sync.js");
+    const ids = ["w-already", "w-still", "w-almost"];
+    const questions = ["meaning", "recall", "audio"].flatMap(mode => ids.map(id => ({ id, mode })));
+    saveReview("core:already", { word: "already", corePractice: { total: 1 } });
+    saveAttempt("core-word-run:before-regrouping", {
+      coreWordRun: true, scope: "cet4-connectors", ids, questions, seed: 5, index: 3,
+      answers: Object.fromEntries(ids.map((id, i) => [i, { id, mode: "meaning", right: true }])),
+      typed: "alr", plays: 0, completed: false,
+    });
+    return flushSync();
+  });
+  assert.equal(saved, true);
+  await page.goto(base + "/#/words/cet4-connectors/train");
+  const input = page.locator("[data-typed]");
+  await input.waitFor();
+  assert.equal(await input.inputValue(), "alr");
+  await input.fill("already");
+  await page.locator(".cw-question [type=submit]").click();
+  await page.locator(".readFeedback.correct").waitFor();
+  await page.goto(base + "/#/words");
+  assert.match(await page.locator('a[href="#/words/cet4-daily/train"]').innerText(), /1 \/ \d+ 已练/);
+}
+
 export async function verifyCet4Words(page, base) {
   const previousViewport = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,12 +98,37 @@ export async function verifyCet4Words(page, base) {
   try {
     assert.deepEqual(await categories.getByRole("button").allTextContents(),
       ["全部", "四级夯基", "词头", "学术搭配", "场景表达", "真题高频", "题目疑难"]);
+    const sorter = page.getByLabel("词书排序");
+    for (const order of ["smallest", "largest"]) {
+      await sorter.selectOption(order);
+      const sizes = await page.locator(".cw-book-size").evaluateAll(labels => labels.map(el => parseInt(el.textContent, 10)));
+      assert.equal(sizes.length, 106);
+      assert.deepEqual(sizes, sizes.toSorted((a, b) => order === "smallest" ? a - b : b - a));
+    }
+    await sorter.selectOption("default");
     await categories.getByRole("button", { name: "四级夯基" }).click();
     assert.equal(await page.locator(".cw-topic").count(), 12);
     assert.equal(await page.locator(".cw-topic").first().getAttribute("href"), "#/words/cet4-campus/train");
+    const catalog = await page.evaluate(async () => (await import("/core-word-bank.js")).topics
+      .filter(t => t.kind === "四级夯基").map(t => ({ id: t.id, size: t.words.length })));
+    assert.equal(new Set(catalog.map(t => t.size)).size >= 8, true);
+    assert.match(await page.locator(".cw-group h3").innerText(), new RegExp("12 本 · " + catalog.reduce((n, t) => n + t.size, 0) + " 词"));
+    for (const order of ["smallest", "largest", "default"]) {
+      await sorter.selectOption(order);
+      const expected = [...catalog];
+      if (order === "smallest") expected.sort((a, b) => a.size - b.size);
+      if (order === "largest") expected.sort((a, b) => b.size - a.size);
+      assert.deepEqual(await page.locator(".cw-topic").evaluateAll(cards => cards.map(card => ({
+        id: card.hash.split("/")[2], size: parseInt(card.querySelector(".cw-book-size").textContent, 10),
+      }))), expected);
+    }
+    await page.getByLabel("查找词书").fill("cet4-campus");
+    assert.equal(await page.locator(".cw-topic").count(), 1);
+    assert.match(await page.locator(".cw-group h3").innerText(), new RegExp("1 本 · " + catalog[0].size + " 词"));
+    await page.getByLabel("查找词书").fill("");
     await checkMobileThemes(page);
-    await decodeWordBank(page, "cet4-audio", 192);
-    await decodeWordBank(page, "exam-vocab-audio", 1280);
+    const decoded = await decodeWordBank(page);
+    await resumePublishedRun(page, base);
 
     await page.getByRole("link", { name: "查找全部词条" }).click();
     await page.locator("#main [data-search]").fill("campus");
@@ -112,7 +159,7 @@ export async function verifyCet4Words(page, base) {
     await page.locator('[data-key="' + word.reviewKey + '"]').click();
     await page.locator('[data-tier="听得出"]').click();
     await checkPlayback(page, page.locator("[data-act=hear]"), expected);
-    console.log("PASS · decoded 192 CET-4 and 1,280 exam pronunciations, dictation/notebook playback, three themes at 390px");
+    console.log(`PASS · decoded all ${decoded} vocabulary recordings, checked book sizes and sorting, dictation/notebook playback, three themes at 390px`);
   } finally {
     await page.evaluate(async theme => (await import("/theme.js")).setAppearance({ theme }), previousTheme);
     if (previousViewport) await page.setViewportSize(previousViewport);

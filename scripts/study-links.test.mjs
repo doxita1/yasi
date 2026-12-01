@@ -85,6 +85,8 @@ test("every recommendation resolves to a concrete exercise, word book or indexed
     }
   }
   for (const [key, wordIds] of Object.entries(index.paperWords)) {
+    assert.deepEqual(selectWords("paper:" + key, {}, wordIds.length, index), wordIds,
+      key + ": the complete drawer is available to paper practice");
     const ids = selectWords("paper:" + key, {}, 3, index);
     assert.ok(ids.length > 0 && ids.every(id => wordIds.includes(id)));
     assert.deepEqual(new Set(sequence("paper:" + key, ids, {}).map(item => item.mode)), new Set(["meaning","recall","audio"]));
@@ -107,7 +109,8 @@ test("every recommendation resolves to a concrete exercise, word book or indexed
 });
 
 test("lens ranges recognize bank phrases and inflections, preserving punctuation, whitespace and Unicode offsets", () => {
-  assert.equal(bank.length, 2717);
+  for (const { id, term } of bank)
+    assert.deepEqual(vocabRanges(term), [{ id, start: 0, end: term.length }], term);
   const text = "📖 “Early arrivals checked\t in.”\r\nＥＶＩＤＥＮＣＥ… evidence123 evidence_1   waiting area!";
   const ranges = vocabRanges(text);
   assert.deepEqual(ranges.map(({ id, start, end }) => [byId.get(id).term, text.slice(start, end)]), [

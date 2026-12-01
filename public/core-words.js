@@ -157,6 +157,7 @@ export function mountCoreWords(
     query = "",
     listLimit = 24,
     catalogueTab = "全部",
+    bookSort = "default",
     wordTier = "全部",
     wordSort = "default",
     errorFilter = "open";
@@ -286,7 +287,9 @@ export function mountCoreWords(
             "</button>",
         )
         .join("") +
-      '</div><label class="cw-search">查找词书<input type="search" data-topic-search placeholder="话题、英文词条或中文释义"></label></div>' +
+      '</div><div class="cw-book-controls"><label class="cw-search">查找词书<input type="search" data-topic-search placeholder="话题、英文词条或中文释义"></label>' +
+      '<label class="cw-search">词书排序<select data-book-sort><option value="default">默认话题顺序</option>' +
+      '<option value="largest">按词数从多到少</option><option value="smallest">按词数从少到多</option></select></label></div></div>' +
       '<p class="pageNote" role="status" data-topic-count></p><div data-topic-results></div></section>';
     showTopics();
   }
@@ -301,10 +304,15 @@ export function mountCoreWords(
     let count = 0;
     let foundation = "";
     const ielts = [];
+    const sortAcrossCategories = catalogueTab === "全部" && bookSort !== "default";
+    const combined = [];
+    const bySize = (a, b) => bookSort === "smallest" ? a.size - b.size : b.size - a.size;
+    const grid = cards => '<div class="cw-grid">' + cards.map(card => card.html).join("") + "</div>";
     for (const kind of topicKinds) {
       if (catalogueTab !== "全部" && kind !== catalogueTab) continue;
       const cards = [];
-      for (const t of topics.filter((topic) => topic.kind === kind)) {
+      const visibleWords = new Set();
+      for (const t of topics.filter(topic => topic.kind === kind)) {
         const words = t.words.map((id) => byId.get(id));
         const matches = needle
           ? words.filter((w) => w.term.toLowerCase().includes(needle) || w.gloss.includes(needle))
@@ -312,25 +320,32 @@ export function mountCoreWords(
         const note = examBookNote(t, words);
         const topicMatch = [t.id, t.title, kind, t.focus, ...(note || [])].some((s) => s.toLowerCase().includes(needle));
         if (!topicMatch && !matches.length) continue;
+        for (const id of t.words) visibleWords.add(id);
         const preview = (matches.length ? matches : words)
           .slice(0, 3)
           .map((w) => w.term)
           .join(" · ");
         const done = words.filter((w) => wordStatus(w, review).attempted).length;
-        cards.push(
+        const label = note?.[0] || (sortAcrossCategories ? kind : "");
+        const html =
           `<a class="cw-topic" href="#/${routeFor(t.id)}">` +
-          (note ? badge(note[0], kind === "题目疑难" ? "cw-badge-warm" : "cw-badge-green") : "") +
+          (label ? badge(label, kind === "题目疑难" ? "cw-badge-warm" : "cw-badge-green") : "") +
           `<b>${esc(t.title)}</b>` +
           (note ? `<small class="cw-book-note">${esc(note[1])}</small>` : "") +
           `<span lang="en">${esc(preview)}</span>` +
-          `<small>${done} / ${words.length} 已练 →</small>` +
-          (note ? `<progress aria-label="练词进度" value="${done}" max="${words.length}"></progress>` : "") + "</a>",
-        );
+          `<div class="cw-book-stats"><span class="cw-book-size">${words.length} 词</span><small>${done} / ${words.length} 已练 →</small></div>` +
+          (note ? `<progress aria-label="练词进度" value="${done}" max="${words.length}"></progress>` : "") + "</a>";
+        cards.push({ size: words.length, html });
       }
       if (cards.length) {
         count += cards.length;
-        const section = `<section class="cw-group"><h3>${kind} <small>${cards.length} 本</small></h3>` +
-          `<div class="cw-grid">${cards.join("")}</div></section>`;
+        if (sortAcrossCategories) {
+          combined.push(...cards);
+          continue;
+        }
+        if (bookSort !== "default") cards.sort(bySize);
+        const section = `<section class="cw-group"><h3>${kind}<small> · ${cards.length} 本 · ${visibleWords.size} 词</small></h3>` +
+          grid(cards) + "</section>";
         if (kind === "四级夯基") foundation = section;
         else ielts.push(section);
       }
@@ -338,7 +353,7 @@ export function mountCoreWords(
     q("[data-topic-count]").textContent = count
       ? "共 " + count + " 本词书" + (count === topics.length ? " · " + bank.length + " 个独立词条" : "")
       : "没有匹配的词书。试试其他关键词，或切换到全部分类。";
-    q("[data-topic-results]").innerHTML = foundation + (ielts.length
+    q("[data-topic-results]").innerHTML = sortAcrossCategories ? grid(combined.sort(bySize)) : foundation + (ielts.length
       ? '<section class="cw-group"><h2 class="cardTitle">雅思核心词汇</h2>' + ielts.join("") + "</section>"
       : "");
   }
@@ -844,6 +859,11 @@ export function mountCoreWords(
     submit(run.typed.trim());
   }
   function change(e) {
+    if (e.target.matches("[data-book-sort]")) {
+      bookSort = e.target.value;
+      showTopics();
+      return;
+    }
     if (e.target.matches("[data-word-sort]")) {
       wordSort = e.target.value;
       listLimit = 24;

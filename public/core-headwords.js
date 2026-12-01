@@ -3,6 +3,7 @@ export const legacyHeadwordTopicCount = 8;
 export const headwordTopics = [
   [
     "evidence",
+    ".wav",
     "研究与证据",
     "阅读研究报告，区分观察、推断与证据。",
     `
@@ -21,6 +22,7 @@ preliminary|adj.|初步的|preliminary results|The figures are ____ because seve
   ],
   [
     "charts",
+    ".wav",
     "图表与趋势",
     "描述比例、变化速度、统计范围和例外。",
     `
@@ -39,6 +41,7 @@ estimate|v.|估算|estimate the cost|Planners used the pilot project to ____ the
   ],
   [
     "environment",
+    ".wav",
     "环境与资源",
     "谈资源供给、生态影响和可持续选择。",
     `
@@ -57,6 +60,7 @@ resource|n.|可利用的资源|a finite resource|The aquifer is a shared ____ th
   ],
   [
     "society",
+    ".wav",
     "社会与教育",
     "讨论机会、教育成效及人群差异。",
     `
@@ -75,6 +79,7 @@ inequality|n.|不平等|income inequality|Free textbooks alone could not resolve
   ],
   [
     "policy",
+    ".wav",
     "城市与公共政策",
     "比较交通方案、成本、管制和服务范围。",
     `
@@ -93,6 +98,7 @@ affordable|adj.|负担得起的|affordable housing|Flats near the station remain
   ],
   [
     "workplace",
+    ".wav",
     "技术与职场",
     "评估可行性、流程效率和工作安排。",
     `
@@ -111,6 +117,7 @@ coordinate|v.|协调|coordinate the work|A single supervisor was appointed to __
   ],
   [
     "argument",
+    ".wav",
     "论证、态度与范围",
     "辨别作者立场，写出有边界的论断。",
     `
@@ -129,6 +136,7 @@ perspective|n.|观察问题的角度|from a wider perspective|Viewed from a regi
   ],
   [
     "health",
+    ".wav",
     "健康与公共生活",
     "在听力场景、报告与议论文中准确表达健康议题。",
     `
@@ -147,6 +155,7 @@ occupational|adj.|职业相关的|occupational health|The factory asked an ____ 
   ],
   [
     "health-medical",
+    ".mp3",
     "健康与医疗",
     "从预约转诊到康复，辨别症状、诊断与治疗的用词。",
     `
@@ -165,6 +174,7 @@ rehabilitation|n.|康复训练|a rehabilitation programme|Once her fracture had 
   ],
   [
     "history",
+    ".mp3",
     "历史与文化",
     "阅读发掘记录与口述史，区分年代、史料和文化传承。",
     `
@@ -183,6 +193,7 @@ chronology|n.|事件发生的时间顺序|establish a chronology|By comparing th
   ],
   [
     "science",
+    ".mp3",
     "科学与实验",
     "区分实验动作与测量指标，读懂方法和结果。",
     `
@@ -201,6 +212,7 @@ detect|v.|探测到；察觉|detect a signal|A sensor on the underside of the br
   ],
   [
     "economy",
+    ".mp3",
     "经济与消费",
     "用账目和价格变化区分收入、支出、需求与供给。",
     `
@@ -219,6 +231,7 @@ disposable|adj.|可支配的|disposable income|The survey defines ____ income as
   ],
   [
     "media",
+    ".mp3",
     "媒体与信息",
     "追踪报道来源，理解核实、传播和受众之间的关系。",
     `
@@ -237,6 +250,7 @@ transmit|v.|传送；发射|transmit a signal|Rooftop aerials ____ the community
   ],
   [
     "psychology",
+    ".mp3",
     "心理与行为",
     "用认知和行为词汇解释注意、动机及习惯形成。",
     `
@@ -255,6 +269,7 @@ reinforce|v.|强化；加强|reinforce a habit|An immediate sign of progress can
   ],
   [
     "law",
+    ".mp3",
     "法律与治理",
     "辨别义务与自愿行为，说清条例、责任和申诉程序。",
     `
@@ -273,6 +288,7 @@ voluntary|adj.|自愿的|voluntary participation|The guidance encouraged firms t
   ],
   [
     "architecture",
+    ".mp3",
     "建筑与地理",
     "读地图与建筑说明，定位地形、朝向和结构。",
     `
@@ -289,7 +305,7 @@ district|n.|城区；地区|a residential district|The former factory lies in a 
 orientation|n.|建筑朝向|building orientation|The architects changed the building's ____ so that the reading rooms would face south.
 drainage|n.|排水；排水系统|improve drainage|The sports field flooded after rain until channels were dug to improve ____.`,
   ],
-].map(([id, title, focus, raw]) => ({
+].map(([id, extension, title, focus, raw]) => ({
   id,
   title,
   focus,
@@ -305,6 +321,7 @@ drainage|n.|排水；排水系统|improve drainage|The sports field flooded afte
         collocation,
         gap,
         example: gap.replace("____", term),
+        url: "/core-audio/" + term + extension,
       };
     }),
 }));

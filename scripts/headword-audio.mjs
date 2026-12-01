@@ -10,11 +10,14 @@ import { inspectStudioMp3 } from "./generate-wave6-audio.mjs";
 
 const worker = fileURLToPath(new URL("./wave1-speech.ps1", import.meta.url));
 const sampleRate = 22_050;
+const filename = term => term.replaceAll(" ", "-") + ".mp3";
 
-export async function verifyHeadwordAudio(folder, terms, { maximumBytes, budget }) {
-  const files = terms.map(term => term + ".mp3");
-  const actual = await readdir(folder);
-  assert.deepEqual(actual.sort(), [...files].sort(), "Expected one file per headword");
+export async function verifyHeadwordAudio(folder, terms, { maximumBytes, budget }, { exactInventory = true } = {}) {
+  const files = terms.map(filename);
+  if (exactInventory) {
+    const actual = await readdir(folder);
+    assert.deepEqual(actual.sort(), [...files].sort(), "Expected one file per headword");
+  }
   let bytes = 0, seconds = 0;
   for (const file of files) {
     const data = await readFile(path.join(folder, file));
@@ -35,8 +38,8 @@ export async function verifyHeadwordAudio(folder, terms, { maximumBytes, budget 
 }
 
 export async function generateHeadwordAudio(destination, terms, readings, limits) {
-  for (const term of terms) assert.match(term, /^[a-z]+(?:-[a-z]+)*$/);
-  assert.equal(new Set(terms).size, terms.length);
+  for (const term of terms) assert.match(term, /^[a-z]+(?:[ -][a-z]+)*$/);
+  assert.equal(new Set(terms.map(filename)).size, terms.length);
   const scratch = await mkdtemp(path.join(tmpdir(), "yasi-headword-audio-"));
   const staging = path.join(scratch, "encoded");
   try {
@@ -57,16 +60,16 @@ export async function generateHeadwordAudio(destination, terms, readings, limits
       execFileSync(process.env.FFMPEG_PATH || "ffmpeg", [
         "-hide_banner", "-loglevel", "error", "-f", "s16le", "-ar", String(sampleRate), "-ac", "1", "-i", "pipe:0",
         "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "48k", "-write_xing", "0", "-id3v2_version", "0",
-        path.join(staging, term + ".mp3"),
+        path.join(staging, filename(term)),
       ], { input: pcm.subarray(0, end * 2), windowsHide: true });
     }
     await verifyHeadwordAudio(staging, terms, limits);
     await mkdir(destination, { recursive: true });
     for (const term of terms) {
-      const target = path.join(destination, term + ".mp3");
+      const target = path.join(destination, filename(term));
       const pending = target + "." + process.pid + ".tmp";
       try {
-        await copyFile(path.join(staging, term + ".mp3"), pending);
+        await copyFile(path.join(staging, filename(term)), pending);
         await rename(pending, target);
       } finally {
         await rm(pending, { force: true });

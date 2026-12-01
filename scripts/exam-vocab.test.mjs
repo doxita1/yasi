@@ -6,7 +6,7 @@ import {
 } from "../public/core-word-bank.js";
 import { trainingCounts } from "../public/training-catalog.js";
 import { buildMatcher, loadSources } from "./build-exam-word-index.mjs";
-import { verifyExamVocabAudio } from "./generate-exam-vocab-audio.mjs";
+import { prepareDrawerAudio, verifyExamVocabAudio } from "./generate-exam-vocab-audio.mjs";
 
 const groups = [
   ["listening", 8, "真题高频", ["answer-key", "high-freq"]],
@@ -25,7 +25,7 @@ const stopwords = new Set(("a an the and or as at by for from in into of on to w
   "be is am are was were been being do does did have has had i me my you your he him his she " +
   "her it its we our they their them this that these those who what which when where why how people").split(" "));
 const partsOfSpeech = new Set(["n.", "v.", "adj.", "adv.", "conj.", "prep."]);
-const examWords = bank.slice(1437);
+const examWords = bank.filter(w => w.topic.startsWith("exam-"));
 const routeFormats = {
   "real-exam": /^pastpapers\/cam[1-9]\d*-[ag]\/[1-9]\d*\/(reading|listening|writing|speaking)$/,
   essay: /^pastpapers\/essays\/essay-\d{4}-(?:\d\d-\d\d(?:-\d+)?|undated)$/,
@@ -36,28 +36,25 @@ const routeFormats = {
   grammar: /^accuracy\/(?:cet4-)?[1-9]\d*$/,
 };
 
-test("the forty exam books append 32 individually playable cards each in their published order", async () => {
-  assert.equal(bank.length, 2717);
+test("each exam card has one primary book, its own review identity and a playable pronunciation", async () => {
   assert.equal(trainingCounts.words, bank.length);
-  assert.equal(examWords.length, 1280);
+  assert.ok(examWords.length >= 1280 + 40 && examWords.length <= 1280 + 60);
   assert.equal(byId.size, bank.length);
   assert.equal(new Set(bank.map(w => w.term.toLowerCase())).size, bank.length);
   assert.deepEqual(topics.filter(t => ["真题高频", "题目疑难"].includes(t.kind)).map(t => t.id),
     books.map(b => b.id));
   assert.deepEqual(topics.slice(-40).map(t => t.id), books.map(b => b.id));
 
-  for (const [i, book] of books.entries()) {
+  assert.deepEqual(books.flatMap(b => findTopic(b.id).words).sort(), examWords.map(w => w.id).sort());
+  for (const book of books) {
     const topic = findTopic(book.id);
     assert.equal(topic.kind, book.kind);
-    assert.equal(topic.words.length, 32, topic.id);
-    const first = 1437 + i * 32;
-    const cards = bank.slice(first, first + 32);
-    assert.deepEqual(topic.words, cards.map(w => w.id), topic.id);
-    assert.equal(new Set(cards.map(w => w.gloss)).size, 32, topic.id);
-    for (const [j, word] of cards.entries()) {
+    const cards = topic.words.map(id => byId.get(id));
+    assert.equal(new Set(cards.map(w => w.gloss)).size, cards.length, topic.id);
+    for (const word of cards) {
       const { id, term, pos, gloss, collocation, gap, example } = word;
       assert.equal(word.topic, topic.id);
-      assert.equal(word.index, first + j);
+      assert.equal(bank[word.index], word);
       assert.equal(id, "w-" + term);
       assert.equal(byId.get(id), word);
       assert.equal(findWordByTerm(" " + term.toUpperCase() + " "), word);
@@ -130,7 +127,7 @@ test("every reference and reverse-list word occurs at its clickable source, and 
     }
   }
   for (const [route, ids] of Object.entries(paperWords)) {
-    assert.ok(Array.isArray(ids) && ids.length >= 12 && ids.length <= 24, route);
+    assert.ok(Array.isArray(ids) && ids.length >= 10 && ids.length <= Math.max(44, paperAnswers[route].length), route);
     assert.equal(new Set(ids).size, ids.length, route);
     for (const id of ids) {
       assert.ok(byId.has(id), route + " " + id);
@@ -140,6 +137,7 @@ test("every reference and reverse-list word occurs at its clickable source, and 
 
   const match = buildMatcher(bank);
   const families = new Map();
+  const examPapers = new Map();
   const listeningAnswers = new Set();
   for (const source of sources) {
     const answers = new Set();
@@ -147,10 +145,14 @@ test("every reference and reverse-list word occurs at its clickable source, and 
     if (source.reverse) {
       const drawerAnswers = new Set(answers);
       for (const text of source.exerciseAnswers || []) match(text, id => drawerAnswers.add(id));
+      assert.deepEqual(new Set(paperAnswers[source.route]), drawerAnswers, source.route);
       assert.deepEqual(paperAnswers[source.route], paperWords[source.route].filter(id => drawerAnswers.has(id)), source.route);
     }
     const present = new Set(answers);
     for (const text of source.texts) match(text, id => present.add(id));
+    if (source.exam) {
+      for (const id of present) examPapers.set(id, 1 + (examPapers.get(id) || 0));
+    }
     for (const id of claims.get(source.route)) assert.ok(present.has(id), source.route + " lacks " + id);
     for (const id of publishedAnswers.get(source.route)) assert.ok(answers.has(id), source.route + " has no answer " + id);
     if (source.route.endsWith("/listening")) for (const id of answers) listeningAnswers.add(id);
@@ -162,17 +164,25 @@ test("every reference and reverse-list word occurs at its clickable source, and 
   }
   for (const { id, topic, tier } of examWords) {
     assert.ok(words[id].total >= 1, id);
+    if (byId.get(id).index >= 2717) {
+      assert.ok(words[id].examCount >= 3 && examPapers.get(id) >= 3, id + " lacks three Cambridge papers");
+    }
     if (tier === "answer-key") {
       assert.ok(listeningAnswers.has(id) && words[id].answerCount > 0, id + " lacks an official listening answer");
     }
-    if (tier === "trap") continue;
+    if (tier === "trap") {
+      assert.ok(examPapers.has(id), id + " lacks a Cambridge source");
+      continue;
+    }
     const family = topic.startsWith("exam-exercise-") ? topic.slice(5) : topic.split("-")[1];
     assert.ok(families.get(family)?.has(id), id + " lacks evidence in " + topic);
   }
 });
 
-test("each added card has exactly one complete local mono 48 kbps MPEG stream", async () => {
+test("all exam card and paper drawer MP3 files contain complete local recordings", async () => {
   const result = await verifyExamVocabAudio();
-  assert.equal(result.files, 1280);
+  assert.equal(result.files, examWords.length);
   assert.ok(result.bytes <= 16_000_000);
+  const { paperWords } = JSON.parse(await readFile(new URL("../public/exam-word-index.json", import.meta.url)));
+  assert.equal(await prepareDrawerAudio(true), new Set(Object.values(paperWords).flat()).size);
 });

@@ -29,15 +29,15 @@ for (const { url, turns } of studioAudioJobs) {
 }
 
 // The encoder emits bare MPEG-2 Layer III frames. Check the entire clip, including the last frame.
-export function inspectStudioMp3(bytes, name) {
+export function inspectStudioMp3(bytes, name, kbps = 48) {
   let offset = 0, frames = 0;
   while (offset + 4 <= bytes.length) {
     const [sync, layer, rate, channel] = bytes.subarray(offset, offset + 4);
     assert.ok(sync === 255 && (layer & 254) === 242, name + ": invalid MPEG-2 Layer III frame");
-    assert.equal(rate >> 4, 6, name + ": expected 48 kbps");
+    assert.equal(rate >> 4, kbps / 8, name + ": expected " + kbps + " kbps");
     assert.equal((rate >> 2) & 3, 0, name + ": expected 22050 Hz");
     assert.equal(channel >> 6, 3, name + ": expected mono");
-    offset += Math.floor(72 * 48000 / sampleRate) + ((rate >> 1) & 1);
+    offset += Math.floor(72000 * kbps / sampleRate) + ((rate >> 1) & 1);
     frames++;
   }
   assert.equal(offset, bytes.length, name + ": truncated frame");

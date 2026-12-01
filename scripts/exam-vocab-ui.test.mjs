@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
-import { bank, byId } from "../public/core-word-bank.js";
+import { bank, byId, wordBankCounts } from "../public/core-word-bank.js";
 import { selectCatalogueWords } from "../public/core-word-catalog.js";
 import { drawerAudioUrl, isPaperAnswer } from "../public/exam-vocab-drawer.js";
 import { loadExamWordIndex } from "../public/exam-vocab-lookup.js";
@@ -32,7 +32,7 @@ test("every playable Cambridge paper, facsimile, reading and listening route has
   assert.deepEqual(Object.keys(index.paperWords).sort(), routes.sort());
   for (const route of routes) {
     const words = index.paperWords[route];
-    assert.ok(words.length >= 12 && words.length <= 24, route);
+    assert.ok(words.length >= 10 && words.length <= Math.max(44, index.paperAnswers[route].length), route);
     assert.equal(new Set(words).size, words.length, route);
     assert.ok(words.every(id => byId.has(id) && index.words[id]?.total > 0), route);
     for (const id of index.paperAnswers[route] || []) assert.ok(words.includes(id), route + ": " + id);
@@ -57,7 +57,7 @@ test("catalogue tiers intersect text search and stable frequency sorting without
   }
   assert.deepEqual(ids(selectCatalogueWords({tier: "题目疑难", index, query: " YIELD "})), ["w-yield"]);
   assert.deepEqual(selectCatalogueWords({tier: "真题答案词", index, query: "yield"}), []);
-  assert.equal(selectCatalogueWords({tier: "题目疑难", index: null}).length, 512);
+  assert.equal(selectCatalogueWords({tier: "题目疑难", index: null}).length, wordBankCounts.difficult);
   assert.deepEqual(ids(bank), original);
 });
 

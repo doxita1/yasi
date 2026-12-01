@@ -98,7 +98,7 @@ export async function verifyCet4Flow(browser) {
       await verifyCet4Words(page, base);
       await verifyGrammar(page, peer, base);
       assert.deepEqual(errors, []);
-      console.log("PASS · 192 decoded CET-4 pronunciations, 96 graded questions, mobile themes, notebook and cross-device recovery.");
+      console.log("PASS · 96 graded CET-4 questions, mobile themes, notebook and cross-device recovery.");
     } finally {
       await mobile.close();
       await desktop.close();

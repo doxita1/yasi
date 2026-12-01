@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cet4Topics } from "../public/cet4-words.js";
+import { foundationAdditions } from "../public/foundation-vocabulary.js";
 import { generateHeadwordAudio, verifyHeadwordAudio } from "./headword-audio.mjs";
 
 const destination = fileURLToPath(new URL("../public/cet4-audio/", import.meta.url));
-const terms = cet4Topics.flatMap(topic => topic.rows.map(row => row.term));
-assert.equal(terms.length, 192);
+const additions = foundationAdditions.filter(book => book.id.startsWith("cet4-"));
+const terms = [...cet4Topics, ...additions].flatMap(topic => topic.rows.map(row => row.term));
 assert.equal(new Set(terms).size, terms.length);
 for (const term of terms) assert.match(term, /^[a-z]+(?:-[a-z]+)*$/);
 
@@ -18,7 +19,7 @@ const readings = {
   wind: "wɪnd", increase: "ɪnˈkriːs", refuse: "rɪˈfjuːz", download: "ˌdaʊnˈloʊd", upload: "ˌʌpˈloʊd",
 };
 
-const limits = { maximumBytes: 20_000, budget: 2_000_000 };
+const limits = { maximumBytes: 20_000, budget: terms.length * 10_500 };
 export function verifyCet4Audio(folder = destination) {
   return verifyHeadwordAudio(folder, terms, limits);
 }

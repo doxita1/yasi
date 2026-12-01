@@ -58,8 +58,9 @@ test("four stages count distinct submitted units and current-track mock sections
   const snapshot = structuredClone(state);
   const [s1, s2, s3, s4] = stageProgress(state, sampleIndex);
   const counts = s => s.parts.map(p => [p.done, p.total]);
-  assert.deepEqual(counts(s1), [[2, 192], [1, 12], [1, 16]]);
-  assert.deepEqual(counts(s2), [[1, 192], [1, 12], [1, 3]]);
+  const wordTotal = kind => new Set(topics.filter(t => t.kind === kind).flatMap(t => t.words)).size;
+  assert.deepEqual(counts(s1), [[2, wordTotal("四级夯基")], [1, 12], [1, 16]]);
+  assert.deepEqual(counts(s2), [[1, wordTotal("词头")], [1, 12], [1, 3]]);
   assert.deepEqual(counts(s3), [[1, 1], [0, 1], [0, 1], [1, 1], [1, 1]]);
   assert.deepEqual(counts(s4), [[1, 3], [2, 12]]);
   assert.deepEqual([s1.percent, s2.percent, s3.percent, s4.percent], [5, 14, 60, 25]);

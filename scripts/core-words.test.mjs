@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
+import { readFileSync } from "node:fs";
+import { dictationCards } from "../public/input-dictation.js";
+import { verifyBankAudio } from "./verify-word-audio.mjs";
 import {
   bank,
   topics,
@@ -49,119 +49,106 @@ test("paper rounds rotate through indexed words in three modes and cite shared s
   assert.deepEqual(selectWords("paper:__proto__", {}, 3, index), []);
 });
 
-test("the expanded word bank retains the original headwords, collocations and course entries", () => {
-  const base = fileURLToPath(new URL("../public/", import.meta.url)),
-    manifest = JSON.parse(readFileSync(path.join(base, "audio/manifest.json")));
-  const head = topics.filter((t) => t.kind === "词头"),
-    phrases = topics.filter((t) => t.kind === "场景表达"),
-    collocations = topics.filter((t) => t.kind === "学术搭配");
-  assert.deepEqual(head.map((t) => t.id), [
-    "evidence", "charts", "environment", "society", "policy", "workplace", "argument", "health",
-    "health-medical", "history", "science", "economy", "media", "psychology", "law", "architecture",
+const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+test("all 2,717 published cards retain their indices, spelling, review identities and original audio routes", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../public/audio/manifest.json", import.meta.url)));
+  const original = bank.slice(0, 2717).map(w => [
+    w.id, w.index, w.term, w.reviewKey, w.reviewKeys, w.url || "/audio/" + manifest[w.term],
   ]);
-  assert.equal(head.flatMap((t) => t.words).length, 192);
-  assert.equal(phrases.length, 26);
-  assert.equal(phrases.flatMap((t) => t.words).length, 936);
-  assert.equal(collocations.length, 12);
-  assert.equal(collocations.flatMap((t) => t.words).length, 120);
-  assert.equal(new Set(topics.map((t) => t.id)).size, topics.length);
-  assert.equal(
-    new Set(bank.map((w) => w.term.toLowerCase())).size,
-    bank.length,
-  );
-  assert.equal(bank.length, 2717);
+  // Fingerprints sampled from the published bank before regrouping the books.
+  assert.equal(digest(original.slice(0, 1089)), "f87fe6bdf98caf6dc4e8c1921fb707bce0799c36451c6e37b6e3042f8eccb817");
+  assert.equal(digest(original.slice(0, 1245)), "a7cb63cff32b41ba9c53f2c4c10cfcdea64d5c74ab9eb0d0784f2ba2196bda26");
+  assert.equal(digest(original), "26321150a0f13b8298e3c315a0ff565edec2ccfe86ae511a2d18dab4a3f25799");
+  assert.equal(topics.length, 106);
+  assert.equal(digest(topics.map(t => t.id)), "62d7720065e4ba4b54c28de715892c02c24fe5e141feb2ea2eddecf3c12ef347");
   assert.equal(byId.size, bank.length);
-  for (const w of bank) {
-    assert.ok(w.reviewKeys.length && w.example && w.gloss, w.term);
-    const file = w.url
-      ? path.join(base, w.url)
-      : path.join(base, "audio", manifest[w.term]);
-    assert.ok(statSync(file).size > 1100, w.term);
+  assert.equal(new Set(bank.map(w => w.term.toLowerCase())).size, bank.length);
+  for (const [i, w] of bank.entries()) {
+    assert.equal(w.index, i);
+    assert.ok(findTopic(w.topic).words.includes(w.id), w.term);
+    assert.equal(findWordByTerm(" " + w.term.toUpperCase() + " "), w);
+    assert.ok(w.reviewKeys.includes(w.reviewKey) && w.gloss && w.example, w.term);
     const choices = optionsFor(w, 39);
     assert.equal(choices.length, 4, w.term);
-    assert.ok(choices.includes(w.gloss));
-    assert.equal(new Set(choices).size, 4);
+    assert.equal(new Set(choices).size, 4, w.term);
+    assert.ok(choices.includes(w.gloss), w.term);
   }
-  for (const [i, topic] of head.entries()) {
-    assert.equal(topic.words.length, 12, topic.id);
-    for (const id of topic.words) {
-      const w = byId.get(id);
-      assert.equal(w.topic, topic.id);
-      assert.ok(w.collocation && w.pos);
-      assert.deepEqual(w.reviewKeys, ["core:" + w.term]);
-      assert.equal(maskedSentence(w).match(/____/g)?.length, 1, w.term);
-      assert.equal(w.example, w.gap.replace("____", w.term));
-      const wav = i < 8;
-      assert.equal(w.url, "/core-audio/" + w.term + (wav ? ".wav" : ".mp3"));
-      if (wav) {
-        const bytes = readFileSync(path.join(base, w.url));
-        assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
-        assert.equal(bytes.toString("ascii", 8, 12), "WAVE");
-      }
+});
+
+test("all six tiers have topic-specific sizes and enough distinct meanings for recall", () => {
+  // Book counts, expected reach of the shortest and longest books, distinct sizes.
+  const ranges = [
+    ["四级夯基", 12, 11, 28, 8], ["词头", 16, 8, 21, 9], ["学术搭配", 12, 10, 19, 7],
+    ["场景表达", 26, 36, 50, 10], ["真题高频", 24, 18, 50, 14], ["题目疑难", 16, 16, 46, 10],
+  ];
+  for (const [kind, count, shortest, longest, variety] of ranges) {
+    const books = topics.filter(t => t.kind === kind);
+    const sizes = books.map(t => t.words.length);
+    assert.equal(books.length, count);
+    assert.ok(Math.min(...sizes) <= shortest && Math.max(...sizes) >= longest, kind + " " + sizes);
+    assert.ok(new Set(sizes).size >= variety, kind + " " + sizes);
+    for (const t of books) {
+      assert.equal(new Set(t.words).size, t.words.length, t.id);
+      assert.ok(new Set(t.words.map(id => byId.get(id).gloss)).size >= 8, t.id);
+      assert.equal(sequence(t.id, selectWords(t.id, {}), {}).length, 9, t.id);
     }
   }
 });
-test("all original bank indices, card IDs, scopes and shared progress keys remain stable", () => {
-  // Compare the identity and ordering fields used to resume a saved practice
-  // session, including multiple review keys on the original shared entries.
-  const oldIdentities = bank.slice(0, 1089).map(({ id, topic, index, reviewKeys }) =>
-    [id, topic, index, ...reviewKeys],
-  );
-  const fingerprint = createHash("sha256").update(JSON.stringify(oldIdentities)).digest("hex");
-  assert.equal(fingerprint, "0a681825b690a75a942f29654e44f0fbd8d0049dd1e6d2cc6c23ba8455b33f1e");
-  const wave11Identities = bank.slice(0, 1245).map(({ id, topic, index, reviewKeys }) =>
-    [id, topic, index, ...reviewKeys],
-  );
-  assert.equal(createHash("sha256").update(JSON.stringify(wave11Identities)).digest("hex"),
-    "44bbe5bf8179776e40112b6791c2148438262650112ec554efc027011b24fc99");
-  const manifest = JSON.parse(readFileSync(new URL("../public/audio/manifest.json", import.meta.url)));
-  const preWave16 = bank.slice(0, 1437).map(({ id, term, topic, index, reviewKeys, url }) =>
-    [id, term, topic, index, reviewKeys, url || "/audio/" + manifest[term]],
-  );
-  assert.equal(createHash("sha256").update(JSON.stringify(preWave16)).digest("hex"),
-    "58bee5fb564ff6a6c8de610dd7d10c3b67eb81873948d1b1c32da3486770c987");
+
+test("academic and scenario books retain every original drill in course order", () => {
+  const drillAudio = createHash("sha256");
+  for (let week = 1; week <= 26; week++) {
+    const cards = Array.from({length: 6}, (_, day) => dictationCards(week, day + 1)).flat();
+    assert.equal(cards.length, 36);
+    assert.deepEqual(findTopic("week-" + week).words.slice(0, 36), cards.map(w => findWordByTerm(w.term).id));
+  }
+  for (let module = 1; module <= 12; module++) {
+    const cards = dictationCards(module + 26);
+    assert.equal(cards.length, 10);
+    assert.deepEqual(findTopic("academic-" + module).words.slice(0, 10), cards.map(w => findWordByTerm(w.term).id));
+    for (const card of cards) drillAudio.update(readFileSync(new URL("../public" + card.url, import.meta.url)));
+  }
+  assert.equal(drillAudio.digest("hex"), "7544ab2b04dda386c68c99d78ef122e61de4fecaaee8b0ffad6d19d98f467382");
+  for (const [week, terms] of [[3, ["route", "platform"]], [7, ["lease", "deposit"]], [11, ["proportion", "decline"]], [18, ["budget", "emission"]]]) {
+    const book = findTopic("week-" + week);
+    for (const term of terms) {
+      const w = findWordByTerm(term);
+      assert.ok(book.words.slice(36).includes(w.id));
+      const review = { [w.reviewKey]: { corePractice: {total: 2} } };
+      assert.ok(selectWords(book.id, review, bank.length).at(-1) === w.id);
+    }
+  }
 });
-test("Wave 16 fixes the book and card order used to resume exam vocabulary practice", () => {
-  const books = topics.filter(t => ["真题高频", "题目疑难"].includes(t.kind));
-  const cards = bank.slice(1437, 2717);
-  assert.equal(books.length, 40);
-  assert.ok(books.every(t => t.words.length === 32));
-  assert.deepEqual(books.flatMap(t => t.words), cards.map(w => w.id));
-  const identities = cards.map(w => [w.id, w.topic, w.index, w.reviewKeys, w.url]);
-  assert.equal(createHash("sha256").update(JSON.stringify(identities)).digest("hex"),
-    "d1f46ed08cd324cc19ba368656a9783ba9369a377c191b881fb351245128de5c");
-});
-test("12 CET4 books append 16 unique headwords each with their own review and audio routes", async () => {
-  const cet4 = topics.filter((t) => t.kind === "四级夯基");
-  assert.deepEqual(cet4.map((t) => t.id), [
-    "cet4-campus", "cet4-daily", "cet4-people", "cet4-lifestyle", "cet4-travel", "cet4-shopping",
-    "cet4-career", "cet4-digital", "cet4-nature", "cet4-opinion", "cet4-action", "cet4-connectors",
-  ]);
-  assert.deepEqual(cet4.flatMap((t) => t.words), bank.slice(1245, 1437).map((w) => w.id));
-  for (const [i, t] of cet4.entries()) {
-    assert.equal(t.words.length, 16, t.id);
-    assert.equal(sequence(t.id, selectWords(t.id, {}), {}).length, 9);
-    for (const [j, id] of t.words.entries()) {
-      const w = byId.get(id);
-      assert.equal(w.index, 1245 + i * 16 + j);
-      assert.equal(w.topic, t.id);
-      assert.match(w.term, /^[a-z]+$/);
-      assert.equal(w.id, "w-" + w.term);
-      assert.deepEqual(w.reviewKeys, ["core:" + w.term]);
-      assert.equal(findWordByTerm(" " + w.term.toUpperCase() + " "), w);
-      assert.ok(w.pos && w.gloss && w.collocation, w.term);
-      assert.equal(w.gap.match(/____/g)?.length, 1, w.term);
-      const headword = new RegExp("\\b" + w.term + "\\b", "i");
-      assert.match(w.collocation, headword);
-      assert.doesNotMatch(w.gap, headword, "The recall prompt reveals " + w.term);
-      assert.equal(maskedSentence(w), w.gap);
-      assert.equal(w.example, w.gap.replace("____", w.term));
-      assert.equal(await audioUrl(w), "/cet4-audio/" + w.term + ".mp3");
-      for (const mode of ["recall", "audio"]) assert.ok(checkAnswer(w, mode, w.term, 1).right);
+
+test("headwords and new collocations have distinct definitions, masked cues and playable audio", async () => {
+  const index = JSON.parse(readFileSync(new URL("../public/exam-word-index.json", import.meta.url)));
+  for (const w of bank.filter(w => w.url?.startsWith("/cet4-audio/") || w.url?.startsWith("/core-audio/") || w.index >= 2717)) {
+    assert.ok(w.pos && w.collocation, w.term);
+    assert.deepEqual(w.reviewKeys, ["core:" + w.term]);
+    const headword = new RegExp("\\b" + w.term + "\\b", "i");
+    assert.match(w.collocation, headword);
+    assert.doesNotMatch(w.gap, headword, w.term);
+    assert.deepEqual(w.gap.match(/_+/g), ["____"], w.term);
+    assert.match(w.gap, /[.!?]$/, w.term);
+    assert.equal(maskedSentence(w), w.gap);
+    assert.equal(w.example, w.gap.replace("____", w.term));
+    assert.ok(checkAnswer(w, "recall", w.term, 1).right);
+    assert.ok(checkAnswer(w, "audio", w.term, 1).right);
+    if (w.index >= 2717) {
+      assert.match(w.term, /^[a-z]+(?:[ -][a-z]+)*$/);
+      assert.ok(index.words[w.id]?.examCount >= 1, w.term + " lacks a Cambridge occurrence");
+      assert.match(await audioUrl(w), /\.mp3$/);
+      assert.equal(findTopic(w.topic).words.filter(id => byId.get(id).gloss === w.gloss).length, 1, w.term);
     }
   }
   assert.ok(checkAnswer(findWordByTerm("neighbour"), "audio", "neighbor", 1).right);
+  const audio = await verifyBankAudio();
+  assert.equal(audio.files, bank.length);
+  assert.equal(audio.wav, 96);
+  assert.equal(audio.legacy64, 60);
 });
+
 test("active recall, close spelling distinctions, due times and missing dimensions drive selection", () => {
   const sample = byId.get(findTopic("evidence").words[0]),
     ids = selectWords("evidence", {});

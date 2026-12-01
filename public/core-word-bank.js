@@ -1,6 +1,9 @@
 import { headwordTopics, legacyHeadwordTopicCount } from "./core-headwords.js";
 import { cet4Topics } from "./cet4-words.js";
-import { examVocabTopics } from "./exam-vocab.js";
+import { examVocabTopics, publishedExamVocabTopics } from "./exam-vocab.js";
+import { foundationMoves, foundationAdditions } from "./foundation-vocabulary.js";
+import { academicAdditions } from "./academic-collocations-extra.js";
+import { courseWordLinks } from "./course-word-links.js";
 import { dictationCards, dictationVerdict } from "./input-dictation.js";
 import { weekTitles } from "./curriculum.js";
 import { lexisModules } from "./input-lexis.js";
@@ -21,45 +24,36 @@ export const topics = [],
   byId = new Map();
 const canonical = new Map();
 const norm = (t) => t.toLowerCase().trim().replace(/\s+/g, " ");
-function append(id, title, kind, focus, terms) {
-  const words = [];
-  for (const data of terms) {
-    let c = canonical.get(norm(data.term));
-    if (!c) {
-      c = {
-        ...data,
-        id:
-          "w-" +
-          data.term
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/-$/, ""),
-        topic: id,
-        index: bank.length,
-        reviewKeys: [],
-      };
-      if (byId.has(c.id)) throw Error("Duplicate word identifier " + c.id);
-      bank.push(c);
-      byId.set(c.id, c);
-      canonical.set(norm(c.term), c);
-    }
-    if (!c.reviewKeys.includes(data.reviewKey))
-      c.reviewKeys.push(data.reviewKey);
-    if (!words.includes(c.id)) words.push(c.id);
+export const findTopic = (id) => topics.find((t) => t.id === id);
+export const findWordByTerm = (term) => canonical.get(norm(term));
+
+function registerWord(topic, data) {
+  let word = findWordByTerm(data.term);
+  if (!word) {
+    const id = "w-" + norm(data.term).replace(/[^a-z0-9]+/g, "-").replace(/-$/, "");
+    if (byId.has(id)) throw Error("Duplicate word identifier " + id);
+    word = { ...data, id, topic, index: bank.length, reviewKeys: [] };
+    bank.push(word);
+    byId.set(id, word);
+    canonical.set(norm(word.term), word);
   }
+  if (!word.reviewKeys.includes(data.reviewKey)) word.reviewKeys.push(data.reviewKey);
+  return word;
+}
+function append(id, title, kind, focus, terms) {
+  const words = [...new Set(terms.map(data => registerWord(id, data).id))];
   topics.push({ id, title, kind, focus, words });
 }
-function appendHeadwords(t, extension, kind = "词头", audioDirectory = "core-audio") {
+function headwordData(w, directory) {
+  return { ...w, reviewKey: "core:" + w.term, url: w.url || "/" + directory + "/" + w.term + ".mp3" };
+}
+function appendHeadwords(t, kind = "词头", audioDirectory = "core-audio") {
   append(
     t.id,
     t.title,
     kind,
     t.focus,
-    t.rows.map((w) => ({
-      ...w,
-      reviewKey: "core:" + w.term,
-      url: "/" + audioDirectory + "/" + w.term + extension,
-    })),
+    t.rows.map(w => headwordData(w, audioDirectory)),
   );
 }
 function appendAcademic(t, i) {
@@ -76,7 +70,7 @@ function appendAcademic(t, i) {
 // after the original headwords, academic modules and 26 weeks of course words.
 const legacyAcademicCount = 6;
 for (const t of headwordTopics.slice(0, legacyHeadwordTopicCount))
-  appendHeadwords(t, ".wav");
+  appendHeadwords(t);
 lexisModules.slice(0, legacyAcademicCount).forEach(appendAcademic);
 for (const [i, title] of weekTitles.entries())
   append(
@@ -87,13 +81,39 @@ for (const [i, title] of weekTitles.entries())
     Array.from({ length: 6 }, (_, j) => dictationCards(i + 1, j + 1)).flat(),
   );
 for (const t of headwordTopics.slice(legacyHeadwordTopicCount))
-  appendHeadwords(t, ".mp3");
+  appendHeadwords(t);
 for (let i = legacyAcademicCount; i < lexisModules.length; i++)
   appendAcademic(lexisModules[i], i);
 for (const t of cet4Topics)
-  appendHeadwords(t, ".mp3", "四级夯基", "cet4-audio");
-for (const t of examVocabTopics)
-  appendHeadwords(t, ".mp3", t.kind, "exam-vocab-audio");
+  appendHeadwords(t, "四级夯基", "cet4-audio");
+for (const t of publishedExamVocabTopics)
+  appendHeadwords(t, t.kind, "exam-vocab-audio");
+
+// All published indices and review aliases have now been registered. A book
+// can change its membership without renumbering cards or migrating saved runs.
+for (const [term, destination] of Object.entries(foundationMoves)) {
+  const word = findWordByTerm(term);
+  const old = findTopic(word.topic);
+  old.words = old.words.filter(id => id !== word.id);
+  word.topic = destination;
+  findTopic(destination).words.push(word.id);
+}
+for (const { id, rows } of [...foundationAdditions, ...academicAdditions]) {
+  const topic = findTopic(id);
+  for (const row of rows) topic.words.push(registerWord(id, { ...row, reviewKey: "core:" + row.term }).id);
+}
+for (const { id, rows } of examVocabTopics) {
+  findTopic(id).words = rows.map(row => {
+    const word = findWordByTerm(row.term) || registerWord(id, headwordData(row, "exam-vocab-audio"));
+    word.topic = id;
+    return word.id;
+  });
+}
+for (const [id, terms] of Object.entries(courseWordLinks)) {
+  const topic = findTopic(id);
+  const supportingIds = terms.split(" ").map(term => findWordByTerm(term).id);
+  topic.words = [...new Set([...topic.words, ...supportingIds])];
+}
 
 const countTopicWords = (...kinds) =>
   new Set(topics.filter(t => kinds.includes(t.kind)).flatMap(t => t.words)).size;
@@ -104,8 +124,6 @@ export const wordBankCounts = {
   difficult: countTopicWords("题目疑难"),
   headwords: countTopicWords("词头", "四级夯基", "真题高频", "题目疑难"),
 };
-export const findTopic = (id) => topics.find((t) => t.id === id);
-export const findWordByTerm = (term) => canonical.get(norm(term));
 
 export async function audioUrl(word) {
   if (word.url) return word.url;

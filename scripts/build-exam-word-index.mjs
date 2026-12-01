@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { bank } from "../public/core-word-bank.js";
 import { skills, paperRoute } from "../public/real-exams-index.js";
+import { answerVariants } from "../public/real-exams-grader.js";
 import { readingSets } from "../public/reading-lab.js";
 import { listeningSets } from "../public/input-listening.js";
 import { canonicalInputUnit } from "../public/input-routes.js";
@@ -18,6 +19,8 @@ const directory = new URL("../public/real-exams/", import.meta.url);
 const json = async name => JSON.parse(await readFile(new URL(name, directory), "utf8"));
 const texts = (...values) => values.flat(Infinity).filter(v => typeof v === "string" && /[a-z]/i.test(v));
 const dedup = values => [...new Set(values)];
+const exerciseKeys = questions => texts(questions.map(q => [q.answer, q.alternatives]))
+  .filter(answer => !/^(?:TRUE|FALSE|YES|NO|NOT GIVEN|[A-Z]|x{0,3}(?:ix|iv|v?i{0,3}))$/i.test(answer.trim()));
 
 // Mirrored form controls replace printed question numbers with blanks and flatten line breaks.
 const comparisonText = text => " " + (text.toLowerCase().match(/[a-z]+/g) || []).join(" ") + " ";
@@ -53,14 +56,14 @@ function localSources() {
     ]);
     add("reading/" + set.id, "阅读训练 #" + (i + 1), "exercise",
       [set.title, set.paragraphs.map(p => p.text), questions, set.ted?.keyExpressions.map(e => e.en)], true,
-      texts(set.groups.filter(g => g.type === "text").flatMap(g => g.questions.map(q => [q.answer, q.alternatives]))));
+      exerciseKeys(set.groups.flatMap(g => g.questions)));
   }
   for (const [i, set] of listeningSets.entries()) {
     const questions = set.questions.map(q => [q.prompt, q.options || q.answer, q.alternatives]);
     add("listening/" + canonicalInputUnit("listening", i),
       (set.collection === "ted" ? "TED 精听 #" : "听力训练 #") + (i + 1), "exercise",
       [set.turns.map(([, speech]) => speech), questions, set.ted?.vocab.map(item => item.term)], true,
-      texts(set.questions.filter(q => q.kind === "gap").map(q => [q.answer, q.alternatives])));
+      exerciseKeys(set.questions));
   }
   for (const s of sentences) {
     add("sentences/read/" + s.id, "长难句 " + s.id, "sentence",
@@ -104,11 +107,13 @@ export async function loadSources() {
         const groups = paper && reverse ? questionCopies(paper) : [];
         // Some matching questions use real words. Exclude answer codes
         // (single letters, uppercase initials, Roman numerals and verdicts).
-        const answers = (paper?.questions || []).filter(q => q.type === "fill" ||
-          (q.type === "matching" && /[a-z]{2}/.test(q.answer) && !/^[ivxlcdm /]+$/.test(q.answer))).map(q => q.answer);
+        const answerGroups = (paper?.questions || []).filter(q => q.type === "fill" ||
+          (q.type === "matching" && /[a-z]{2}/.test(q.answer) && !/^[ivxlcdm /]+$/.test(q.answer)))
+          .map(q => answerVariants(q.answer));
         sources.push({ route: paperRoute(book, test.number, skill),
           label: `剑 ${book.number}${book.category} T${test.number} ${skills[skill]}`,
-          kind: "real-exam", exam: true, reverse, body: fields, groups, texts: [...fields, ...groups.flat(2)], answers });
+          kind: "real-exam", exam: true, reverse, body: fields, groups, texts: [...fields, ...groups.flat(2)],
+          answerGroups, answers: answerGroups.flat() });
       }
     }
   }
@@ -136,16 +141,29 @@ function sourcePriority(word, source) {
   if (/^exam-trap/.test(word.topic)) return Number(source.exam);
   return 0;
 }
-function paperRank(word, isAnswer) {
-  if (isAnswer) return 5;
-  if (word.tier === "advanced" || word.tier === "trap") return 4;
-  if (word.tier === "high-freq" || word.tier === "answer-key") return 3;
-  if (word.pos && !word.topic.startsWith("cet4-")) return 2;
-  return word.pos ? 1 : 0;
+function selectPaperWords(counts, answerIds, vocabulary, documentFrequency, paperCount) {
+  const ranked = [...counts].map(([id, { total }]) => {
+    const word = vocabulary.get(id);
+    // Repetition in this paper and rarity across the other papers both make
+    // a term worth studying. Damp raw frequency so long transcripts do not dominate.
+    const rarity = 1 + Math.log((1 + paperCount) / (1 + documentFrequency.get(id)));
+    const salience = Math.log2(1 + total) * rarity;
+    const difficult = word.tier === "advanced" || word.tier === "trap";
+    return { id, word, answer: answerIds.has(id), salience, difficult };
+  });
+  const examTerms = ranked.filter(row => row.word.tier).length;
+  // A short review samples 9% of ordinary matches and 15% of exam-tier
+  // matches. Every attested answer is retained even beyond the review budget.
+  const studySize = Math.min(44, Math.max(10, Math.round((counts.size - examTerms) * 0.09 + examTerms * 0.15)));
+  ranked.sort((a, b) => Number(b.answer) - Number(a.answer) ||
+    Number(!!b.word.tier) - Number(!!a.word.tier) ||
+    b.salience - a.salience || Number(b.difficult) - Number(a.difficult) || a.word.index - b.word.index);
+  return ranked.slice(0, Math.max(studySize, answerIds.size)).map(row => row.id);
 }
 
 export function buildIndex(vocabulary, sources) {
   const words = {}, paperWords = {}, paperAnswers = {};
+  const papers = [], documentFrequency = new Map();
   const vocabularyById = new Map(vocabulary.map(w => [w.id, w]));
   const match = buildMatcher(vocabulary);
   for (const {id} of vocabulary) words[id] = { total: 0, examCount: 0, answerCount: 0, refs: [] };
@@ -169,7 +187,20 @@ export function buildIndex(vocabulary, sources) {
       }
       for (const [id, n] of best) record(id, false, n);
     }
-    for (const text of source.answers) match(text, id => record(id, true));
+    // Optional parts and alternate spellings are valid answers to one question.
+    // Credit each headword once for that question, regardless of variant count.
+    for (const variants of source.answerGroups || source.answers.map(text => [text])) {
+      const inQuestion = new Set();
+      for (const text of variants) match(text, id => inQuestion.add(id));
+      for (const id of inQuestion) record(id, true);
+    }
+    const answerIds = new Set([...counts].filter(([, count]) => count.answers).map(([id]) => id));
+    for (const text of source.exerciseAnswers || []) match(text, id => {
+      answerIds.add(id);
+      // Exercise keys usually already occur in the displayed question. Include
+      // answer-only alternatives without crediting them as official Cambridge keys.
+      if (!counts.has(id)) record(id, false);
+    });
     for (const [id, count] of counts) {
       const entry = words[id];
       entry.total += count.total;
@@ -178,27 +209,13 @@ export function buildIndex(vocabulary, sources) {
       entry.refs.push({ source, count, priority: sourcePriority(vocabularyById.get(id), source) });
     }
     if (source.reverse) {
-      // Local fill-in answers are already in the exercise text. They identify a
-      // review badge without increasing occurrence totals or official exam-key counts.
-      const answerIds = new Set([...counts].filter(([, count]) => count.answers).map(([id]) => id));
-      for (const text of source.exerciseAnswers || []) match(text, id => answerIds.add(id));
-      const ranked = [...counts].sort(([a, ca], [b, cb]) =>
-        paperRank(vocabularyById.get(b), answerIds.has(b)) - paperRank(vocabularyById.get(a), answerIds.has(a)) ||
-        cb.answers - ca.answers || cb.total - ca.total || vocabularyById.get(a).index - vocabularyById.get(b).index)
-        .map(([id]) => id);
-      // Keep both study filters useful on papers with many official fill-in keys.
-      const reserved = new Set();
-      for (const tiers of [["high-freq", "answer-key"], ["advanced", "trap"]]) {
-        for (const id of ranked.filter(id => tiers.includes(vocabularyById.get(id).tier)).slice(0, 3)) reserved.add(id);
-      }
-      for (const id of ranked) {
-        if (reserved.size >= 24) break;
-        reserved.add(id);
-      }
-      const selected = ranked.filter(id => reserved.has(id));
-      paperWords[source.route] = selected;
-      paperAnswers[source.route] = selected.filter(id => answerIds.has(id));
+      papers.push({ route: source.route, counts, answerIds });
+      for (const id of counts.keys()) documentFrequency.set(id, (documentFrequency.get(id) || 0) + 1);
     }
+  }
+  for (const { route, counts, answerIds } of papers) {
+    paperWords[route] = selectPaperWords(counts, answerIds, vocabularyById, documentFrequency, papers.length);
+    paperAnswers[route] = paperWords[route].filter(id => answerIds.has(id));
   }
   for (const entry of Object.values(words)) {
     entry.refs = entry.refs.sort((a, b) => b.priority - a.priority || Number(!!b.count.answers) - Number(!!a.count.answers) ||

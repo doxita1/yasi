@@ -94,7 +94,7 @@ cost|v.|（商品）售价为|cost ten pounds|These two notebooks ____ five poun
 discount|n.|折扣|a student discount|Show your student card to get a ten percent ____.
 sale|n.|特价销售|in the sale|This coat was half its usual price in the winter ____.
 receipt|n.|收据；购物小票|keep the receipt|Keep the ____ as proof that you paid for the bag.
-cashier|n.|收银员|a supermarket cashier|The ____ scanned my groceries and told me the total.
+cashier|n.|收银员|a supermarket cashier|At weekends she works as a ____ at the supermarket, taking payments at the till.
 customer|n.|顾客|a regular customer|As a regular ____, I buy my bread here every morning.
 size|n.|尺码|the right size|These shoes are too small. Do you have a larger ____?
 cheap|adj.|便宜的|a cheap ticket|We found a ____ ticket that cost only three pounds.
@@ -203,7 +203,7 @@ against|prep.|倚靠着|lean against a wall|She put her bike ____ the wall to ke
 instead|adv.|作为替代；改为|take the bus instead|The train was cancelled, so we took a bus ____.
 already|adv.|已经|have already finished|I have ____ sent the email, so there is no need to send it again.
 still|adv.|仍然|still waiting|The bus was due ten minutes ago, and we are ____ waiting.
-almost|adv.|几乎；差不多|almost full|Only one seat is free, so the bus is ____ full.`],
+almost|adv.|几乎；差不多|almost noon|The clock showed eleven fifty-five, so it was ____ noon.`],
 ].map(([id, title, focus, raw]) => ({
   id,
   title,
