@@ -13,6 +13,7 @@ import {
   checkAnswer,
   maskedSentence,
   selectWords,
+  wordApplications,
   sequence,
   audioUrl,
   seenLegacy,
@@ -49,8 +50,10 @@ function examBookNote(topic, words) {
 const bankSummary = () =>
   `${wordBankCounts.words.toLocaleString("zh-CN")} 词 / ${wordBankCounts.books} 本词书，含真题高频 ${wordBankCounts.frequent} 词、题目疑难 ${wordBankCounts.difficult} 词。`;
 const day = 86400000;
-const routeFor = (scope) =>
-  scope.startsWith("w-") ? "words/card/" + scope : "words/" + scope + "/train";
+function routeFor(scope) {
+  if (scope.startsWith("paper:")) return "words/paper/" + encodeURIComponent(scope.slice("paper:".length));
+  return scope.startsWith("w-") ? "words/card/" + scope : "words/" + scope + "/train";
+}
 const routeLink = (route, text, cls = "btn") =>
   '<a class="' + cls + '" href="#/' + esc(route) + '">' + esc(text) + "</a>";
 const records = () =>
@@ -110,6 +113,7 @@ function evidenceMarkup(entry) {
     ${sourceLinks(entry)}</aside>`;
 }
 function routeName(scope) {
+  if (scope.startsWith("paper:")) return "本卷重点词专项训练";
   return (
     findTopic(scope)?.title ||
     { errors: "单词错题重练", due: "到期词复习" }[scope] ||
@@ -157,8 +161,15 @@ export function mountCoreWords(
     wordSort = "default",
     errorFilter = "open";
   let examIndex, indexRequest;
-  const scope = unit === "card" ? view : unit;
+  let paperKey = "";
+  if (unit === "paper") {
+    try { paperKey = decodeURIComponent(view); } catch { /* Show the unavailable-paper state. */ }
+  }
+  const scope = unit === "paper" ? "paper:" + paperKey : unit === "card" ? view : unit;
+  const backToPaper = () => Object.hasOwn(examIndex?.paperWords || {}, paperKey)
+    ? routeLink(paperKey, "← 返回原卷", "miniAction") : "";
   const training =
+    unit === "paper" ||
     (unit === "card" && byId.has(view)) ||
     (view === "train" &&
       (!!findTopic(unit) || ["errors", "due"].includes(unit)));
@@ -182,8 +193,11 @@ export function mountCoreWords(
         for (const target of container.querySelectorAll("[data-word-evidence]")) {
           target.innerHTML = evidenceMarkup(index.words[target.dataset.wordEvidence]);
         }
+        const applications = q("[data-word-applications]");
+        if (applications) applications.innerHTML = applicationLinks();
       }
     });
+    return indexRequest;
   }
   function wordEvidence(w) {
     if (examIndex === undefined) requestIndex();
@@ -201,7 +215,7 @@ export function mountCoreWords(
   }
   function start() {
     const review = getReview(),
-      ids = selectWords(scope, review);
+      ids = selectWords(scope, review, 3, examIndex);
     const questions = sequence(scope, ids, review);
     if (!questions.length) {
       run = null;
@@ -434,22 +448,31 @@ export function mountCoreWords(
     catalogue();
     if (!errors) requestIndex();
   }
+  function applicationLinks() {
+    const links = wordApplications(run.ids, examIndex, paperKey);
+    if (!links.length) return '<p class="pageNote">本组词暂未收录对应的题目出处。</p>';
+    return '<h3>趁热打铁 · 在真实题目中检验刚背的词</h3><div class="cw-application-list">' +
+      links.map(({route, label, terms, direct}) => '<a href="#/' + esc(route) + '"><b>' + esc(label) +
+        ' →</b><small>' + (direct ? '本组词' : '关联词') + ' · ' + esc(terms.join(" / ")) + '</small></a>').join("") + "</div>";
+  }
   function trainingPanel() {
     if (!run) {
       container.innerHTML =
         pageHead(
           "WORD PRACTICE",
           routeName(scope),
-          scope === "due"
+          unit === "paper" ? examIndex ? "没有找到这份试卷的重点词。" : "词表暂时无法读取，请重试。"
+            : scope === "due"
             ? "当前没有到期词条。新练的词会按实际作答时间加入复习。"
             : "目前没有待订正的词条。",
-        ) + routeLink("words", "选择一个话题", "btn green");
+        ) + (unit === "paper" && !examIndex ? button("retry-paper", "重新载入词表") : "") +
+        routeLink("words", "选择一个话题", "btn green");
       return;
     }
     if (run.completed) {
       container.innerHTML =
         pageHead("WORD PRACTICE", "本组完成", routeName(scope)) +
-        '<section class="panel panelBody cw-result"><span class="eyebrow">首次作答</span><h2>' +
+        '<section class="panel panelBody cw-result cw-complete"><span class="eyebrow">首次作答</span><h2>' +
         run.correct +
         " / " +
         run.graded +
@@ -479,9 +502,10 @@ export function mountCoreWords(
           .join("") +
         '<div class="cw-bar">' +
         button("another", "再练一组", "btn green") +
+        backToPaper() +
         routeLink("words/errors", "查看单词错题本") +
         routeLink("words", "全部话题", "miniAction") +
-        "</div></section>";
+        '</div><section class="cw-applications" aria-label="学以致用" data-word-applications>' + applicationLinks() + "</section></section>";
       return;
     }
     const step = run.questions[run.index],
@@ -580,6 +604,7 @@ export function mountCoreWords(
       : "";
     container.innerHTML =
       '<div class="cw-bar">' +
+      backToPaper() +
       routeLink("words", "← 核心词汇", "miniAction") +
       routeLink("words/errors", "单词错题本", "miniAction") +
       "</div>" +
@@ -760,6 +785,10 @@ export function mountCoreWords(
       return;
     }
     switch (b.dataset.cw) {
+      case "retry-paper":
+        indexRequest = undefined;
+        void enterPaperPractice();
+        break;
       case "more":
         listLimit += 24;
         catalogue();
@@ -825,11 +854,21 @@ export function mountCoreWords(
   container.addEventListener("change", change);
   container.addEventListener("click", click);
   container.addEventListener("submit", form);
-  if (training) {
+  function enterTraining() {
     const item = records().find(([, r]) => r.scope === scope && !r.completed);
     if (item) [attemptKey, run] = item;
     else start();
     trainingPanel();
+  }
+  async function enterPaperPractice() {
+    container.innerHTML = pageHead("WORD PRACTICE", routeName(scope), "正在读取本卷重点词…");
+    await requestIndex();
+    if (active) enterTraining();
+  }
+  if (unit === "paper") {
+    void enterPaperPractice();
+  } else if (training) {
+    enterTraining();
   } else if (["errors", "all"].includes(unit)) openCatalogue();
   else home();
   return () => {

@@ -320,10 +320,7 @@ export async function verifyReadingFlow(p, m, base) {
   else await testContexts(browser, mobileBrowser, url.origin);
 }
 
-if (
-  process.argv[1] &&
-  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
-) {
+export async function runBrowserVerification(verify) {
   const { chromium } = await import("playwright-core");
   const executablePath =
     process.env.BROWSER_PATH ||
@@ -346,11 +343,16 @@ if (
     ...(executablePath ? { executablePath } : {}),
   });
   try {
-    await withIsolatedPreview((base) => testContexts(browser, browser, base));
-    console.log(
-      "PASS · reading diagnostic, two-device resume, mobile reader, marking, evidence, word limit, retries and history",
-    );
+    await withIsolatedPreview(base => verify(browser, base));
   } finally {
     await browser.close();
   }
+}
+
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
+  await runBrowserVerification((browser, base) => testContexts(browser, browser, base));
+  console.log("PASS · reading diagnostic, two-device resume, mobile reader, marking, evidence, word limit, retries and history");
 }

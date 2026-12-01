@@ -1,3 +1,5 @@
+import { renderStudyLinks, vocabRanges } from "./study-links.js";
+import { byId, findWordByTerm } from "./core-word-bank.js";
 import { esc, icon } from "./icons.js";
 import { rootFamilies, sentencePatterns, sentences, syntaxRoles } from "./sentence-data.js";
 import { getAccountScope, getDraft, getState, saveAttempt, saveDraft, saveReview } from "./sync.js";
@@ -153,6 +155,8 @@ function sentenceSheet(s, view) {
       </div>
     </section>
     <section class="studio-section" data-ss-vocab><h3>词汇与构词</h3>
+      <div class="ss-bank-chips">${[...new Set([...s.words.map(w => findWordByTerm(w.term)?.id), ...vocabRanges(s.text).map(hit => hit.id)].filter(Boolean))].slice(0,8)
+        .map(id => `<a href="#/words/card/${esc(id)}" lang="en">${esc(byId.get(id).term)}</a>`).join("")}</div>
       <div class="ss-words">${s.words.map((w, i) => `<div class="ss-word"><div>
         <b lang="en">${esc(w.term)}</b> <span>${esc(w.meaning)}</span>
         <p class="studio-note">${esc(w.root)}</p></div>
@@ -202,6 +206,9 @@ export function mountSentenceStudio(container, { section, item } = {}) {
     ${isRoot ? "" : browsePanel(view)}
     ${selection ? `<div class="studio-layout">${library(!isRoot, selection, bank, link)}${isRoot ? rootSheet(selection) : sentenceSheet(selection, view)}</div>`
       : `<div class="studio-sheet ss-empty"><h2>当前组合暂无例句</h2><a href="${topicLink("all")}">查看全部长难句 ${icon("arrow", 15)}</a></div>`}</div>`;
+  if (!isRoot && selection) container.insertAdjacentHTML("beforeend", renderStudyLinks({
+    page: "sentences", pattern: selection.pattern, text: selection.topic + " " + selection.text,
+  }));
   function filterReadings() {
     const topic = select("[data-ss-topic]").value, level = select("[data-ss-level]").value;
     const matches = s => (!topic || s.topic === topic) && (!level || s.level === level);

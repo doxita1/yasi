@@ -926,19 +926,18 @@ export async function handleApi(request, env) {
       await env.BUCKET.head("_health/empty");
       return json({ ready: true });
     }
-    if (path === "/api/session") {
-      requireMethod(method, ["GET"]);
-      if (!hostUser) return json({ authenticated: false });
-    }
+    if (path === "/api/session") requireMethod(method, ["GET"]);
     if (path === "/api/notifications/dispatch")
       return await handleNotificationDispatch(request, env);
-    if (!hostUser || hostUser.startsWith("local:")) fail(401, "sign_in_required");
-    if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
-    if (!env.DB) fail(503, "database_unavailable");
+    if (hostUser?.startsWith("local:")) fail(401, "sign_in_required");
     const accountRoute = path === "/api/accounts" || path.startsWith("/api/accounts/");
     const context = await resolveAccountContext(request, env, hostUser, path === "/api/session" || accountRoute);
-    if (path === "/api/session") return accountResponse(context);
+    if (path === "/api/session") return context.activeOwner ? accountResponse(context) : json({ authenticated: false });
     const user = context.activeOwner;
+    const credentialRoute = method === "POST" && (path === "/api/accounts/register" || path === "/api/accounts/login");
+    if (!user && !credentialRoute) fail(401, "sign_in_required");
+    if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
+    if (!env.DB) fail(503, "database_unavailable");
     const expectedOwner = request.headers.get("X-Yasi-Account");
     if (path !== "/api/accounts" && expectedOwner !== null && expectedOwner !== user)
       fail(409, "account_changed");

@@ -32,7 +32,7 @@ const kindLabels = { chart: "图表", map: "地图", process: "流程", letter: 
 const normalize = (value) => value.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'")
   .trim().toLowerCase().replace(/\s+/g, " ");
 
-export function buildStudyIndex({ includeWordBooks = false } = {}) {
+export function buildStudyIndex({ includeWordBooks = false, includeTranscripts = false } = {}) {
   const index = [];
   function add(section, unit, title, detail, extra = "") {
     index.push({
@@ -61,6 +61,13 @@ export function buildStudyIndex({ includeWordBooks = false } = {}) {
   }
   for (const r of readingSets) addPassage("reading", r.id, r, r.track);
   listeningSets.forEach((s, i) => addPassage("listening", canonicalInputUnit("listening", i), s, "Part " + s.part + " " + s.id));
+  if (includeTranscripts) listeningSets.forEach((s, i) => {
+    const unit = canonicalInputUnit("listening", i);
+    const title = "听力原文复盘 · " + s.title;
+    const detail = s.ted?.talkTitle || s.subtitle;
+    index.push({ section: "listening", title, detail, href: "#/transcript/listening/" + unit,
+      name: normalize(title), terms: normalize([title, detail, s.id, "Audioscript transcript 听力原文复盘页"].join(" ")) });
+  });
   lexisModules.forEach((s, i) => add("lexis", canonicalInputUnit("lexis", i), s.title, s.focus,
     s.terms.map((t) => t.term + " " + t.gloss).join(" ")));
   for (const lesson of cet4GrammarUnits)
@@ -202,7 +209,7 @@ function bindSearch(root, dialog) {
   }
   function open() {
     if (dialog.open) { input.focus(); return; }
-    index ??= buildStudyIndex({ includeWordBooks: true });
+    index ??= buildStudyIndex({ includeWordBooks: true, includeTranscripts: true });
     shortcuts ??= Object.entries(sections).map(([section, [title]]) => ({
       section, title, href: "#/" + section, detail: index.filter((e) => e.section === section && e.href !== "#/" + section).length + " 项内容",
     }));
@@ -215,6 +222,12 @@ function bindSearch(root, dialog) {
       }
       add("剑雅真题库", "阅读、听力、写作、口语", "");
       for (const book of library.books) for (const test of book.tests) {
+        if (test.counts.listening || test.readOnly?.listening) {
+          const title = `剑${book.number} ${book.category} · Test ${test.number} · 听力原文复盘`;
+          entries.push({ section: "pastpapers", title, detail: book.title + " · Audioscript",
+            href: `#/transcript/pastpapers/${book.id}/${test.number}`, name: normalize(title),
+            terms: normalize([title, book.title, book.id, "Cambridge IELTS Audioscript transcript 听力原文复盘页"].join(" ")) });
+        }
         for (const [skill, label] of Object.entries({listening:"听力",reading:"阅读",writing:"写作",speaking:"口语"})) {
           if (test.counts[skill] || test.readOnly?.[skill]) add("剑" + book.number + " " + book.category + " · Test " + test.number + " · " + label,
             book.title + " · " + (test.counts[skill] ? test.counts[skill] + " 题" : "查阅原卷"), "/" + book.id + "/" + test.number + "/" + skill,

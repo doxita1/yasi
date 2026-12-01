@@ -17,6 +17,21 @@ const filters = [
   ["frequent", "真题高频", isHighFrequencyWord],
 ];
 const savedWord = (word, review) => word.reviewKeys.some(key => review[key] && inNotebook(review[key]));
+export const savedPaperWord = word => savedWord(word, getState().review);
+
+export function savePaperWord(word, paperKey, title) {
+  if (savedPaperWord(word)) return;
+  // Enrol an existing dictation or lexis row without overwriting its history.
+  const previous = word.reviewKeys.find(key => getState().review[key]);
+  saveReview(previous || word.reviewKey, {
+    savedPaperWord: paperKey,
+    ...(!previous && {
+      word: word.term, meaning: word.gloss, example: word.example,
+      blockId: "vocab", topic: title, category: "本卷词表",
+      due: new Date().toISOString(),
+    }),
+  });
+}
 
 export function mountExamVocabDrawer(host, { paperKey, title, isSubmitted = false, beforePlay }) {
   host.innerHTML = `<details class="ev-drawer" data-exam-vocab-drawer>
@@ -25,6 +40,7 @@ export function mountExamVocabDrawer(host, { paperKey, title, isSubmitted = fals
       <span class="ev-hint">展开预习 / 复盘</span><span class="ev-chevron">${icon("down", 16)}</span>
     </summary>
     <div class="ev-body"><div class="ev-toolbar">
+      <a class="btn green ev-practice" href="#/words/paper/${esc(encodeURIComponent(paperKey))}">专项练本卷重点词 →</a>
       <div class="ev-filters" role="group" aria-label="本卷词表筛选">${filters.map(([key, label]) =>
         `<button type="button" data-vocab-filter="${key}" aria-pressed="${key === "all"}">${label}</button>`).join("")}</div>
       <span class="ev-note" data-vocab-note></span>
@@ -151,18 +167,8 @@ export function mountExamVocabDrawer(host, { paperKey, title, isSubmitted = fals
     const word = byId.get(button.closest("[data-vocab-card]")?.dataset.vocabCard);
     if (!word) return;
     if (button.hasAttribute("data-vocab-play")) void play(word, button);
-    if (button.hasAttribute("data-vocab-save") && !savedWord(word, getState().review)) {
-      // Earlier dictation and lexis attempts can already own an alias for this
-      // word. Enrol that row without changing its exercise history or due date.
-      const previous = word.reviewKeys.find(key => getState().review[key]);
-      saveReview(previous || word.reviewKey, {
-        savedPaperWord: paperKey,
-        ...(!previous && {
-          word: word.term, meaning: word.gloss, example: word.example,
-          blockId: "vocab", topic: title, category: "本卷词表",
-          due: new Date().toISOString(),
-        }),
-      });
+    if (button.hasAttribute("data-vocab-save")) {
+      savePaperWord(word, paperKey, title);
       syncSaved(getState());
     }
   };

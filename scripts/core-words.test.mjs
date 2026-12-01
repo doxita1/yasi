@@ -17,8 +17,37 @@ import {
   checkAnswer,
   sequence,
   selectWords,
+  wordApplications,
   seenLegacy,
 } from "../public/core-word-bank.js";
+
+test("paper rounds rotate through indexed words in three modes and cite shared sources", () => {
+  const index = JSON.parse(readFileSync(new URL("../public/exam-word-index.json", import.meta.url)));
+  for (const [route, words] of Object.entries(index.paperWords)) {
+    const scope = "paper:" + route;
+    const ids = selectWords(scope, {}, 3, index);
+    assert.deepEqual(ids, words.slice(0, 3));
+    assert.deepEqual(sequence(scope, ids, {}).map(row => row.mode),
+      ["meaning", "meaning", "meaning", "recall", "recall", "recall", "audio", "audio", "audio"]);
+    const review = Object.fromEntries(ids.map(id => [byId.get(id).reviewKey, { corePractice: {total: 3} }]));
+    assert.deepEqual(selectWords(scope, review, 3, index), words.slice(3, 6));
+    const applications = wordApplications(ids, index);
+    assert.ok(applications.length >= 2 && applications.length <= 3);
+    assert.equal(applications[0].direct, true);
+    assert.ok(ids.every(id => applications[0].terms.includes(byId.get(id).term)));
+    const extensions = wordApplications(ids, index, route);
+    assert.ok(extensions.length >= 2 && extensions.length <= 3, route);
+    assert.ok(extensions.every(hit => hit.route.replace(/^transcript\//, "") !== route));
+    for (const item of applications.filter(item => item.direct)) {
+      const key = item.route.replace(/^transcript\//, "");
+      for (const term of item.terms) {
+        const id = findWordByTerm(term).id;
+        assert.ok(index.paperWords[key]?.includes(id) || index.words[id].refs.some(([ref]) => ref === key));
+      }
+    }
+  }
+  assert.deepEqual(selectWords("paper:__proto__", {}, 3, index), []);
+});
 
 test("the expanded word bank retains the original headwords, collocations and course entries", () => {
   const base = fileURLToPath(new URL("../public/", import.meta.url)),

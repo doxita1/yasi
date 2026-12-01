@@ -1,3 +1,4 @@
+import { renderStudyLinks } from "./study-links.js";
 import { esc, icon } from "./icons.js";
 import { checkTranslation, translationLevels, translations } from "./translation-data.js";
 import { getAccountScope, getDraft, getState, saveAttempt, saveDraft, saveReview } from "./sync.js";
@@ -108,7 +109,7 @@ export function mountTranslationStudio(container, { id } = {}) {
           ${next ? `<a class="tr-next" href="${href(next)}">下一句 · ${esc(next.topic)} ${icon("right", 14)}</a>` : ""}
         </nav>
       </article>
-    </div></div>`;
+    </div></div>` + renderStudyLinks({ page: "translation", text: item.topic + " " + item.reference });
   const select = s => container.querySelector(s);
   const field = select("[data-tr-draft]"), status = select("[data-tr-status]");
   const feedback = select("[data-tr-feedback]");

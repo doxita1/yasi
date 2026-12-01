@@ -1,0 +1,17 @@
+.study-links {margin:1.5rem 0 .75rem; border-top:1px solid var(--line); padding-top:1rem}
+.study-links h2 {font:600 1.12rem var(--serif); color:var(--ink); margin:0 0 .8rem}
+.study-link-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.6rem}
+.study-link-grid a {display:flex;align-items:center;gap:.65rem;padding:.9rem .75rem;background:var(--surface);border:1px solid var(--line);border-radius:.7rem;color:var(--ink);text-decoration:none;min-width:0}
+.study-link-grid a:hover,.study-link-grid a:focus-visible {border-color:var(--green);background:var(--green-soft)}
+.sl-icon {color:var(--green);flex:none}.study-link-grid a>svg {margin-left:auto;flex:none;color:var(--green)}
+.study-link-grid strong,.study-link-grid small {display:block}.study-link-grid strong {font-size:.92rem}.study-link-grid small {font-size:.78rem;color:var(--muted);line-height:1.5;margin-top:.25rem}
+.lens-toggle[aria-pressed=true] {background:var(--green-soft);border-color:var(--green);color:var(--green)}
+button[data-lens-word] {display:inline;padding:0;margin:0;border:none;border-radius:.15em;background:var(--green-soft);color:inherit;font:inherit;letter-spacing:inherit;text-align:inherit;cursor:pointer;text-decoration:underline dotted var(--green);text-underline-offset:.18em;white-space:normal}
+button[data-lens-word]:hover,button[data-lens-word]:focus-visible {color:var(--green);background:var(--highlight)}
+mark button[data-lens-word] {background:transparent}
+.lens-card {position:fixed;z-index:90;box-sizing:border-box;width:min(21rem,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:.85rem;padding:1rem 1.15rem;box-shadow:0 8px 36px rgb(var(--shadow-color) / 24%);overflow-wrap:anywhere}
+.lens-head,.lens-actions {display:flex;align-items:center;gap:.6rem}.lens-head {justify-content:space-between;color:var(--muted);font-size:.8rem}.lens-head button {background:transparent;color:inherit;border:0;cursor:pointer}
+.lens-card h3 {font:600 1.8rem var(--serif);margin:.15rem 0 .5rem}.lens-card p {margin:.4rem 0}.lens-card i,.lens-card small {color:var(--muted)}.lens-card blockquote {margin:.6rem 0;padding:.45rem .7rem;border-left:2px solid var(--green);background:var(--green-soft);font-family:var(--serif)}
+.lens-actions {margin:.7rem 0}.lens-actions button {display:inline-flex;align-items:center;gap:.25rem}.lens-card [role=status]:not(:empty) {display:block}
+.ss-bank-chips {display:flex;flex-wrap:wrap;gap:.45rem;margin:.7rem 0}.ss-bank-chips a {border:1px solid var(--line);border-radius:2rem;padding:.2rem .65rem;font-family:var(--serif);color:var(--green);background:var(--green-soft)}
+@media(max-width:460px){.study-link-grid{grid-template-columns:1fr}.study-link-grid a{padding:.6rem .8rem}}

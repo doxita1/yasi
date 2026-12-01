@@ -1,3 +1,4 @@
+import { renderStudyLinks } from "./study-links.js";
 import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { esc } from "./icons.js";
 import {
@@ -647,7 +648,8 @@ export function mountOutputLab(
       source(sourceLinks[mode]) +
       " · " +
       source(sourceLinks.bands) +
-      " · 本站题目和示例均为原创练习。</footer></div>";
+      " · 本站题目和示例均为原创练习。</footer></div>" +
+      renderStudyLinks({ page: mode, text: [item.title, item.topic, item.prompt, item.cue].join(" ") });
     paintTimer();
   }
   function listenText() {

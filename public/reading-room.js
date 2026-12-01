@@ -1,3 +1,4 @@
+import { renderStudyLinks, vocabLensToggle, mountVocabLens } from "./study-links.js";
 import { aiResponse, aiErrorText, renderAIResponse, renderFeedback } from "./ai-response.js";
 import {
   readingSets,
@@ -387,10 +388,20 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
       "</textarea></details></div></section>"
     );
   }
+  const lens = mountVocabLens(container, {
+    selector: ".paragraph p, .tedReadParagraph p[lang=en]", paperKey: route, title: set.title,
+    beforePlay: () => by("[data-reading-audio]")?.pause(),
+  });
   function render(followEvidence = false) {
     if (disposed) return;
     stopVocab?.();
     renderPassage(followEvidence);
+    const toolbar = by(".readTop") || by(".tedReadControls");
+    toolbar?.insertAdjacentHTML("beforeend", vocabLensToggle());
+    lens.refresh();
+    container.insertAdjacentHTML("beforeend", renderStudyLinks({
+      page: "reading", paperKey: route, text: [set.title, set.subtitle, set.ted?.topic, set.paragraphs[0]?.text].join(" "),
+    }));
     stopVocab = mountExamVocabDrawer(by("[data-vocab-host]"), {
       paperKey: route, title: set.title, isSubmitted: a.completed,
       beforePlay: () => by("[data-reading-audio]")?.pause(),
@@ -675,6 +686,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
   return () => {
     away();
     disposed = true;
+    lens();
     stopVocab?.();
     stopStudy?.();
     clearInterval(timer);

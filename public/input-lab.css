@@ -98,6 +98,16 @@
   gap: 14px;
 }
 .il-grid > * { min-width: 0; }
+.il-listening-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--il-line);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.il-listening-card .il-tile { flex: 1; width: 100%; border: none; }
+.il-listening-card .il-open-transcript { margin: 0 21px 16px; align-self: flex-start; }
+.il-open-transcript { display: inline-flex; margin-bottom: 12px; }
 .il-tile,
 .il-intro,
 .il-deck,

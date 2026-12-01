@@ -1,3 +1,4 @@
+import { mountVocabLens, vocabLensToggle, renderStudyLinks } from "./study-links.js";
 import { esc, icon } from "./icons.js";
 import { loadRealExamIndex } from "./training-catalog.js";
 import { getState } from "./sync.js";
@@ -218,13 +219,22 @@ export function mountRealExams(container, [bookId, number, skill, question]) {
     if (test?.readOnly?.[skill] && !info.counts[skill]) {
       const archive = test.readOnly[skill];
       const hasVocab = skill === "reading" || skill === "listening";
-      root.innerHTML = `${back}${titleBlock(paperTitle(book,number,skill),"查阅原卷")}
+      const route = paperRoute(book, number, skill), title = paperTitle(book, number, skill);
+      const reading = skill === "reading";
+      const context = { page: skill, paperKey: hasVocab ? route : undefined };
+      const text = reading ? await loadShard("archive-reading-text.json").catch(() => ({})) : {};
+      if (disposed) return;
+      context.text = text[archive.pages[0]?.figure] || Object.values(test.audioscripts || {})[0] || "";
+      root.innerHTML = `${back}${titleBlock(title, "查阅原卷")}
         ${hasVocab ? '<div data-vocab-host></div>' : ""}
+        ${reading ? vocabLensToggle() : skill === "listening" ? `<a class="miniAction" href="#/transcript/pastpapers/${esc(bookId)}/${number}/part/1">打开本卷 Audioscript 原文复盘页 →</a>` : ""}
         <section class="panel re-panel"><p>${esc(archive.reason)}</p><code>${esc(localPath(archive.sourcePath || book.sourcePath))}</code></section>
-        ${archive.pages.map(p => `<section class="panel re-panel re-archive"><h2>${esc(pageLabel(p))}</h2>${figures(p)}</section>`).join("")}`;
-      if (hasVocab) cleanup = mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), {
-        paperKey: paperRoute(book, number, skill), title: paperTitle(book, number, skill),
-      });
+        ${archive.pages.map(p => `<section class="panel re-panel re-archive"><h2>${esc(pageLabel(p))}</h2>${figures(p)}
+          ${text[p.figure] ? `<details class="archive-text"><summary>本页可查词文字（扫描识别）</summary><p lang="en">${esc(text[p.figure])}</p></details>` : ""}</section>`).join("")}
+        ${renderStudyLinks(context)}`;
+      const stopDrawer = hasVocab && mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), { paperKey: route, title });
+      const stopLens = reading && mountVocabLens(root, {selector: ".archive-text p", paperKey: route, title});
+      cleanup = () => { if (stopDrawer) stopDrawer(); if (stopLens) stopLens(); };
       return;
     }
     const paper = test?.[skill];

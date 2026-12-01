@@ -1,3 +1,5 @@
+import { renderStudyLinks } from "./study-links.js";
+import { openStudioCoach } from "./studio-tools.js";
 import { esc } from "./icons.js";
 import {
   getState,
@@ -477,7 +479,8 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
       `</h1><div class="grammarJump"><span>共 9 项</span><button class="miniAction" type="button" data-grammar-ladder>阶梯强化 ${ids.length} 题 ↓</button>
         <button class="miniAction" type="button" data-grammar-core>${foundation ? "基础造句" : "原题三练"} ↓</button></div></div></header>` +
       microLessonHtml(lesson) + drillPanelHtml(lesson, a.drills, levels) +
-      (foundation ? foundationTransferHtml() : originalExercisesHtml());
+      (foundation ? foundationTransferHtml() : originalExercisesHtml()) +
+      renderStudyLinks({ page: "accuracy", unit, text: lesson.title });
   }
 
   function foundationTransferHtml() {
@@ -633,6 +636,12 @@ export function mountGrammarRoom(container, { unit, question } = {}) {
     }
   }
   function click(e) {
+    if (e.target.closest('.study-links a[href="#/coach"]') && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      openStudioCoach("polish", getDraft(transfer) || getDraft(draft) || u?.[5] || foundation.transfer.example,
+        "请结合「" + lesson.title + "」检查句法，解释改法并保留原意。", undefined, "grammar");
+      return;
+    }
     const check = e.target.closest("[data-drill-check]");
     if (check) return grade([check.dataset.drillCheck]);
     if (e.target.closest("[data-drill-all]")) return grade(retryIds || ids);

@@ -120,7 +120,7 @@ test("registration normalizes names and securely stores verifiable 100000-round 
   }
 });
 
-test("all account management routes require a host and apply the existing write origin guard", async () => {
+test("account management rejects visitors without credentials and applies the existing write origin guard", async () => {
   const { call } = fixture();
   const endpoints = [
     ["accounts", "GET"], ["accounts/register", "POST"], ["accounts/login", "POST"],
@@ -136,6 +136,71 @@ test("all account management routes require a host and apply the existing write 
   for (const fields of [{ username: "x" }, { username: "abc+" }, { displayName: "" }, { displayName: "A".repeat(33) },
     { password: "12345" }, { password: "A".repeat(129) }, { avatarColor: "unsupported" }])
     assert.equal((await pc.request("accounts/register", "POST", { ...registration, ...fields })).status, 400);
+});
+
+test("public visitors authenticate independently, switch isolated owners and return to guest on last logout", async () => {
+  const { call, sql } = fixture();
+  const visitor = client(call, ""), otherDevice = client(call, "");
+  const guest = { authenticated: false };
+  const checkProtectedRoutes = async () => {
+    for (const [path, method] of [["state", "GET"], ["progress/lesson", "PUT"], ["attempts", "POST"],
+      ["drafts/essay", "PUT"], ["audio/memo", "GET"], ["ai/settings", "GET"], ["notifications/config", "GET"]])
+      await expectError(visitor.request(path, method), 401, "sign_in_required");
+    assert.deepEqual(await visitor.json("session"), guest);
+  };
+  await checkProtectedRoutes();
+  for (const action of ["register", "login"])
+    await expectError(visitor.request("accounts/" + action, "POST", registration, { origin: "https://other.example" }), 403, "cross_origin");
+  const a = await visitor.json("accounts/register", "POST", registration, 201);
+  assert.equal(a.hostUserId, null);
+  assert.equal(a.userId, "local:" + a.activeAccountId);
+  assert.deepEqual(ids(a), [a.activeAccountId]);
+  assert.equal(sql.prepare("SELECT created_by_host FROM local_accounts").get().created_by_host, null);
+  await visitor.json("progress/lesson", "PUT", { value: "first" });
+  await visitor.json("audio/memo", "POST", new Blob(["first voice"], { type: "audio/webm" }), 201);
+  await visitor.json("ai/settings", "PUT", { provider: "openai", apiKey: "first-personal-key", model: "custom-a" });
+  await visitor.json("accounts/profile", "PUT", { displayName: "甲", avatarColor: "blue" });
+  const newPassword = "a new test password";
+  await visitor.json("accounts/password", "PUT", { currentPassword: registration.password, newPassword });
+  await otherDevice.json("accounts/login", "POST", { username: registration.username, password: newPassword });
+  assert.equal((await otherDevice.json("state")).progress.lesson, "first");
+  const b = await visitor.json("accounts/register", "POST", { ...registration, username: "public-b" }, 201);
+  assert.deepEqual(ids(b), [a.activeAccountId, b.activeAccountId]);
+  assert.deepEqual(await visitor.json("accounts"), b);
+  await expectError(visitor.request("accounts/switch", "POST", { accountId: "primary" }), 401, "sign_in_required");
+  const fresh = await visitor.json("state");
+  assert.deepEqual(fresh.progress, {});
+  assert.deepEqual(fresh.audio, []);
+  assert.equal(fresh.settings.providers.openai.configured, false);
+  const restored = await visitor.json("accounts/switch", "POST", { accountId: a.activeAccountId });
+  assert.equal(restored.userId, a.userId);
+  assert.equal(restored.accounts[0].displayName, "甲");
+  assert.equal(await (await visitor.request("audio/memo")).text(), "first voice");
+  assert.equal((await visitor.json("state")).settings.providers.openai.model, "custom-a");
+  const remaining = await visitor.json("accounts/logout", "POST", { accountId: a.activeAccountId });
+  assert.equal(remaining.activeAccountId, b.activeAccountId);
+  const result = await visitor.request("accounts/logout", "POST", { accountId: b.activeAccountId });
+  assert.deepEqual(await result.json(), { ...guest, userId: null, hostUserId: null, activeAccountId: null, accounts: [] });
+  assert.match(result.headers.get("set-cookie"), /^yasi_acct_vault=;.*Max-Age=0/);
+  await checkProtectedRoutes();
+  assert.equal((await otherDevice.json("session")).userId, a.userId);
+});
+
+test("public requests ignore unverified account selectors, expired sessions and unknown vault tokens", async () => {
+  const { call, sql } = fixture();
+  const host = client(call);
+  const local = await host.json("accounts/register", "POST", registration, 201);
+  await host.json("accounts/switch", "POST", { accountId: "primary" });
+  // The gateway signs out, while the independently authenticated vault remains.
+  const publicSession = await (await call("session", "GET", undefined, "", {cookie: host.cookie})).json();
+  assert.deepEqual(ids(publicSession), [local.activeAccountId]);
+  assert.equal(publicSession.userId, local.userId);
+  sql.prepare("UPDATE account_sessions SET expires_at='2000-01-01T00:00:00Z'").run();
+  for (const cookie of [host.cookie, "yasi_acct_vault=" + local.activeAccountId + "." + "a".repeat(43)]) {
+    const headers = { cookie, "X-Yasi-Account": local.userId };
+    assert.deepEqual(await (await call("session", "GET", undefined, "", headers)).json(), { authenticated: false });
+    await expectError(call("state", "GET", undefined, "", headers), 401, "sign_in_required");
+  }
 });
 
 test("same identifiers store separate progress, attempts, drafts, audio and AI keys across hosts and accounts", async () => {

@@ -63,7 +63,7 @@ export function bindTedStudyAudio({
       const response = await fetch(folder + "marks.json", { signal });
       if (!response.ok) throw Error("Missing timestamps");
       const timing = (await response.json())[set.id];
-      const starts = listening ? timing?.sentenceMarks?.flat() : timing?.marks;
+      const starts = listening && set.ted ? timing?.sentenceMarks?.flat() : timing?.marks;
       if (starts?.length !== segments.length) throw Error("Incomplete timeline");
       marks = starts;
       enableSeek();
@@ -74,7 +74,7 @@ export function bindTedStudyAudio({
   // Blob playback stays seekable on static sites without HTTP byte-range support.
   async function loadAudio() {
     try {
-      const response = await fetch(set.ted.audioUrl || folder + set.id + ".mp3", { signal });
+      const response = await fetch(set.ted?.audioUrl || folder + set.id + ".mp3", { signal });
       if (!response.ok) throw Error("Missing audio");
       const blob = await response.blob();
       if (signal.aborted) return;

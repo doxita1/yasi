@@ -30,6 +30,8 @@
   font-weight: 650;
 }
 .acctTrigger > svg { flex: none; color: var(--muted); }
+.timebar .acctTrigger.acctGuest { display: inline-flex; width: auto; padding-inline: 9px; }
+.acctGuest .acctTriggerName { display: inline; }
 .acctTrigger[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
 
 [data-tone] { --avatar-bg: #d6e6d9; --avatar-ink: #28543a; }

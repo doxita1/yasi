@@ -486,6 +486,7 @@ async function render(refresh = true) {
       learn: "课程练习",
       subject: BASE[a]?.[0],
       reading: "阅读训练",
+      transcript: "听力原文复盘",
       listening: "听力精练",
       writing: "写作批改",
       speaking: "口语考场",
@@ -506,7 +507,7 @@ async function render(refresh = true) {
         ? "subject/" + b
         : page === "day"
           ? "courses"
-          : page;
+          : page === "transcript" ? (a === "pastpapers" ? "pastpapers" : "listening") : page;
   document.querySelectorAll("[data-nav]").forEach((el) => {
     el.classList.toggle("active", el.dataset.nav === selected);
     if (el.dataset.nav === selected) el.setAttribute("aria-current", "page");
@@ -517,6 +518,12 @@ async function render(refresh = true) {
   main.dataset.route = route().join("/") || "home";
   try {
     const week = Number(a) || undefined;
+    if (page === "transcript") {
+      const { mountListeningTranscript } = await import("./listening-transcript.js");
+      if (run !== version) return;
+      dispose = mountListeningTranscript(main, route().slice(1));
+      return;
+    }
     if (page === "pastpapers") {
       const { mountRealExams } = await import("./real-exams.js");
       if (run === version) dispose = mountRealExams(main, route().slice(1));

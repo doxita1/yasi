@@ -297,7 +297,7 @@ async function reconnect() {
         ? "account:" + session.userId
         : "guest";
     if (next !== scope) {
-      if (!session?.authenticated) location.reload();
+      if (!session?.authenticated) await switchAccountInPlace(session);
       else notifyAccountStale();
       return;
     }
@@ -360,8 +360,8 @@ async function transition(mayChangeOwner, mutate, suppliedSession) {
       await Promise.all(pendingRecordings);
       // For an external switch the cookie has already changed. The old queue
       // stays persisted under its original owner until that account is reopened.
-      const drained = await flushSync();
-      if (!drained && Object.keys(store.queue).length) {
+      const drained = authenticated ? await flushSync() : await persist();
+      if (authenticated && !drained && Object.keys(store.queue).length) {
         // Another tab may have written a newer cache while this tab was stale.
         // Checkpoint this tab's pending entries before releasing its store.
         if (mutate || !await persist())
@@ -369,9 +369,10 @@ async function transition(mayChangeOwner, mutate, suppliedSession) {
       }
     }
     const session = mutate ? await mutate() : suppliedSession;
-    if (!session?.authenticated || !session.userId)
-      throw Object.assign(new Error("请先登录 ChatGPT 再使用站内账号。"), { code: "sign_in_required" });
-    if ("account:" + session.userId !== scope) {
+    if (!session || typeof session.authenticated !== "boolean" || (session.authenticated && !session.userId))
+      throw Object.assign(new Error("账号状态读取失败，请重试。"), { code: "service_unavailable" });
+    const nextScope = session.authenticated ? "account:" + session.userId : "guest";
+    if (nextScope !== scope) {
       await openSession(session);
       syncAppearance(store.profile, true);
     } else {
@@ -633,7 +634,7 @@ export function flushSync() {
       // Check the current cookie before sending records queued for a browser account.
       const session = await req("session");
       if (!session.authenticated || "account:" + session.userId !== scope) {
-        if (session.authenticated) notifyAccountStale();
+        notifyAccountStale();
         store.syncStatus = "offline";
         emit();
         return false;

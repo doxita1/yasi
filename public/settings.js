@@ -1,9 +1,9 @@
-import { getState, updateProfile } from "./sync.js";
+import { getAccountInfo, getState, updateProfile } from "./sync.js";
 import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance, THEME_LABELS } from "./theme.js";
 import { mountNotifications } from "./settings-notifications.js";
-import { mountAccountSettings } from "./account-switcher.js";
+import { chatGPTLoginLink, mountAccountSettings } from "./account-switcher.js";
 import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
 import {
   aiResponse,
@@ -142,11 +142,17 @@ export function mountSettings(container, { section } = {}) {
   ).join("");
   const heading = `<header class="pageHead"><div><span class="eyebrow">PREFERENCES</span><h1>学习设置</h1></div></header>
     <nav class="settingsNav" aria-label="设置分类">${quickLinks}</nav>`;
+  const signedIn = getAccountInfo().authenticated;
+  const loginPrompt = '<p class="pageNote">登录站内账号后即可使用这项云端服务。</p><a class="btn green" href="#/settings/accounts">登录 / 注册</a>';
   if (section === "accounts") {
     container.innerHTML = heading + '<div data-account-settings></div>';
     return mountAccountSettings(container.querySelector("[data-account-settings]"));
   }
   if (section === "notifications") {
+    if (!signedIn) {
+      container.innerHTML = heading + '<section class="panel panelBody"><h2 class="cardTitle">定时邮件推送</h2>' + loginPrompt + '</section>';
+      return;
+    }
     container.innerHTML = heading + '<div id="notificationsPanel"></div>';
     return mountNotifications(container.querySelector("#notificationsPanel"));
   }
@@ -181,7 +187,7 @@ export function mountSettings(container, { section } = {}) {
     esc(p.dailyMinutes) +
     '" required' +
     (custom ? "" : " disabled") +
-    '></label></div><small class="pageNote" id="minutesHelp">用来安排当天的练习和复习，可随时调整。</small><button class="btn green">保存学习目标</button><output class="formStatus" aria-live="polite"></output></form><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h2 class="cardTitle">账号与访问</h2><p class="pageNote">使用 ChatGPT 进入学习室后，可在右上角切换站内账号。原有学习记录保存在主账号。</p><div class="inlineBtns"><a class="btn" href="#/settings/accounts">管理站内账号</a><a class="btn" href="/signout-with-chatgpt?return_to=/" target="_top">切换 ChatGPT 登录</a></div></section><section class="panel panelBody"><h2 class="cardTitle">' +
+    '></label></div><small class="pageNote" id="minutesHelp">用来安排当天的练习和复习，可随时调整。</small><button class="btn green">保存学习目标</button><output class="formStatus" aria-live="polite"></output></form><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h2 class="cardTitle">账号与访问</h2><p class="pageNote">用站内账号登录后，练习进度会同步到云端。可在右上角添加或切换账号。</p><div class="inlineBtns"><a class="btn" href="#/settings/accounts">管理站内账号</a>' + chatGPTLoginLink() + '</div></section><section class="panel panelBody"><h2 class="cardTitle">' +
     icon("spark", 17) +
     ' AI 教练</h2><p class="pageNote">基础课程随时可练。需要个性化反馈时，选择服务商并添加个人密钥。</p><div id="aiForm"></div></section></div>';
   const unbindAppearance = bindAppearance(container.querySelector(".appearanceCard"));
@@ -452,7 +458,8 @@ export function mountSettings(container, { section } = {}) {
         }
       };
   }
-  if (!node.closest("[hidden]")) {
+  if (!signedIn) node.innerHTML = loginPrompt;
+  else if (!node.closest("[hidden]")) {
     paint("", true);
     request("ai/settings")
       .then((r) => {

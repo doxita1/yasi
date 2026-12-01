@@ -315,6 +315,9 @@ try {
   await (await import("./home-browser.mjs")).verifyWave15Home(browser);
   await (await import("./exam-vocab-browser.mjs")).verifyExamVocab(browser);
   await (await import("./accounts-browser.mjs")).verifyAccounts(browser, base);
+  const { verifyCrossModule } = await import("./cross-module-browser.mjs");
+  const { withIsolatedPreview } = await import("./exam-level-browser.mjs");
+  await withIsolatedPreview(origin => verifyCrossModule(browser, origin));
   assert.deepEqual(errors, []);
   console.log(
     "PASS · desktop/mobile resume, future day, core practice without AI, microphone upload, decoded lesson audio, two-account isolation, conflict drafts, 26-week library.",

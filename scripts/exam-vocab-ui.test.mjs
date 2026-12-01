@@ -73,16 +73,16 @@ test("answer badges require submission and the current paper's answer key", () =
   assert.equal(isPaperAnswer(null, route, "w-suburb", true), false);
 });
 
-test("every drawer pronunciation resolves to a nonempty local MP3, including older headwords and phrases", async t => {
+test("every lens and drawer pronunciation resolves to a nonempty local MP3, including older headwords and phrases", async t => {
   const manifest = await json("audio/manifest.json");
   t.mock.method(globalThis, "fetch", async path => {
     assert.equal(path, "/audio/manifest.json");
     return Response.json(manifest);
   });
-  for (const id of new Set(Object.values(index.paperWords).flat())) {
-    const word = byId.get(id);
+  for (const word of bank) {
+    const { id } = word;
     const url = await drawerAudioUrl(word);
-    assert.match(url, /^\/(core-audio|cet4-audio|audio|exam-vocab-audio)\/[^/]+\.mp3$/, id);
+    assert.match(url, /^\/(core-audio|cet4-audio|audio|input-audio|exam-vocab-audio)\/[^/]+\.mp3$/, id);
     const expected = word.url ? word.url.replace(/\.wav$/, ".mp3") : "/audio/" + manifest[word.term];
     assert.equal(url, expected, id);
     assert.ok((await stat(new URL("../public" + url, import.meta.url))).size > 0, id);

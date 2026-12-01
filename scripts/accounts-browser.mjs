@@ -222,6 +222,44 @@ async function exerciseViewport(browser, base, width, theme) {
   }
 }
 
+export async function verifyPublicAccounts(page, base) {
+  await page.goto(new URL("/__preview/account/signedout", base).href);
+  const trigger = page.getByRole("button", { name: "登录 / 注册", exact: true });
+  await trigger.waitFor();
+  assert.deepEqual(await activeSession(page), { authenticated: false });
+  await page.evaluate(() => { window.wave19AccountDocument = true; });
+  // Exercise as a visitor first. Its unsyncable guest queue must not block registration.
+  await go(page, "home");
+  await page.locator("[data-pace]").selectOption("15");
+  const suffix = Date.now().toString(36);
+  const a = await register(page, "public.a." + suffix, "云杉", "forest");
+  assert.deepEqual((await activeSession(page)).accounts.map(account => account.id), [a]);
+  await go(page, "learn/1/vocab");
+  await page.locator("[data-opt]").first().click();
+  await page.locator("[data-act=check]").click();
+  await page.locator("[data-act=next]").click();
+  await go(page, "home");
+  const b = await register(page, "public.b." + suffix, "山岚", "sage");
+  const readState = async () => (await page.request.get("/api/state")).json();
+  assert.deepEqual((await readState()).progress, {});
+  await switchTo(page, a);
+  assert.ok(Object.keys((await readState()).progress).some(key => key.startsWith("attempt.")));
+  await switchTo(page, b);
+  assert.deepEqual((await readState()).progress, {});
+  const panel = await openAccounts(page);
+  assert.equal(await panel.locator('a[href="/signin-with-chatgpt?return_to=/"]').getAttribute("target"), "_top");
+  for (const id of [a, b]) {
+    const button = panel.locator(`[data-account-remove="${id}"]`);
+    await button.click();
+    await button.waitFor({ state: "detached" });
+  }
+  await trigger.waitFor();
+  assert.ok(await page.evaluate(() => window.wave19AccountDocument));
+  assert.deepEqual(await activeSession(page), { authenticated: false });
+  await go(page, "home");
+  assert.equal(await page.locator("[data-pace]").inputValue(), "15");
+}
+
 export async function verifyAccounts(browser, base) {
   assert.ok(["127.0.0.1", "localhost"].includes(new URL(base).hostname));
   await mkdir(shots, { recursive: true });

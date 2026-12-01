@@ -1,5 +1,5 @@
 import { esc, icon } from "./icons.js";
-import { getState, saveReview } from "./sync.js";
+import { getAccountInfo, getState, saveReview } from "./sync.js";
 import { accountFetch } from "./account-request.js";
 import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
 import { takeStudioCoachInput } from "./studio-tools.js";
@@ -113,19 +113,20 @@ export function mountCoach(container) {
   };
   if (handoff) drafts[mode] = handoff.text;
   let sourceContext = handoff?.context || "";
-  const translationInput = () => mode === "polish" && handoff?.mode === mode && !handoff.genre && Boolean(sourceContext);
+  const singleSentenceDraft = () => mode === "polish" && handoff?.mode === mode && !handoff.genre && Boolean(sourceContext);
   const chats = scenes.map(() => []);
   const reports = { sentence: { local: analyzeSentence(drafts.sentence) } };
   let provider, preferences, configError = "", configLoaded = false;
   let chosenDepth = null, reasoningEffort = "auto", fastMode = false, syncDefaults = false;
   let savingDefaults = false, preferenceStatus = "";
-  const configReady = accountFetch("/api/ai/settings", {
+  const configRequest = getAccountInfo().authenticated ? accountFetch("/api/ai/settings", {
     credentials: "same-origin",
     cache: "no-store",
     signal: AbortSignal.any([configAbort.signal, AbortSignal.timeout(4000)]),
-  })
-    .then(aiResponse)
+  }).then(aiResponse) : Promise.resolve(null);
+  const configReady = configRequest
     .then((cfg) => {
+      if (!cfg) return;
       const candidates = [cfg.provider, "ark", "openai"].filter((p) =>
         Object.hasOwn(AI_MODEL_OPTIONS, p),
       );
@@ -415,7 +416,7 @@ export function mountCoach(container) {
         )
         .join("") +
       '</nav><div class="coach-grid"><form class="coach-editor" data-coach-form><h2>' +
-      (translationInput() ? "打磨这句译文" : modes[mode].title) +
+      (singleSentenceDraft() ? (handoff.source === "grammar" ? "修改我的语法练习句" : "打磨这句译文") : modes[mode].title) +
       "</h2>" +
       editor() +
       '<button class="btn green coach-submit" type="submit" data-coach-submit' +
@@ -450,7 +451,7 @@ export function mountCoach(container) {
       context = "";
     if (mode === "sentence") local = analyzeSentence(input);
     if (mode === "polish") {
-      local = translationInput() ? analyzeSentence(input) : analyzeWriting(input, genre);
+      local = singleSentenceDraft() ? analyzeSentence(input) : analyzeWriting(input, genre);
       context = (handoff?.mode === mode && sourceContext) || "写作文体：" + genres[genre];
     }
     if (mode === "sentence" && handoff?.mode === "sentence") context = sourceContext;

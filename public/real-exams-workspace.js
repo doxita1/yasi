@@ -3,23 +3,11 @@ import { getState, saveAttempt, saveReview } from "./sync.js";
 import { gradeExam } from "./real-exams-grader.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 import { downloadPaperProgress, readPaperProgress, mergePaperProgress } from "./real-exams-transfer.js";
+import { findLocalFile, mountLocalAudioFiles, scriptNarrator } from "./real-exams-audio.js";
+import { mountVocabLens, renderStudyLinks, vocabLensToggle } from "./study-links.js";
 import { back, figures } from "./real-exams.js";
 
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-const cleanPath = path => path.replaceAll("\\", "/").normalize("NFC").toLowerCase();
-let mountedFiles = [];
-function findLocalFile(path, library) {
-  if (!path || !mountedFiles.length) return;
-  const wanted = cleanPath(path);
-  const all = new Set(library.books.flatMap(book => book.tests.flatMap(test => Object.values(test.audio || {}))).map(cleanPath));
-  // A mount below the library root is safe only if its relative suffix identifies one source.
-  const matches = mountedFiles.filter(file => {
-    const name = cleanPath(file.webkitRelativePath);
-    if (name === wanted || name.endsWith("/" + wanted)) return true;
-    return wanted.endsWith("/" + name) && [...all].filter(p => p === name || p.endsWith("/" + name)).length === 1;
-  });
-  return matches.length === 1 ? matches[0] : undefined;
-}
 function markedText(text, ranges = []) {
   let start = 0, out = "";
   for (const [lo, hi] of ranges) {
@@ -41,7 +29,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
   const reading = skill === "reading";
   let record = getState().attempts[meta.key] || {};
   let currentPart = record.part || paper.parts[0].number;
-  let grade, fileUrl, stopVocab, speechRun = 0, speaking = false;
+  let grade, fileUrl, stopVocab, lens, narrator;
   const store = patch => { record = saveAttempt(meta.key, {labRoute:meta.route,labTitle:meta.title,...patch}); };
   const retrying = () => record.retryNumbers?.length && !record.showOriginal;
   const currentQuestions = () => retrying() ? paper.questions.filter(q => record.retryNumbers.includes(q.number)) : paper.questions;
@@ -52,37 +40,11 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     if (node) node.textContent = message;
   };
   if (reading && !record.completed && !record.deadline) store({deadline:Date.now() + 3600000});
-  function stopSpeech() {
-    ++speechRun;
-    if (speaking) window.speechSynthesis?.cancel();
-    speaking = false;
-    const button = root.querySelector("[data-paper-read]");
-    if (button) button.textContent = "朗读本段原文";
-  }
   function stopAudio() {
-    stopSpeech();
+    narrator?.stop();
     root.querySelector("[data-paper-audio]")?.pause();
     if (fileUrl) URL.revokeObjectURL(fileUrl);
     fileUrl = undefined;
-  }
-  function readAloud(text) {
-    if (speaking) { stopSpeech(); return; }
-    root.querySelector("[data-paper-audio]")?.pause();
-    const pieces = [], run = ++speechRun;
-    for (const word of text.trim().split(/\s+/)) {
-      if (!pieces.length || pieces.at(-1).length + word.length > 170) pieces.push(word);
-      else pieces[pieces.length - 1] += " " + word;
-    }
-    function speak(i) {
-      if (run !== speechRun) return;
-      if (i === pieces.length) { stopSpeech(); return; }
-      const utterance = new SpeechSynthesisUtterance(pieces[i]);
-      utterance.lang = "en-GB";
-      utterance.onend = () => speak(i + 1);
-      utterance.onerror = () => { if (run === speechRun) { stopSpeech(); status("设备暂时未能播放英语朗读。"); } };
-      window.speechSynthesis.speak(utterance);
-    }
-    speaking = true; root.querySelector("[data-paper-read]").textContent = "停止朗读"; speak(0);
   }
   function timerTick() {
     if (!reading || record.completed) return;
@@ -170,11 +132,12 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       <div class="re-actions">${grade.score < grade.total ? `<button class="btn green" data-paper-retry>${continueRetry ? "继续错题重练" : "重做错题"}</button><button class="btn" data-paper-save-errors>错题加入错题本与复习本</button>` : ""}
       ${retrying() ? '<button class="btn" data-paper-original>查看整卷结果</button>' : ""}</div></section>` : "";
     const readingPane = `<section class="panel re-source"><header class="re-controls">
-      <span>阅读原文</span>${part.text ? '<button class="btn" data-re-font="-1" aria-label="减小原文字号">A−</button><button class="btn" data-re-font="1" aria-label="增大原文字号">A＋</button><button class="btn" data-re-mark>划线</button>' : ""}</header>
+      <span>阅读原文</span>${part.text ? '<button class="btn" data-re-font="-1" aria-label="减小原文字号">A−</button><button class="btn" data-re-font="1" aria-label="增大原文字号">A＋</button><button class="btn" data-re-mark>划线</button>' + vocabLensToggle() : ""}</header>
       <h2 lang="en">${esc(part.title)}</h2><div data-re-passage-text lang="en" class="re-passage" style="font-size:${Number(record.font) || 17}px">${markedText(part.text || "", record.marks?.[currentPart])}</div>
       ${part.figures?.length ? `<details class="re-origin"${part.text ? "" : " open"}><summary>原书版面与插图</summary>${figures(part)}</details>` : ""}</section>`;
     const transcript = part.audioscript || "";
     const audioPane = `<section class="panel re-listen"><h2>${esc(part.title || `Part ${part.number}`)}</h2>
+      <a class="btn" data-open-transcript href="#/transcript/pastpapers/${book.id}/${info.number}/part/${currentPart}">打开本卷 Audioscript 原文复盘页 →</a>
       ${part.text ? `<p class="re-prompt" lang="en">${esc(part.text)}</p>` : ""}${figures(part)}
       ${info.audio?.[currentPart] ? `<audio data-paper-audio controls preload="none" src="${esc(fileUrl || `/api/local-exam-audio/${book.id}/${info.number}/${currentPart}`)}"></audio>
       <p class="re-caption" data-audio-note>${localFile ? "已挂载本机文件" : "本机预览可直接播放"} · ${info.audioLayout === "full-test" ? "整卷录音 · " : ""}${esc(info.audio[currentPart].split(/[\\/]/).at(-1))}</p>` : '<p class="re-caption">本段未匹配到本地 MP3。</p>'}
@@ -204,18 +167,24 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       <p>导出整卷作答和划线，在目标账号打开本卷并选择进度文件。导入会保留已有答案，补入空白作答。空白整卷收到已交卷记录时，会按本站答案重新判分。</p>
       <div class="re-actions"><button class="btn" data-paper-export>导出进度 JSON</button>
       <label class="btn re-file">导入本卷进度<input data-paper-import type="file" accept="application/json,.json" aria-label="导入本卷进度 JSON"></label></div>
-      </details></footer>${retryHistory()}<p class="re-status" data-re-status role="status"></p>`;
+      </details></footer>${retryHistory()}${renderStudyLinks({page: skill, paperKey: meta.route, part: currentPart, text: part.title + " " + (part.text || "")})}<p class="re-status" data-re-status role="status"></p>`;
     const audio = root.querySelector("[data-paper-audio]");
     stopVocab = mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), {
       paperKey: meta.route, title: meta.title, isSubmitted: submitted(),
-      beforePlay() { audio?.pause(); stopSpeech(); },
+      beforePlay() { audio?.pause(); narrator?.stop(); },
     });
+    if (reading) {
+      lens ??= mountVocabLens(root, { selector: "[data-re-passage-text]", paperKey: meta.route, title: meta.title });
+      lens.refresh();
+    } else {
+      narrator = scriptNarrator(root.querySelector("[data-paper-read]"), () => audio?.pause(), status);
+    }
     if (audio) {
       audio.onerror = () => {
         const note = root.querySelector("[data-audio-note]");
         if (note) note.textContent = "当前音源无法播放，可选择 E:\\yasi 下的听力文件夹。";
       };
-      audio.onplay = stopSpeech;
+      audio.onplay = () => narrator?.stop();
     }
     updateProgress(); timerTick();
   }
@@ -235,6 +204,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     store({marks:{...record.marks,[currentPart]:ranges}});
     const pane = root.querySelector("[data-re-passage-text]");
     pane.innerHTML = markedText(pane.textContent, ranges);
+    lens?.refresh();
   }
   function highlight() {
     const selection = window.getSelection(), pane = root.querySelector("[data-re-passage-text]");
@@ -259,7 +229,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     else if (b.hasAttribute("data-paper-retry")) retry();
     else if (b.hasAttribute("data-paper-save-errors")) saveErrors();
     else if (b.hasAttribute("data-paper-original")) { store({showOriginal:true}); draw(); }
-    else if (b.hasAttribute("data-paper-read")) readAloud(paper.parts.find(p => p.number === currentPart).audioscript);
+    else if (b.hasAttribute("data-paper-read")) narrator?.read(paper.parts.find(p => p.number === currentPart).audioscript);
     else if (b.hasAttribute("data-re-font")) {
       const size = Math.min(27, Math.max(14,(record.font || 17) + 2 * Number(b.dataset.reFont)));
       store({font:size}); root.querySelector("[data-re-passage-text]").style.fontSize = size + "px";
@@ -288,7 +258,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       return;
     }
     if (!event.target.matches("[data-paper-directory]")) { answer(event); return; }
-    mountedFiles = [...event.target.files].filter(f => /\.mp3$/i.test(f.name));
+    mountLocalAudioFiles(event.target.files);
     draw(); status(fileUrl ? "已挂载本段原版 MP3。" : "所选文件夹中未找到可唯一对应本段的 MP3。请选择 E:\\yasi 或原书的听力文件夹。");
   };
   const deepLink = /^q(\d+)$/.exec(question || "");
@@ -296,5 +266,5 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
   draw();
   if (deepLink) jumpTo(+deepLink[1]);
   const timer = window.setInterval(timerTick, 1000);
-  return () => { clearInterval(timer); stopAudio(); stopVocab?.(); };
+  return () => { clearInterval(timer); stopAudio(); stopVocab?.(); lens?.(); };
 }

@@ -16,12 +16,15 @@ const errors = {
   account_limit: "本机已登录 8 个独立账号。请先移除一个，再添加新账号。",
   session_required: "此账号的登录已到期，请重新登录。",
   account_changed: "本页账号已变更，请先同步到当前账号。",
-  sign_in_required: "请先登录 ChatGPT，再使用站内账号。",
+  sign_in_required: "登录已到期，请重新登录站内账号或使用 ChatGPT 登录。",
   sync_pending: "学习记录仍在等待同步，请联网后再试。",
   service_unavailable: "暂时无法连接学习室，请稍后再试。",
 };
-const gatewayLink = `<a class="acctGateway" href="/signout-with-chatgpt?return_to=/" target="_top">${icon("globe", 15)}切换 ChatGPT 登录 <span aria-hidden="true">↗</span></a>`;
-const signInLink = '<a class="btn green" href="/signin-with-chatgpt?return_to=/" target="_top">登录 ChatGPT</a>';
+export function chatGPTLoginLink() {
+  const hasHost = !!getAccountInfo()?.hostUserId;
+  const url = hasHost ? "/signout-with-chatgpt" : "/signin-with-chatgpt";
+  return `<a class="acctGateway" href="${url}?return_to=/" target="_top">${icon("globe", 15)}${hasHost ? "切换 ChatGPT 登录" : "使用 ChatGPT 登录"} <span aria-hidden="true">↗</span></a>`;
+}
 
 function sessionView() {
   const session = getAccountInfo() || {};
@@ -64,6 +67,11 @@ const addButtons = `<div class="acctAdd">
   <button type="button" data-account-open="login"><span aria-hidden="true">+</span> 登录已有账号</button>
   <button type="button" data-account-open="register"><span aria-hidden="true">+</span> 注册新账号</button></div>`;
 
+function guestEntry() {
+  return `<div class="acctSection"><h2>登录 / 注册</h2><p>注册或登录站内账号，即可跨设备同步学习进度。</p>${addButtons}</div>
+    <footer class="acctFooter">${chatGPTLoginLink()}</footer>`;
+}
+
 function colorsField(selected) {
   return `<fieldset class="acctColors"><legend>头像色</legend><div>${Object.entries(colors).map(([id, name]) =>
     `<label title="${name}"><input type="radio" name="avatarColor" value="${id}" aria-label="${name}"
@@ -97,11 +105,11 @@ function credentialForm(action) {
 
 function popoverHtml() {
   const { accounts, current } = sessionView();
-  if (!current) return `<div class="acctSection"><h2>账号与切换</h2><p>请先使用 ChatGPT 登录学习室。</p>${signInLink}</div>`;
+  if (!current) return guestEntry();
   return `${currentHeader(current)}<div class="acctSection">
     <div class="acctSectionHead"><h2>本机已登录</h2><small>${accounts.length} 个账号</small></div>
     ${accountList(accounts, current)}${addButtons}</div>
-    <footer class="acctFooter"><a href="#/settings/accounts">${icon("settings", 15)}账号管理</a>${gatewayLink}</footer>`;
+    <footer class="acctFooter"><a href="#/settings/accounts">${icon("settings", 15)}账号管理</a>${chatGPTLoginLink()}</footer>`;
 }
 
 export function mountAccountSettings(root) {
@@ -110,7 +118,7 @@ export function mountAccountSettings(root) {
   function render() {
     const { accounts, current } = sessionView();
     if (!current) {
-      root.innerHTML = `<section class="panel panelBody"><h2 class="cardTitle">账号与切换</h2><p class="pageNote">请先使用 ChatGPT 登录学习室。</p>${signInLink}</section>`;
+      root.innerHTML = `<section class="panel">${guestEntry()}</section>`;
       return;
     }
     root.innerHTML = `${currentHeader(current)}
@@ -118,9 +126,9 @@ export function mountAccountSettings(root) {
         <section class="panel acctCard"><div class="acctSectionHead"><h2>本机已登录</h2><small>${accounts.length} 个账号</small></div>
           <p>选择账号，即可继续它的学习进度。</p>
           ${accountList(accounts, current)}${addButtons}
-          ${accounts.length > 1 ? '<div class="acctCardFoot"><button type="button" data-account-all>退出全部独立账号</button></div>' : ""}
+          ${accounts.some(account => account.id !== "primary") ? '<div class="acctCardFoot"><button type="button" data-account-all>退出全部独立账号</button></div>' : ""}
         </section>
-        <section class="panel acctCard"><h2>ChatGPT 登录</h2><p>原有学习记录保存在主账号。跨设备或使用另一个 ChatGPT 账号时，登录同一站内用户名即可续练。</p>${gatewayLink}</section>
+        <section class="panel acctCard"><h2>ChatGPT 登录</h2><p>原有学习记录保存在主账号。跨设备或使用另一个 ChatGPT 账号时，登录同一站内用户名即可续练。</p>${chatGPTLoginLink()}</section>
       </div><div class="acctColumn">
         <section class="panel acctCard"><h2>账号资料</h2>${accountForm("profile", nameField(current.displayName) + colorsField(current.avatarColor), "保存账号资料")}</section>
         ${current.id === "primary" ? "" : `<section class="panel acctCard"><h2>修改密码</h2>
@@ -158,8 +166,9 @@ export function mountAccountSwitcher(root) {
   }
   function refresh() {
     const { current } = sessionView();
-    trigger.innerHTML = `${current ? avatar(current) : icon("user", 17)}<span class="acctTriggerName">${esc(current?.displayName || "登录")}</span>${icon("down", 13)}`;
-    trigger.setAttribute("aria-label", "切换账号，当前为" + (current?.displayName || "访客"));
+    trigger.classList.toggle("acctGuest", !current);
+    trigger.innerHTML = `${current ? avatar(current) : ""}<span class="acctTriggerName">${esc(current?.displayName || "登录 / 注册")}</span>${icon("down", 13)}`;
+    trigger.setAttribute("aria-label", current ? "切换账号，当前为" + current.displayName : "登录 / 注册");
     if (!popover.hidden) popover.innerHTML = popoverHtml();
   }
   function setOpen(open, focus = false) {
@@ -205,13 +214,13 @@ export function mountAccountSwitcher(root) {
       } else {
         session = await changeAccount(action, data);
       }
-      const account = session.accounts.find(item => item.id === session.activeAccountId);
+      const account = session.accounts?.find(item => item.id === session.activeAccountId);
       const switched = ["register", "login", "switch", "reconcile"].includes(action);
       if (dialog.open) dialog.close();
       if (switched) setOpen(false, true);
       else if (!popover.hidden) popover.querySelector("button:enabled")?.focus({ preventScroll: true });
       if (action === "password") form?.reset();
-      tell(switched ? "已切换至 " + account.displayName :
+      tell(!session.authenticated ? "已返回访客模式" : switched ? "已切换至 " + account.displayName :
         action === "profile" ? "账号资料已保存" :
         action === "password" ? "新密码已保存" : data.all ? "已退出全部独立账号" : "已从本机移除账号");
     } catch (error) {

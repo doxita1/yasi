@@ -55,12 +55,12 @@ function profileFields(data, defaultColor) {
 }
 
 function makeContext(hostUserId, primary, sessions, selected) {
-  const active = sessions.find(entry => entry.account.id === selected);
+  const active = sessions.find(entry => entry.account.id === selected) ?? (hostUserId ? undefined : sessions[0]);
   return {
-    activeOwner: active ? "local:" + active.account.id : hostUserId,
-    activeAccountId: active?.account.id || "primary",
-    hostUserId,
-    accounts: [primary, ...sessions.map(entry => entry.account)],
+    activeOwner: active ? "local:" + active.account.id : hostUserId || "",
+    activeAccountId: active?.account.id || (hostUserId ? "primary" : null),
+    hostUserId: hostUserId || null,
+    accounts: [...(hostUserId ? [primary] : []), ...sessions.map(entry => entry.account)],
     sessions,
   };
 }
@@ -71,8 +71,9 @@ export async function resolveAccountContext(request, env, hostUser, includeProfi
   const [selected, ...stored] = encoded.split(".", maxAccounts + 1);
   const tokens = [...new Set(stored.filter(token => /^[A-Za-z0-9_-]{43}$/.test(token)))];
   const hashes = await Promise.all(tokens.map(digest));
+  if ((hostUser || hashes.length) && !env.DB) fail(503, "database_unavailable");
   const [profile, records] = await Promise.all([
-    includeProfile ? one(env.DB, "SELECT display_name AS displayName, avatar_color AS avatarColor FROM account_profiles WHERE owner=?", hostUser) : null,
+    includeProfile && hostUser ? one(env.DB, "SELECT display_name AS displayName, avatar_color AS avatarColor FROM account_profiles WHERE owner=?", hostUser) : null,
     hashes.length ? rows(env.DB, `SELECT token_hash, a.account_id AS id, a.username,
       a.display_name AS displayName, a.avatar_color AS avatarColor
       FROM account_sessions s JOIN local_accounts a ON a.account_id=s.account_id
@@ -91,11 +92,11 @@ export async function resolveAccountContext(request, env, hostUser, includeProfi
 
 export function accountResponse(context, status = 200, url) {
   const { activeAccountId, activeOwner, hostUserId, accounts, sessions } = context;
-  const response = json({ authenticated: true, userId: activeOwner, hostUserId, activeAccountId, accounts }, status);
+  const response = json({ authenticated: !!activeOwner, userId: activeOwner || null, hostUserId, activeAccountId, accounts }, status);
   if (url) {
-    const vault = [activeAccountId, ...sessions.map(entry => entry.token)].join(".");
+    const vault = sessions.length ? [activeAccountId, ...sessions.map(entry => entry.token)].join(".") : "";
     response.headers.append("Set-Cookie", vaultName + "=" + vault +
-      "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + lifetimeSeconds + (url.protocol === "https:" ? "; Secure" : ""));
+      "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + (sessions.length ? lifetimeSeconds : 0) + (url.protocol === "https:" ? "; Secure" : ""));
   }
   return response;
 }
@@ -149,6 +150,7 @@ async function authenticate(db, context, data, register, url) {
 }
 
 async function switchTo(db, context, accountId, url) {
+  if (accountId === "primary" && !context.hostUserId) fail(401, "sign_in_required");
   if (accountId !== "primary") {
     const entry = context.sessions.find(item => item.account.id === accountId);
     if (!entry) fail(401, "session_required");
@@ -223,6 +225,7 @@ export async function handleAccountApi(request, env, context, url) {
   }
   requireMethod(request.method, ["POST"]);
   const data = await body(request);
+  if (!context.activeOwner && !data.username && !data.password) fail(401, "sign_in_required");
   switch (path) {
     case "/api/accounts/register": return authenticate(env.DB, context, data, true, url);
     case "/api/accounts/login": return authenticate(env.DB, context, data, false, url);

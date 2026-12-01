@@ -1,3 +1,4 @@
+import { renderStudyLinks } from "./study-links.js";
 import { esc, icon } from "./icons.js";
 import { getState, getDraft, saveDraft, saveAttempt, putAudio, getAudio, getAccountScope, startAccountRecording } from "./sync.js";
 import { openStudioCoach } from "./studio-tools.js";
@@ -28,7 +29,7 @@ export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) 
         <div class="re-word-count"><span data-paper-words>${wordCount(text)} 词</span><span data-paper-draft-status role="status">${text ? "已保存草稿" : ""}</span></div>
         <div class="re-actions"><button class="btn green" data-paper-coach${text.trim() ? "" : " disabled"}>${icon("spark",16)} 送入 AI 私教精批</button>
         <button class="btn" data-paper-writing-done ${done || !text.trim() ? "disabled" : ""}>${done ? "本题已完成" : "标为已完成"}</button></div>
-      </section></div>`;
+      </section></div>` + renderStudyLinks({ page: "writing", text: title + " " + task.prompt });
   }
   root.oninput = event => {
     if (!event.target.matches("[data-paper-draft]")) return;
@@ -137,7 +138,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
         ${captureBusy ? "正在连接麦克风…" : recorder ? "结束并保存录音" : "开始录音"}</button></div>
       <p data-record-status role="status">${recorder ? "正在录音…" : ""}</p>
       ${recordings.length ? `<h3>本部分录音</h3><ul>${recordings.map((r,i) => `<li><button class="btn" data-play-recording="${esc(r.id)}">播放录音 ${i+1}</button>
-       <small>${esc(new Date(r.at).toLocaleString("zh-CN"))}</small></li>`).join("")}</ul>` : ""}</section></div>`;
+       <small>${esc(new Date(r.at).toLocaleString("zh-CN"))}</small></li>`).join("")}</ul>` : ""}</section></div>` + renderStudyLinks({ page: "speaking", text: part.prompt });
     if (captureBusy || recorder) root.querySelectorAll("[data-output-part]").forEach(b => b.disabled = true);
     if (phase) timerTick();
   }

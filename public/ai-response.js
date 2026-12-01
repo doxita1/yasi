@@ -9,7 +9,7 @@ const messages = {
     "请从服务商控制台重新复制一整行密钥，去掉空格、换行、引号或反斜线。",
   provider_key_mismatch:
     "这是 OpenAI 项目或服务账号密钥。请改选 OpenAI 官方 GPT，再保存并测试。",
-  sign_in_required: "请先使用受邀账号登录学习室，再打开 AI 设置。",
+  sign_in_required: "请从右上角登录站内账号或使用 ChatGPT 登录，再打开 AI 设置。",
   account_changed:
     "当前登录账号已改变。请刷新页面，在正确账号下重新打开 AI 设置。",
   provider_not_configured:

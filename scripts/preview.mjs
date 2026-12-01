@@ -160,7 +160,7 @@ const server = http
       ) {
         const name = url.pathname.endsWith("/b")
           ? "b"
-          : url.pathname.startsWith("/signout")
+          : url.pathname === "/signout-with-chatgpt" || url.pathname === "/__preview/account/signedout"
             ? "signedout"
             : "a";
         res

@@ -232,7 +232,7 @@ export function checkAnswer(word, mode, answer, plays) {
             : result.type,
   };
 }
-export function selectWords(scope, review, limit = 3) {
+export function selectWords(scope, review, limit = 3, examIndex) {
   let ids;
   if (scope === "errors" || scope === "due") {
     const now = Date.now();
@@ -250,7 +250,10 @@ export function selectWords(scope, review, limit = 3) {
       )
       .map((w) => w.id);
   } else {
-    ids = findTopic(scope)?.words || [...(byId.has(scope) ? [scope] : [])];
+    if (scope.startsWith("paper:")) {
+      const paperWords = examIndex?.paperWords?.[scope.slice("paper:".length)];
+      ids = Array.isArray(paperWords) ? paperWords.filter(id => byId.has(id)) : [];
+    } else ids = findTopic(scope)?.words || (byId.has(scope) ? [scope] : []);
     ids = [...ids].sort((a, b) => {
       const x = wordStatus(byId.get(a), review),
         y = wordStatus(byId.get(b), review);
@@ -261,6 +264,60 @@ export function selectWords(scope, review, limit = 3) {
     });
   }
   return ids.slice(0, limit);
+}
+
+function paperLabel(route) {
+  const [kind, id, test, skill] = route.split("/");
+  if (kind === "pastpapers") return `剑雅 ${id.replace("cam", "").toUpperCase()} · Test ${test} · ${skill === "reading" ? "阅读" : "听力"}`;
+  if (kind === "listening") return "听力原文 · " + id.replace("set-", "");
+  return "阅读 · " + id.replace(/^(ac|gt)-\d+-/, "").replaceAll("-", " ");
+}
+
+// refs contain the strongest citations, while paperWords supplies additional
+// papers shared by multiple words that missed the per-word citation cutoff.
+export function wordApplications(ids, index, currentPaper = "") {
+  if (!index) return [];
+  const hits = new Map();
+  function record(route, label, id) {
+    if (route === currentPaper) return;
+    if (!/^(?:pastpapers\/[^/]+\/\d+\/(?:reading|listening)$|(?:reading|listening|sentences\/read)\/)/.test(route)) return;
+    if (!hits.has(route)) hits.set(route, { route, label, words: new Set() });
+    hits.get(route).words.add(id);
+  }
+  const selected = new Set(ids);
+  function collect(wordIds) {
+    for (const id of wordIds) {
+      for (const [route, label] of index.words[id]?.refs || []) record(route, label.replace(/ · 答案$/, ""), id);
+    }
+    for (const [route, words] of Object.entries(index.paperWords)) {
+      for (const id of words) if (wordIds.has(id)) record(route, paperLabel(route), id);
+    }
+  }
+  collect(selected);
+  // Some older collocation books have no verbatim citations. Identify an
+  // attested component of the learned expression and label it explicitly.
+  if (hits.size < 3) {
+    const components = new Set();
+    for (const id of selected) {
+      for (const token of byId.get(id)?.term.match(/[a-z]{3,}/gi) || []) {
+        const word = findWordByTerm(token);
+        if (word && !selected.has(word.id)) components.add(word.id);
+      }
+    }
+    collect(components);
+  }
+  if (hits.size < 2) {
+    const neighbours = new Set(ids.flatMap(id => findTopic(byId.get(id).topic).words));
+    collect(neighbours);
+  }
+  const score = hit => [...hit.words].filter(id => selected.has(id)).length;
+  return [...hits.values()].sort((a, b) => score(b) - score(a) ||
+    b.words.size - a.words.size || a.route.localeCompare(b.route)).slice(0, 3).map(hit => ({
+      route: hit.route.startsWith("listening/") ? "transcript/" + hit.route : hit.route,
+      label: hit.label,
+      terms: [...hit.words].filter(id => !score(hit) || selected.has(id)).slice(0, 3).map(id => byId.get(id).term),
+      direct: score(hit) > 0,
+    }));
 }
 export function sequence(scope, ids, review) {
   if (scope === "errors")

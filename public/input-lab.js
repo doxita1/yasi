@@ -12,6 +12,7 @@ import { mountDictation } from "./input-dictation.js";
 import { canonicalInputUnit, setIndex } from "./input-routes.js";
 import { mountTedListeningPlayer } from "./ted-listening-player.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
+import { renderStudyLinks } from "./study-links.js";
 
 const isAudio = (mode) => mode === "listening";
 const button = (id, text, primary = false) =>
@@ -245,6 +246,10 @@ export function mountInputLab(
   const path = (cut) =>
     onNavigate ? onNavigate(cut) : (location.hash = "#" + cut);
   const packageAt = () => library[idx];
+  function transcriptLink(unit) {
+    return '<a class="il-inline il-open-transcript" data-open-transcript href="#/transcript/listening/' +
+      esc(unit) + '">打开听力原文复盘页 →</a>';
+  }
   function stopMedia() {
     releaseAt++;
     clearTimeout(segmentTimer);
@@ -363,7 +368,7 @@ export function mountInputLab(
           if (partFilter && s.part !== partFilter) return "";
           const r = activeRecords(mode, n)[0]?.[1];
           return (
-            '<button class="il-tile" type="button" data-set="' +
+            (audioMode ? '<article class="il-listening-card">' : '') + '<button class="il-tile" type="button" data-set="' +
             n +
             '"><span class="il-kicker">' +
             (s.ted ? 'TED 演讲精听 <span class="il-ted-level">' + esc(s.ted.level) + '</span>' : audioMode ? "PART " + s.part : "主题 " + (n + 1)) +
@@ -379,7 +384,8 @@ export function mountInputLab(
                 : audioMode
                   ? "10 道原创新题"
                   : "10 个核心表达") +
-            " →</span></button>"
+            " →</span></button>" +
+            (audioMode ? transcriptLink(r?.labRoute?.split("/")[1] || canonicalInputUnit(mode, n)) + "</article>" : "")
           );
         })
         .join("") +
@@ -437,6 +443,10 @@ export function mountInputLab(
     stopVocab?.();
     drawPage();
     if (audioMode && idx !== null) {
+      const unit = canonicalInputUnit(mode, idx);
+      query(".il-main").insertAdjacentHTML("beforeend", renderStudyLinks({
+        page: "listening", paperKey: "listening/" + unit, unit: routeUnit, text: packageAt().title + " " + (packageAt().ted?.topic || packageAt().subtitle || ""),
+      }));
       stopVocab = mountExamVocabDrawer(query("[data-vocab-host]"), {
         paperKey: "listening/" + canonicalInputUnit(mode, idx),
         title: packageAt().title, isSubmitted: run?.completed, beforePlay: suspend,
@@ -461,7 +471,7 @@ export function mountInputLab(
         ? s.ted ? "TED LISTENING / 演讲精听" : "IELTS LISTENING / PART " + s.part
         : "ACADEMIC LEXIS / " + String(idx + 1).padStart(2, "0"),
       s.ted ? "" : s.subtitle || s.focus,
-    ) + (audioMode ? '<div data-vocab-host></div>' : "");
+    ) + (audioMode ? transcriptLink(routeUnit) + '<div data-vocab-host></div>' : "");
     const info = s.ted ? tedInfo(s.ted) : "";
     if (s.ted && studying) {
       container.innerHTML = '<main class="il-main">' + home + heading + info +
@@ -830,6 +840,23 @@ export function mountInputLab(
     if (c) c.textContent = n + " / " + questions.length + " 已填写";
   }
   function click(e) {
+    const transcript = e.target.closest('a[href^="#/transcript/listening/"]');
+    if (transcript) {
+      const unit = transcript.hash.split("/").at(-1);
+      const entry = idx === null
+        ? activeRecords(mode, setIndex(mode, unit, library.length))[0]
+        : [key, run];
+      const attempt = entry?.[1];
+      if (attempt && !attempt.completed && !attempt.consultedTranscript) {
+        if (!window.confirm("本轮盲听还未交卷。查看原文后将记为研读后自测，继续查看吗？")) {
+          e.preventDefault();
+          return;
+        }
+        if (idx === null) saveAttempt(entry[0], { consultedTranscript: true });
+        else persist({ consultedTranscript: true });
+      }
+      return;
+    }
     const b = e.target.closest("button");
     if (!b || !container.contains(b)) return;
     if (b.dataset.part !== undefined) {
