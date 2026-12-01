@@ -27,19 +27,23 @@ export function graphic(item) {
   return `<figure class="re-graphic"><figcaption>${label}</figcaption>${images(paths, label)}</figure>`;
 }
 
-// Match printed gaps only. Bare numbers can be dates, quantities or prices.
-function inlineText(value, gapNumbers) {
-  return esc(value).replace(/(?:_{2,}|\.{3,}|…+)\s*\(?([1-9]\d?)\)?\s*(?:_{2,}|\.{3,}|…+)|\(?\b([1-9]\d?)\)?\s*(?:_{2,}|\.{3,}|…+)|_{3,}/g,
-    (match, middle, before) => {
-      const number = middle || before;
-      if (number && gapNumbers?.has(Number(number))) {
-        return `<button type="button" class="re-blank" data-re-gap="${number}" aria-label="填写第 ${number} 题">${number}</button>`;
-      }
-      return `<span class="re-blank">${number || match}</span>`;
-    });
+// Only recognise the numbers that belong to this printed exercise. A price or
+// street number immediately before a blank is part of the question.
+export function gapPattern(numbers) {
+  const keys = [...numbers].join("|") || "(?!)";
+  const rule = "(?:_{2,}|\\.{3,}|…+)";
+  return new RegExp(`${rule}[ \\t]*\\(?(${keys})\\)?[ \\t]*${rule}|\\(?\\b(${keys})\\)?[ \\t]*${rule}|_{3,}`, "g");
 }
 
-export function nativeText(text, gapNumbers) {
+export function nativeText(text, gapNumbers, renderGap) {
+  const gaps = gapPattern(gapNumbers || []);
+  function inlineText(value) {
+    return esc(value).replace(gaps, (match, middle, before) => {
+      const number = Number(middle || before);
+      if (number && renderGap) return renderGap(number);
+      return `<span class="re-blank">${number || match}</span>`;
+    });
+  }
   const lines = (text || "").trim().split(/\r?\n/).map(s => s.trim());
   const optionPattern = /^([A-Z]|[ivx]{1,6}|[A-Z]{2,3}(?=\s{2}))[.)]?\s+(.+)$/;
   const roman = "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv".split(" ");
@@ -91,10 +95,10 @@ export function nativeText(text, gapNumbers) {
         if (row.length !== headers.length) break;
         i++;
         if (!rows.length && row.every(cell => /^:?-+:?$/.test(cell))) continue;
-        rows.push(`<tr>${row.map(cell => `<td>${inlineText(cell, gapNumbers)}</td>`).join("")}</tr>`);
+        rows.push(`<tr>${row.map(cell => `<td>${inlineText(cell)}</td>`).join("")}</tr>`);
       }
       if (rows.length) {
-        output.push(`<div class="re-table-scroll" role="region" aria-label="题目表格" tabindex="0"><table><thead><tr>${headers.map(s => `<th scope="col">${esc(s)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`);
+        output.push(`<div class="re-table-scroll" role="region" aria-label="题目表格" tabindex="0"><table><thead><tr>${headers.map(s => `<th scope="col">${inlineText(s)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`);
         continue;
       }
     }
@@ -103,7 +107,7 @@ export function nativeText(text, gapNumbers) {
     // Require a pool so an ordinary sentence starting with "A" stays intact.
     const kind = optionRows.has(i) ? "options" : bullet ? "bullets" : "";
     if (!kind && list && /^[a-z]/.test(line) && !option) {
-      entries.at(-1).body += " " + inlineText(line, gapNumbers);
+      entries.at(-1).body += " " + inlineText(line);
       continue;
     }
     if (!kind || kind !== list) flush();
@@ -119,13 +123,13 @@ export function nativeText(text, gapNumbers) {
           continue;
         }
       }
-      output.push(`<p>${inlineText(line, gapNumbers)}</p>`);
+      output.push(`<p>${inlineText(line)}</p>`);
       continue;
     }
     list = kind;
     entries.push(kind === "options"
-      ? {key:option[1], body:inlineText(option[2], gapNumbers)}
-      : {body:inlineText(bullet[1], gapNumbers)});
+      ? {key:option[1], body:inlineText(option[2])}
+      : {body:inlineText(bullet[1])});
   }
   flush();
   return output.join("");

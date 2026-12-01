@@ -108,7 +108,11 @@ async function verifyPaperStats(page, base) {
 
 async function answerFirstQuestion(page) {
   const field = page.locator("[data-paper-answer]").first();
-  if (await field.evaluate(el => el.tagName === "SELECT")) await field.selectOption({ index: 1 });
+  const type = await field.evaluate(el => el.type);
+  if (type === "hidden") {
+    const number = await field.getAttribute("data-paper-answer");
+    await page.locator(`:is([data-re-members="${number}"], [data-re-members^="${number},"]) [data-re-option]`).first().click();
+  } else if (type === "select-one") await field.selectOption({ index: 1 });
   else await field.fill("evidence");
   const value = await field.inputValue();
   assert.ok(value);

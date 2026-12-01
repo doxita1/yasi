@@ -230,7 +230,7 @@ def word_similarity(native,ocr):
     return difflib.SequenceMatcher(None,tokens(native),tokens(ocr)).ratio()
 
 
-def make_part(doc,pages,part,passage_pages,corrections,render_text,out,book,official_title):
+def make_part(doc,pages,part,passage_pages,corrections,render_text,out,book,official_title,render_figures=True):
     # The page ledger comes from the reading section and the physical question
     # headings. A long passage following an exercise on the previous page is
     # still reading material, even when its paragraph labels resemble options.
@@ -248,8 +248,9 @@ def make_part(doc,pages,part,passage_pages,corrections,render_text,out,book,offi
             # Figures 3–4, is preserved as an image with its original axes.
             if book=='cam3-a' and page==98:text=''
             if len(text.split())<12:text=''
-            fig=facsimile(pg,0,limit-3,book,out)
-            if fig:figs.append(fig)
+            if render_figures:
+                fig=facsimile(pg,0,limit-3,book,out)
+                if fig:figs.append(fig)
         if limit>=pg.rect.height-1:body_pages.add(page)
         if text and readable(text):
             texts.append(text)

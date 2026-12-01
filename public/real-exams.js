@@ -59,12 +59,11 @@ function skillState(book, number, skill) {
   return record.completed ? "已完成" : "续练";
 }
 function testCard(book, test, skill) {
-  const available = Object.keys(skills).filter(s => (test.counts[s] || test.readOnly?.[s]) && (!skill || s === skill));
+  const available = Object.keys(skills).filter(s => test.counts[s] && (!skill || s === skill));
+  if (!available.length) return "";
   const missing = Object.keys(skills).filter(s => !test.counts[s] && !test.readOnly?.[s]);
-  return `<article class="panel re-card"><header><span class="re-book-name">${esc(book.title)}</span>
-    <h3>Test ${test.number}</h3></header><div class="re-card-actions">
+  return `<article class="panel re-card"><header><h3>Test ${test.number}</h3></header><div class="re-card-actions">
     ${available.map(s => {
-      if (!test.counts[s]) return `<a href="#/${paperRoute(book,test.number,s)}" data-paper-readonly="${s}">${icon(symbols[s],16)}<span>${skills[s]}</span><b>查阅原卷</b>${icon("right",14)}</a>`;
       const status = skillState(book, test.number, s);
       return `<a href="#/${paperRoute(book, test.number, s)}" data-paper-open="${s}">
         ${icon(symbols[s], 16)}<span>${skills[s]} <small>${test.counts[s]} ${s === "speaking" ? "部分" : "题"}</small></span>
@@ -73,8 +72,10 @@ function testCard(book, test, skill) {
 }
 function mountCatalog(root, library, essayOnly) {
   if (essayOnly) Object.assign(filters, {category:"essays", number:"", skill:"writing", search:""});
-  const numbers = [...new Set(library.books.map(book => book.number))].sort((a,b) => a - b);
-  root.innerHTML = `${titleBlock("剑雅真题库", `剑桥雅思 ${library.books.length} 册 · 历年大作文 ${library.essays.count} 题`)}
+  else if (filters.category === "essays") Object.assign(filters, {category:"", number:"", skill:"", search:""});
+  const numbers = [...new Set(library.books.map(book => book.number))].sort((a,b) => b - a);
+  const gradedCount = library.books.flatMap(b => b.tests).reduce((sum,t) => sum + Number(t.counts.reading === 40) + Number(t.counts.listening === 40),0);
+  root.innerHTML = `${titleBlock("剑雅真题库", `剑桥雅思 ${library.books.length} 册 · ${gradedCount} 套听读真题可作答、自动判分 · 历年大作文 ${library.essays.count} 题`)}
     <div class="panel re-filters">
       <label>考试类别<select data-paper-track>${options([["","全部类别"],["A","A 类 Academic"],["G","G 类 General"],["essays","历年大作文"]],filters.category)}</select></label>
       <label>书册<select data-paper-book>${options([["","全部书册"],...numbers.map(n => [n,"剑 " + n])],filters.number)}</select></label>
@@ -128,7 +129,7 @@ function mountCatalog(root, library, essayOnly) {
     const matches = text => words.every(word => text.normalize("NFKC").toLowerCase().includes(word));
     root.querySelector("[data-paper-book]").disabled = category === "essays";
     const wantsEssays = (!category || category === "essays") && !number && (!skill || skill === "writing");
-    const sections = [];
+    const sections = [], earlyPractice = [], reference = [];
     for (const book of library.books) {
       if ((category && category !== book.category) || (number && +number !== book.number)) continue;
       const tests = book.tests.filter(test => {
@@ -137,13 +138,23 @@ function mountCatalog(root, library, essayOnly) {
           [book.title, book.id, `剑${book.number}`, `剑 ${book.number}`, `Test ${test.number}`, book.category,
             book.category === "A" ? "Academic" : "General", ...available.map(s => skills[s]), ...(test.titles || [])].join(" "));
       });
-      if (tests.length) sections.push(`<section class="re-book"><h2>${esc(book.title)}</h2>${book.sourceNote ? `<p class="re-caption">${esc(book.sourceNote)}</p>` : ""}
-        <div class="re-cards">${tests.map(test => testCard(book, test, skill)).join("")}</div></section>`);
+      for (const test of tests) {
+        for (const subject of Object.keys(test.readOnly || {})) {
+          if (test.counts[subject] || (skill && skill !== subject)) continue;
+          reference.push(`<a href="#/${paperRoute(book,test.number,subject)}" data-paper-readonly="${subject}">${icon(symbols[subject],16)} ${esc(paperTitle(book,test.number,subject))} ${icon("right",14)}</a>`);
+        }
+      }
+      const cards = tests.map(test => testCard(book, test, skill)).join("");
+      if (cards) (book.number <= 2 ? earlyPractice : sections).push(`<section class="re-book"><h2>${esc(book.title)}</h2>${book.sourceNote ? `<p class="re-caption">${esc(book.sourceNote)}</p>` : ""}
+        <div class="re-cards">${cards}</div></section>`);
     }
     const essayCard = wantsEssays && category !== "essays" && !words.length && library.essays.count
       ? `<a class="panel re-essay-link" href="#/pastpapers/essays"><span>${icon("pen",20)} 历年雅思大作文真题</span>
         <b>2015–2020 · ${library.essays.count} 题 ${icon("right",14)}</b></a>` : "";
-    result.innerHTML = essayCard + sections.join("");
+    const focused = !sections.length && (number || skill || words.length);
+    result.innerHTML = sections.join("") + essayCard
+      + (earlyPractice.length ? `<details class="panel re-panel re-early"${focused && !reference.length ? " open" : ""}><summary>剑 1–2 写作与口语练习</summary>${earlyPractice.join("")}</details>` : "")
+      + (reference.length ? `<details class="panel re-panel re-early" data-paper-archive${focused ? " open" : ""}><summary>早期旧制与原书勘误参考卷（仅阅读，不计自动分） <small>${reference.length} 卷</small></summary><div class="re-reference-links">${reference.join("")}</div></details>` : "");
     if (wantsEssays && (category === "essays" || words.length) && library.essays.count) {
       result.insertAdjacentHTML("beforeend", '<p class="pageNote" data-essay-loading>正在读取大作文题目…</p>');
       loadShard(library.essays.shard).then(data => {

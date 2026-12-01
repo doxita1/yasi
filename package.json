@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/preview.mjs",
+    "prebuild": "node scripts/verify-real-exams.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --test server/*.test.mjs scripts/*.test.mjs",
     "test:browser": "node scripts/browser-smoke.mjs"
@@ -14,7 +15,12 @@
     "node": ">=22.13"
   },
   "devDependencies": {
+    "dictionary-en": "4.0.0",
+    "dictionary-en-gb": "3.0.0",
     "esbuild": "0.28.2",
-    "playwright-core": "1.65.1"
+    "nspell": "2.1.5",
+    "parse5": "8.0.0",
+    "playwright-core": "1.65.1",
+    "word-list": "4.1.0"
   }
 }

@@ -2,13 +2,24 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { answerVariants, gradeExam, normalizeAnswer } from "../public/real-exams-grader.js";
+import { displayFields, supplementFields, textIssues } from "./real-exam-text-quality.mjs";
+import { verifyRenderedGroup, verifyGradedGroup } from "./real-exam-layout-quality.mjs";
+import { verifyProductiveSource } from "./real-exam-productive-source.mjs";
 
 const dirArg = process.argv.indexOf("--dir");
 const root = dirArg >= 0 ? path.resolve(process.argv[dirArg + 1]) : fileURLToPath(new URL("../public/real-exams/", import.meta.url));
 const keys = fileURLToPath(new URL("./real-exam-keys/", import.meta.url));
 const json = file => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const load = name => json(path.join(root, name));
+const proof = name => JSON.parse(gunzipSync(readFileSync(new URL(name, import.meta.url))).toString());
+const readingProofs = proof("./real-exam-reading-proofs.json.gz");
+const reviewedCopy = proof("./real-exam-reviewed-copy.json.gz");
+const signatures = json(fileURLToPath(new URL("./real-exam-proof-signatures.json", import.meta.url)));
+const spellings = Object.assign({"essay-2019-08-17":["iPad"]}, ...["reading","question","reference","supplement","productive"].map(kind =>
+  json(fileURLToPath(new URL(`./real-exam-${kind}-spellings.json`,import.meta.url)))));
 const range = n => Array.from({length:n}, (_, i) => i + 1);
 const badText = /[\u0000-\u0008\u000B-\u001F\u007F\uFFFD]|erosicm|\bJetter\b|If you score|Answer Keys?|examination conditions/i;
 const damagedDisplay = value => /[{}~^\\\uFFFD]|[a-z][0-9][a-z]|[a-z][@_|][a-z]|\bo{4,}\b|\berosicm\b|\bJetter\b/i
@@ -34,6 +45,21 @@ function verifyGraphic(item, required) {
     figure(clip);
   }
 }
+
+function verifySourceText(paper, kind, id) {
+  const fields = [
+    paper.groups.map(g => [g.id,g.sourcePages,g.instruction,g.text]),
+    paper.questions.map(q => [q.number,q.sourcePage,q.prompt]),
+    kind === "reading" ? paper.parts.map(p => [p.number,p.sourcePages,p.title,p.text]) : []
+  ];
+  verifySignature(fields,id);
+}
+
+function verifySignature(value, id) {
+  const signature = createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  assert.equal(signature,signatures[id],id + " differs from the independent source-page transcription");
+}
+const sourcePageRows = pages => pages.map(p => [p.number,p.side || "",p.text]);
 
 function safeRelative(value) {
   assert.equal(typeof value, "string");
@@ -74,6 +100,9 @@ function verifyPaper(paper, kind, official) {
     verifyGraphic(g);
     assert.ok(!damagedDisplay(g.instruction) && !damagedDisplay(g.text),"Damaged selectable text in group "+g.id);
     groupIds.add(g.id);
+    const groupRows = qs.filter(q => q.group === g.id);
+    verifyRenderedGroup(g, groupRows);
+    verifyGradedGroup(g, groupRows);
     const instruction = g.instruction.replace(/[–—]/g,"-");
     const declared = /(?:correct|appropriate) letters?[, ]+([A-Z])\s*-\s*([A-Z])(?=\W|$)/.exec(instruction);
     const upper = instruction.toUpperCase();
@@ -104,6 +133,7 @@ function verifyPaper(paper, kind, official) {
     assert.ok(!badText.test(q.answer) && !/[\p{Script=Han}{}]/u.test(q.answer), tag);
     assert.equal(q.unorderedGroup ?? null,official.unordered[q.number] ?? null,tag);
     const variants = answerVariants(q.answer);
+    assert.equal(q.answer,official.answers[q.number-1],tag);
     assert.deepEqual(variants.sort(),answerVariants(official.answers[q.number-1]).sort(),tag);
     assert.ok(variants.length && variants.every(v => v.length <= 120 && !/[()]/.test(v)), tag);
     if (q.type === "tfng" || q.type === "ynng") {
@@ -157,27 +187,62 @@ function verifyPaper(paper, kind, official) {
 export function verifyRealExams() {
   figures.clear();
   const index = load("index.json"), results = [], books = new Set(), files = new Set();
+  const bookNumbers = index.books.map(book => book.number);
+  assert.deepEqual(bookNumbers,[...bookNumbers].sort((a,b) => b-a),"Cambridge catalog must list the newest books first");
+  const archivedReading = {};
   const errors = [];
   const coverage = {papers:0, groups:0, questions:0, graphicGroups:0, writing:0, samples:0, speaking:0};
+  const textCoverage = {fields:0, tokens:0, referencePapers:0, passages:0, scripts:0, renderedGroups:0};
+  const audit = fields => {
+    for (const [label, value] of fields) {
+      textCoverage.fields++;
+      textCoverage.tokens += value.match(/[\p{L}\d]+(?:[’'][\p{L}\d]+)*/gu)?.length || 0;
+      if (label.endsWith("audioscript")) textCoverage.scripts++;
+      errors.push(...textIssues(label,value,spellings));
+    }
+  };
   for (const b of index.books) {
     assert.match(b.id,/^cam\d+-[ag]$/);
     assert.ok(!books.has(b.id) && !files.has(b.shard));
     books.add(b.id); files.add(b.shard);
     safeRelative(b.shard);safeRelative(b.sourcePath);
     const shard = load(b.shard);
+    verifyProductiveSource(shard);
+    audit(displayFields(shard));
     assert.equal(shard.id,b.id);assert.equal(shard.sourcePath,b.sourcePath);
     assert.deepEqual(shard.tests.map(t => t.number),b.tests.map(t => t.number));
     assert.equal(new Set(shard.tests.map(t => t.number)).size,shard.tests.length);
     const counts = {book:b.id,tests:shard.tests.length,listening:0,reading:0,writing:0,speaking:0,checked:0};
     for (const [i,t] of shard.tests.entries()) {
       const entry = b.tests[i];
+      const transcriptProof = reviewedCopy[`${b.id}/${t.number}`] || {};
+      const scriptRows = t.listening?.parts.map(p => [p.number,p.audioscriptPages,p.audioscript]) ||
+        Object.entries(t.audioscripts || {}).map(([number,script]) => [Number(number),script]);
+      verifySignature(scriptRows,`${b.id} T${t.number} scripts`);
+      for (const part of t.reading?.parts || []) {
+        textCoverage.passages++;
+        const label = `${b.id} T${t.number} P${part.number}`, canonical = readingProofs[label];
+        if (canonical) {
+          assert.deepEqual(part.sourcePages, canonical.pages, label + " physical pages");
+          assert.equal(part.text, canonical.text, label + " differs from the reading transcription");
+        }
+      }
+      for (const [number, script] of [...Object.entries(t.audioscripts || {}), ...(t.listening?.parts || []).map(p => [p.number,p.audioscript])]) {
+        const expected = transcriptProof["listening/script/" + number];
+        if (expected !== undefined) assert.equal(script, expected, `${b.id} T${t.number} listening transcript ${number}`);
+      }
       assert.deepEqual(Object.keys(t.readOnly ?? {}).sort(),Object.keys(entry.readOnly ?? {}).sort());
       for (const [kind,original] of Object.entries(t.readOnly ?? {})) {
+        textCoverage.referencePapers++;
+        verifySignature(sourcePageRows(original.pages),`${b.id} T${t.number} ${kind} reference`);
         assert.ok(!t[kind] && original.reason && original.pages?.length, `${b.id} T${t.number} ${kind}: read-only original`);
         safeRelative(original.sourcePath);
         for (const page of original.pages) {
           assert.ok(Number.isInteger(page.number) && page.number > 0);
           english(page.text, `${b.id} T${t.number} ${kind} p${page.number}: missing archived text`);
+          const reference = transcriptProof[`${kind}/leaf/${page.number}${page.side || ""}`];
+          if (reference !== undefined) assert.equal(page.text,reference,`${b.id} T${t.number} ${kind} p${page.number} text/order differs from the reading copy`);
+          if (kind === "reading") archivedReading[page.figure] = page.text;
           figure(page.figure);
         }
       }
@@ -190,6 +255,7 @@ export function verifyRealExams() {
         if (!paper) continue;
         try {
           if (["listening","reading"].includes(kind)) {
+            verifySourceText(paper,kind,`${b.id} T${t.number} ${kind}`);
             const sourceBook = paper.sourceBook ?? b.id;
             const ledger = json(path.join(keys,sourceBook+".json"));
             const firstPage = Math.min(...Object.keys(ledger.keys).map(Number));
@@ -228,10 +294,12 @@ export function verifyRealExams() {
     results.push(counts);
   }
   assert.deepEqual(readdirSync(root).filter(f => /^cam.*\.json$/.test(f)).sort(),[...files].sort());
+  assert.deepEqual(load("archive-reading-text.json"), archivedReading, "Stale archived reference-page transcription");
   const {essays} = load(index.essays.shard);
   assert.equal(essays.length,index.essays.count);
   assert.equal(new Set(essays.map(e => e.id)).size,essays.length);
   const byYear = {};
+  audit(essays.map(e => [e.id,e.prompt]));
   for (const e of essays) {
     assert.ok(e.prompt.trim().length > 30 && e.topic && e.sourcePages.length && e.sourceHeading,e.id);
     assert.ok(!e.date || e.date.startsWith(e.year+"-"),e.id);
@@ -246,10 +314,12 @@ export function verifyRealExams() {
   if (index.supplements) {
     safeRelative(index.supplements.shard);
     const {papers} = load(index.supplements.shard);
+    audit(supplementFields(papers));
     assert.equal(papers.length,index.supplements.count);
     assert.equal(new Set(papers.map(p=>p.id)).size,papers.length);
     for (const paper of papers) {
       safeRelative(paper.sourcePath);
+      verifySignature(sourcePageRows([...paper.reading,...paper.writing]),paper.id);
       for (const pages of [paper.reading,paper.writing]) {
         assert.ok(pages.length && pages.every(p=>Number.isInteger(p.number) && p.number>0));
         assert.deepEqual(pages.map(p=>p.number),pages.map(p=>p.number).sort((a,b)=>a-b));
@@ -263,7 +333,11 @@ export function verifyRealExams() {
   if (errors.length) throw Error(errors.join("\n"));
   assert.deepEqual([coverage.papers, coverage.groups, coverage.questions, coverage.writing, coverage.samples, coverage.speaking],
     [182, 1434, 7280, 192, 176, 296], "Published paper and text coverage");
-  return {results,coverage,essays:essays.length,figures:figures.size,scans:index.scans.length};
+  textCoverage.renderedGroups = coverage.groups;
+  assert.equal(textCoverage.referencePapers, 18, "Archived paper count");
+  assert.equal(textCoverage.passages, 258, "Reading passage count");
+  assert.equal(textCoverage.scripts, 416, "Scored and archived transcript count");
+  return {results,coverage,textCoverage,essays:essays.length,figures:figures.size,scans:index.scans.length};
 }
 
 if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
@@ -274,6 +348,7 @@ if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
       papers:results.reduce((sum,b)=>sum+b.listening+b.reading,0),
       checked:results.reduce((sum,b)=>sum+b.checked,0),
       passRate:results.some(b=>b.checked) ? 1 : null,
+      textCoverage:summary.textCoverage,
       books:results.map(b=>({...b,passRate:b.checked ? 1 : null})),
     };
     const destination=path.join(root,"quality-report.json");

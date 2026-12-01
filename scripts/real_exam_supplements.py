@@ -27,7 +27,7 @@ EARLY_SOURCE_HASH = {
 }
 
 
-def extract_supplements(root, sources, out, archive_text):
+def extract_supplements(root, sources, out, archive_text, render_figure=figure):
     papers=[]
     with gzip.open(Path(__file__).with_name('real-exam-supplement-text.json.gz'), 'rt', encoding='utf8') as file:
         corrected = json.load(file)
@@ -53,7 +53,7 @@ def extract_supplements(root, sources, out, archive_text):
                         box=pymupdf.Rect(page.rect)
                         if side=='L': box.x1=box.width/2
                         if side=='R': box.x0=box.width/2
-                        frame={'number':number,'figure':'supplements/'+figure(page,out/'supplements',
+                        frame={'number':number,'figure':'supplements/'+render_figure(page,out/'supplements',
                                f'{id}-p{number}{side.lower()}',box)}
                         frame['text']=corrected.get(frame['figure']) or archive_text(page,box)
                         if side: frame['side']=side

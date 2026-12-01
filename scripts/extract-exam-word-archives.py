@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pymupdf
 
+from real_exam_archive_columns import read_leaf
+
 HERE = Path(__file__).resolve().parent
 SHARDS = HERE.parent / "public" / "real-exams"
 OUTPUT = HERE / "exam-word-archive-pages.json.gz"
@@ -54,18 +56,24 @@ def build(library, tessdata):
                 # The task card in a double spread is on the right, matching
                 # the crop in real_exam_productive.speaking_parts().
                 archives["speaking"] = {"sourcePath": book["sourcePath"], "pages": [
-                    {"number": part["sourcePages"][0], "figure": part["figure"],
+                    {"number": part["sourcePages"][0], "figure": part["figure"], "text": part.get("prompt"),
                      "side": "R" if book["id"] == "cam2-a" else None}
                     for part in speaking["parts"]]}
             for skill, archive in archives.items():
                 with pymupdf.open(library / archive["sourcePath"]) as doc:
                     for frame in archive["pages"]:
+                        if frame.get("text"):
+                            pages[frame["figure"]] = frame["text"]
+                            continue
                         number, side = frame["number"], frame.get("side")
                         page = doc[number - 1]
                         width = page.rect.width / (2 if side else 1)
                         left = width if side == "R" else 0
-                        # Native text blocks in Cambridge 2 already read down
-                        # each column. Sorting by y would weave columns together.
+                        if side:
+                            archive_text = runpy.run_path(str(HERE / "extract-real-exams.py"))["archive_text"]
+                            pages[frame["figure"]] = read_leaf(page, side, archive_text)
+                            continue
+                        # Follow the page ledger for older single-leaf snapshots.
                         rows = [(y, line) for x, y, ex, ey, line in body_lines(page)
                                 if left <= (x + ex) / 2 < left + width
                                 and not ((y < page.rect.height * .16 or ey > page.rect.height * .88)

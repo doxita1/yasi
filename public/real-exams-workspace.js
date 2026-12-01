@@ -1,52 +1,54 @@
 import { esc, icon } from "./icons.js";
 import { getState, saveAttempt, saveReview } from "./sync.js";
 import { gradeExam } from "./real-exams-grader.js";
+import { scoreCard } from "./real-exams-results.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 import { downloadPaperProgress, readPaperProgress, mergePaperProgress } from "./real-exams-transfer.js";
 import { findLocalFile, mountLocalAudioFiles, scriptNarrator } from "./real-exams-audio.js";
 import { mountVocabLens, renderStudyLinks, vocabLensToggle } from "./study-links.js";
 import { back } from "./real-exams.js";
-import { graphic, nativeText, originScan } from "./real-exams-print.js";
-
-const printedRange = /^(?:(?:PART|SECTION)\s+\d+\s+)?Questions?\s+\d+(?:\s*(?:[–—-]|and|to)\s*\d+)?\b\s*/i;
-function groupBadge(group, question) {
-  const directions = group.instruction.replace(/\s*\/\s*/g,"/").replace(/\s+/g," ");
-  const words = directions.match(/\b(?:(?:(?:A )?NUMBERS? (?:AND\/OR|OR|AND) )?(?:NO MORE THAN )?(?:ONE|TWO|THREE|FOUR) WORDS?(?: (?:AND\/OR|OR|AND) (?:A |ONE )?NUMBERS?)?|(?:A|ONE) NUMBER)(?: ONLY)?\b/i);
-  if (words) return words[0].toUpperCase();
-  return {tfng:"TRUE / FALSE / NOT GIVEN", ynng:"YES / NO / NOT GIVEN", choice:"选择题", matching:"配对题", fill:"填空题"}[question.type] || "";
-}
-
-// A numbered statement or multiple-choice question can carry its answer field
-// immediately beneath it when every printed stem matches the linked question.
-// Keep shared notes, word banks and incomplete/retry sets together as printed.
-function numberedStems(text, rows) {
-  if (rows.some(q => q.type === "fill" || q.unorderedGroup)) return null;
-  const lines = text.split("\n");
-  const numbered = lines.map((line, i) => ({ match: /^(\d{1,2})[.)]?\s+(.*)$/.exec(line.trim()), i })).filter(row => row.match);
-  if (numbered.length !== rows.length) return null;
-  const options = [];
-  for (const [index, {match, i}] of numbered.entries()) {
-    if (+match[1] !== rows[index].number) return null;
-    const end = numbered[index + 1]?.i ?? lines.length;
-    let stem = match[2], next = i + 1;
-    const prompt = rows[index].prompt.replace(/\s+/g, " ").trim();
-    while (stem.length < prompt.length && next < end) stem = (stem + " " + lines[next++].trim()).trimEnd();
-    if (stem !== prompt) return null;
-    options.push(lines.slice(next, end).join("\n").trim());
-  }
-  return {intro:lines.slice(0, numbered[0].i).join("\n").trim(), options};
-}
+import { nativeText, originScan } from "./real-exams-print.js";
+import { renderObjectiveGroup } from "./real-exams-layout.js";
 
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-function markedText(text, ranges = []) {
+function markedText(text, ranges = [], offset = 0) {
   let start = 0, out = "";
-  for (const [lo, hi] of ranges) {
-    if (lo < start || hi > text.length || hi <= lo) continue;
-    out += esc(text.slice(start, lo)) + `<mark data-re-unmark="${lo}" title="点击移除划线">${esc(text.slice(lo, hi))}</mark>`;
+  for (const [original, end] of ranges) {
+    const lo = Math.max(0,original - offset), hi = Math.min(text.length,end - offset);
+    if (lo < start || hi <= lo) continue;
+    out += esc(text.slice(start, lo)) + `<mark data-re-unmark="${original}" title="点击移除划线">${esc(text.slice(lo, hi))}</mark>`;
     start = hi;
   }
   return out + esc(text.slice(start));
 }
+// Keep the original separators as text nodes so offsets in saved highlights,
+// selections and transferred progress still refer to the PDF transcription.
+function passageHtml(text, ranges) {
+  const parts = text.split(/(\n[ \t]*\n+)/);
+  const labelled = new Set();
+  const firstB = parts.findIndex((part,i) => i % 2 === 0 && /^B\s+/.test(part));
+  if (firstB > 0) {
+    const firstA = parts.slice(0,firstB).findLastIndex((part,i) => i % 2 === 0 && /^A\s+/.test(part));
+    if (firstA >= 0) {
+      let next = 65;
+      for (let i = firstA; i < parts.length; i += 2) {
+        if (parts[i][0] === String.fromCharCode(next) && /\s/.test(parts[i][1] || "")) {
+          labelled.add(i); next++;
+        }
+      }
+    }
+  }
+  let offset = 0;
+  return parts.map((part,i) => {
+    const start = offset;
+    offset += part.length;
+    if (i % 2) return esc(part);
+    const label = labelled.has(i) ? `<span class="re-paragraph-label">${markedText(part[0],ranges,start)}</span>` : "";
+    const skip = label ? 1 : 0;
+    return `<p>${label}${markedText(part.slice(skip),ranges,start + skip)}</p>`;
+  }).join("");
+}
+
 function mergeRange(ranges, start, end) {
   const merged = [];
   for (const [lo, hi] of [...ranges,[start,end]].sort((a,b) => a[0]-b[0])) {
@@ -92,7 +94,9 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     }
     else store({score:result.score,total:result.total,completed:true,completedAt:new Date().toISOString()});
     draw();
-    root.querySelector("[data-paper-score]")?.focus();
+    const card = root.querySelector("[data-paper-score]");
+    card?.focus({preventScroll:true});
+    card?.scrollIntoView({block:"start"});
   }
   function retry() {
     if (record.showOriginal && record.retryNumbers?.length && !record.retrySubmitted) {
@@ -120,46 +124,13 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
         problem:{prompt:context + q.prompt,correctAnswer:String(answer)},due:new Date().toISOString()});
       count++;
     }
-    status(count ? `已将 ${count} 道错题加入雅思错题本与复习本。` : "这些错题已在错题本与复习本中。");
+    root.querySelector("[data-error-save-status]").textContent =
+      count ? `已将 ${count} 道错题加入雅思错题本与复习本。` : "这些错题已在错题本与复习本中。";
   }
-  function questionHtml(q, printedOptions = "", lastHeading) {
-    const result = grade?.results.find(r => r.number === q.number), value = responses()[q.number] || "";
-    let choices = q.options || (q.type === "tfng" ? ["TRUE","FALSE","NOT GIVEN"] : q.type === "ynng" ? ["YES","NO","NOT GIVEN"] : []);
-    if (choices[0] === "i" && choices.includes(lastHeading)) {
-      choices = choices.slice(0, choices.indexOf(lastHeading) + 1);
-    }
-    const attrs = `aria-label="Q${q.number} 答案" data-paper-answer="${q.number}" ${submitted() ? "disabled" : ""}`;
-    const input = choices.length && !(q.selectionCount > 1) ? `<select ${attrs}><option value="">选择答案</option>${choices.map(s =>
-      `<option value="${esc(s)}"${s === value ? " selected" : ""}>${esc(s)}</option>`).join("")}</select>` :
-      `<input type="text" ${attrs} maxlength="500" value="${esc(value)}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
-    const official = q.unorderedGroup ? paper.questions.filter(p => p.unorderedGroup === q.unorderedGroup).map(p => p.answer).join(" · ") : q.answer;
-    const feedback = result ? `<div class="re-feedback"><b>${result.correct ? "答对" : "答错"}</b>
-      · 官方答案 <strong lang="en">${esc(official)}</strong>${q.unorderedGroup ? "（本组顺序不限）" : ""}</div>` : "";
-    return `<div id="paper-question-${q.number}" class="re-question" data-verdict="${result ? result.correct ? "right" : "wrong" : ""}">
-      <div class="re-question-line"><strong>Q${q.number}</strong><div lang="en" class="re-question-stem">${nativeText(q.prompt)}</div></div>
-      ${printedOptions ? `<div class="re-printed-options" lang="en">${nativeText(printedOptions)}</div>` : ""}
-      ${q.selectionCount > 1 ? `<small>选 ${q.selectionCount} 项，用空格分隔。可选 ${esc(choices.join("、"))}。</small>` : ""}${input}${feedback}</div>`;
-  }
-  function groupHtml(g, questions) {
-    const rows = questions.filter(q => q.group === g.id && q.part === g.part);
-    const instruction = g.instruction.replace(printedRange, "").trim();
-    let body = g.text.replace(printedRange, "").trim();
-    // Earlier shards included the directions in both fields.
-    const prefix = instruction.replace(/\s+/g, " ");
-    const flat = body.replace(/\s+/g, " ");
-    if (prefix && (flat === prefix || flat.startsWith(prefix + " "))) {
-      const last = [...body.matchAll(/\S+/g)][prefix.split(" ").length - 1];
-      body = body.slice(last.index + last[0].length).trimStart();
-    }
-    const inline = numberedStems(body, rows);
-    const context = inline ? inline.intro : body;
-    const badge = groupBadge(g, rows[0]);
-    const lastHeading = /\bi\s*[–—-]\s*([ivx]+)\b/.exec(instruction)?.[1];
-    return `<section class="re-group" data-has-graphic="${g.hasGraphic === true}">
-      <header class="re-group-head"><h2 lang="en">${g.first === g.last ? `Question ${g.first}` : `Questions ${g.first}–${g.last}`}</h2>${badge ? `<span class="re-rule">${esc(badge)}</span>` : ""}</header>
-      <div class="re-instruction" lang="en">${nativeText(instruction)}</div>
-      ${context ? `<div class="re-group-text re-copy" lang="en">${nativeText(context, new Set(rows.map(q => q.number)))}</div>` : ""}
-      ${graphic(g)}${rows.map((q,i) => questionHtml(q, inline?.options[i], lastHeading)).join("")}${originScan(g)}</section>`;
+  function groupHtml(group, questions) {
+    const members = paper.questions.filter(q => q.group === group.id && q.part === group.part);
+    const activeRows = members.filter(q => questions.includes(q));
+    return renderObjectiveGroup(group, members, {activeRows, responses:responses(), results:grade?.results, submitted:submitted()});
   }
   function retryHistory() {
     const history = record.retryHistory || [];
@@ -183,18 +154,17 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     if (localFile) fileUrl = URL.createObjectURL(localFile);
     const groups = paper.groups.filter(g => g.part === currentPart && questions.some(q => q.group === g.id && q.part === g.part));
     const continueRetry = record.showOriginal && record.retryNumbers?.length && !record.retrySubmitted;
-    const score = grade ? `<section class="re-result panel" data-paper-score tabindex="-1"><h2>${retrying() ? "错题重练" : "本卷成绩"} <strong>${grade.score}/${grade.total}</strong></h2>
-      <div class="re-actions">${grade.score < grade.total ? `<button class="btn green" data-paper-retry>${continueRetry ? "继续错题重练" : "重做错题"}</button><button class="btn" data-paper-save-errors>错题加入错题本与复习本</button>` : ""}
-      ${retrying() ? '<button class="btn" data-paper-original>查看整卷结果</button>' : ""}</div></section>` : "";
+    const score = grade ? scoreCard(grade, questions, {skill, category:book.category, part:currentPart, retrying:retrying(), continueRetry}) : "";
+    const submitButton = '<button class="btn green re-submit" data-paper-submit>交卷打分 · 查看正确答案</button>';
     const readingPane = `<section class="panel re-source"><header class="re-controls">
       <span>阅读原文</span>${part.text ? '<button class="btn" data-re-font="-1" aria-label="减小原文字号">A−</button><button class="btn" data-re-font="1" aria-label="增大原文字号">A＋</button><button class="btn" data-re-mark>划线</button>' + vocabLensToggle() : ""}</header>
-      <h2 lang="en">${esc(part.title)}</h2><div data-re-passage-text lang="en" class="re-passage" style="font-size:${Number(record.font) || 17}px">${markedText(part.text || "", record.marks?.[currentPart])}</div>
+      <h2 lang="en">${esc(part.title)}</h2><div data-re-passage-text lang="en" class="re-passage" style="font-size:${Number(record.font) || 17}px">${passageHtml(part.text || "", record.marks?.[currentPart])}</div>
       ${originScan(part)}</section>`;
     const transcript = part.audioscript || "";
     const audioPane = `<section class="panel re-listen"><header class="re-controls"><span>${icon("headphones",16)} 听力录音</span>${vocabLensToggle()}</header>
       <h2 lang="en">${esc(part.title || `Part ${part.number}`)}</h2>
       ${part.text ? `<div class="re-copy" lang="en">${nativeText(part.text)}</div>` : ""}
-      ${info.audio?.[currentPart] ? `<audio data-paper-audio controls preload="none" src="${esc(fileUrl || `/api/local-exam-audio/${book.id}/${info.number}/${currentPart}`)}"></audio>
+      ${info.audio?.[currentPart] ? `<audio data-paper-audio controls preload="metadata" src="${esc(fileUrl || `/api/local-exam-audio/${book.id}/${info.number}/${currentPart}`)}"></audio>
       <p class="re-caption" data-audio-note>${localFile ? "已挂载本机文件" : "本机预览可直接播放"} · ${info.audioLayout === "full-test" ? "整卷录音 · " : ""}${esc(info.audio[currentPart].split(/[\\/]/).at(-1))}</p>` : '<p class="re-caption">本段未匹配到本地 MP3。</p>'}
       <div class="re-actions"><label class="btn re-file">选择本机听力文件夹<input type="file" webkitdirectory multiple accept="audio/*" data-paper-directory aria-label="选择本机 E:\\yasi 听力文件夹加载原版 MP3"></label>
       ${transcript ? `<button class="btn" data-paper-read${window.speechSynthesis ? "" : " disabled"}>朗读本段原文</button>` : ""}</div>
@@ -205,14 +175,16 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       const state = r ? (r.correct ? "right":"wrong") : responses()[q.number]?.trim() ? "filled":"";
       return `<button data-paper-jump="${q.number}" data-state="${state}" aria-label="跳到第 ${q.number} 题">${q.number}</button>`;
     }).join("");
-    root.innerHTML = `${back}<header class="re-head"><h1>${esc(meta.title)}</h1>
-      ${reading && !record.completed ? '<span class="re-clock">'+icon("clock",16)+' <b data-paper-clock>60:00</b></span>' : ""}</header>
+    root.innerHTML = `${back}<header class="re-head re-paper-toolbar"><h1>${esc(meta.title)}</h1>
+      <div class="re-actions">${reading && !record.completed ? '<span class="re-clock" aria-label="阅读剩余时间">'+icon("clock",16)+' <b data-paper-clock>60:00</b></span>' : ""}
+      ${!reading && !submitted() && info.audio?.[currentPart] ? '<span class="re-clock">'+icon("headphones",16)+' 录音 <b data-audio-clock>0:00</b></span>' : ""}
+      <span data-re-progress></span>${submitted() ? "" : submitButton}</div></header>
       ${meta.sourceNote ? `<p class="re-caption">${esc(meta.sourceNote)}</p>` : ""}
       ${score}<div data-vocab-host></div><div class="re-tabs" role="group" aria-label="试卷分段">${parts.map(p => `<button class="btn" data-paper-part="${p.number}" aria-pressed="${p.number === currentPart}">${reading ? "Passage" : "Part"} ${p.number}</button>`).join("")}</div>
       <div class="re-spread${reading ? "" : " re-audio-spread"}">${reading ? readingPane : audioPane}
       <section class="panel re-questions">${groups.map(g => groupHtml(g, questions)).join("")}</section></div>
       <footer class="panel re-nav"><h2>题号导航</h2><div class="re-jumps">${jump}</div><div class="re-actions">
-      ${!submitted() ? '<button class="btn green" data-paper-submit>交卷判分</button>' : ""}
+      ${!submitted() ? submitButton : ""}
       ${retrying() && !submitted() ? '<button class="btn" data-paper-original>返回整卷结果</button>' : ""}
       <span data-re-progress></span></div><details class="re-origin"><summary>原书出处</summary><code>E:\\yasi\\${esc(meta.sourcePath.replaceAll("/","\\"))}</code>
       ${paper.answerPage ? `<p>官方答案见 PDF 第 ${paper.answerPage} 页。</p>` : ""}</details>
@@ -226,13 +198,15 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       paperKey: meta.route, title: meta.title, isSubmitted: submitted(),
       beforePlay() { audio?.pause(); narrator?.stop(); },
     });
-    lens ??= mountVocabLens(root, { selector: "[data-re-passage-text], .re-group-text, .re-instruction, .re-printed-options, .re-question-stem", paperKey: meta.route, title: meta.title,
+    lens ??= mountVocabLens(root, { selector: "[data-re-passage-text], .re-group-text, .re-instruction, .re-bank, .re-question-stem", paperKey: meta.route, title: meta.title,
       beforePlay() { root.querySelector("[data-paper-audio]")?.pause(); narrator?.stop(); } });
     lens.refresh();
     if (!reading) {
       narrator = scriptNarrator(root.querySelector("[data-paper-read]"), () => audio?.pause(), status);
     }
     if (audio) {
+      const playbackClock = root.querySelector("[data-audio-clock]");
+      if (playbackClock) audio.ontimeupdate = () => { playbackClock.textContent = clockText(Math.floor(audio.currentTime)); };
       audio.onerror = () => {
         const note = root.querySelector("[data-audio-note]");
         if (note) note.textContent = "当前音源无法播放，可选择 E:\\yasi 下的听力文件夹。";
@@ -243,20 +217,21 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
   }
   function updateProgress() {
     const count = currentQuestions().filter(q => responses()[q.number]?.trim()).length;
-    root.querySelector("[data-re-progress]").textContent = `${count} / ${currentQuestions().length} 题已作答`;
+    for (const slot of root.querySelectorAll("[data-re-progress]")) slot.textContent = `已答 ${count} / ${currentQuestions().length}`;
   }
   function jumpTo(n) {
     const q = currentQuestions().find(q => q.number === n);
     if (!q) return;
     if (currentPart !== q.part) { currentPart = q.part; store({part:currentPart}); draw(); }
-    const target = root.querySelector(`#paper-question-${n}`);
+    const anchor = root.querySelector(`#paper-question-${n}`);
+    const target = anchor?.closest(".re-multiple") || anchor;
     target?.scrollIntoView({block:"center"});
-    target?.querySelector("[data-paper-answer]:not(:disabled)")?.focus({preventScroll:true});
+    target?.querySelector("[data-re-option]:not(:disabled), [data-paper-answer]:not([type=hidden]):not(:disabled)")?.focus({preventScroll:true});
   }
   function updateMarks(ranges) {
     store({marks:{...record.marks,[currentPart]:ranges}});
     const pane = root.querySelector("[data-re-passage-text]");
-    pane.innerHTML = markedText(pane.textContent, ranges);
+    pane.innerHTML = passageHtml(paper.parts.find(p => p.number === currentPart).text, ranges);
     lens?.refresh();
   }
   function highlight() {
@@ -278,7 +253,8 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     }
     if (b.hasAttribute("data-paper-part")) { currentPart = +b.dataset.paperPart; store({part:currentPart}); draw(); }
     else if (b.hasAttribute("data-paper-jump")) jumpTo(+b.dataset.paperJump);
-    else if (b.hasAttribute("data-re-gap")) jumpTo(+b.dataset.reGap);
+    else if (b.hasAttribute("data-result-jump")) jumpTo(+b.dataset.resultJump);
+    else if (b.hasAttribute("data-re-option")) chooseOption(b);
     else if (b.hasAttribute("data-paper-submit")) submit();
     else if (b.hasAttribute("data-paper-retry")) retry();
     else if (b.hasAttribute("data-paper-save-errors")) saveErrors();
@@ -290,12 +266,42 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     } else if (b.hasAttribute("data-re-mark")) highlight();
     else if (b.hasAttribute("data-re-unmark")) updateMarks((record.marks?.[currentPart] || []).filter(([lo]) => lo !== +b.dataset.reUnmark));
   };
+  function writeAnswers(patch) {
+    store({[retrying() ? "retryResponses" : "responses"]:{...responses(), ...patch}});
+    for (const [number,value] of Object.entries(patch)) {
+      root.querySelector(`[data-paper-jump="${number}"]`).dataset.state = value.trim() ? "filled" : "";
+    }
+    updateProgress();
+  }
+  function chooseOption(button) {
+    if (submitted()) return;
+    const group = button.closest("[data-re-members]");
+    const numbers = group.dataset.reMembers.split(",");
+    const limit = Number(group.dataset.reLimit), key = button.dataset.reOption;
+    const fields = numbers.map(n => root.querySelector(`[data-paper-answer="${n}"]`));
+    let selection = fields.flatMap(field => field.value.split(/[\s,;/&]+/)).filter(Boolean);
+    if (limit === 1) selection = [key];
+    else if (selection.includes(key)) selection = selection.filter(value => value !== key);
+    else if (selection.length < limit) selection.push(key);
+    else {
+      group.closest(".re-multiple").querySelector("[data-re-count]").textContent = `已选 ${limit} 项，更换前请先取消一个选项。`;
+      return;
+    }
+    const patch = {};
+    fields.forEach((field,i) => {
+      field.value = fields.length === 1 ? selection.join(" ") : selection[i] || "";
+      patch[numbers[i]] = field.value;
+    });
+    group.querySelectorAll("[data-re-option]").forEach(option => option.setAttribute("aria-pressed", String(selection.includes(option.dataset.reOption))));
+    const count = group.closest(".re-multiple")?.querySelector("[data-re-count]");
+    if (count) count.textContent = `请选择 ${limit} 项 · 已选 ${selection.length} 项`;
+    writeAnswers(patch);
+    status("");
+  }
   function answer(event) {
     const field = event.target.closest("[data-paper-answer]");
     if (!field || submitted() || responses()[field.dataset.paperAnswer] === field.value) return;
-    store({[retrying() ? "retryResponses" : "responses"]:{...responses(),[field.dataset.paperAnswer]:field.value}});
-    root.querySelector(`[data-paper-jump="${field.dataset.paperAnswer}"]`).dataset.state = field.value.trim() ? "filled" : "";
-    updateProgress();
+    writeAnswers({[field.dataset.paperAnswer]:field.value});
   }
   root.oninput = answer;
   root.onchange = async event => {

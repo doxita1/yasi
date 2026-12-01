@@ -18,6 +18,9 @@ import tempfile
 
 import pymupdf
 
+from real_exam_archive_columns import leaf_bounds, read_leaf
+from real_exam_copyedits import apply_book, apply_supplements
+from real_exam_reading_proofs import apply_reading_proofs
 from real_exam_essays import extract_essays
 from real_exam_graphics import attach_graphics
 from real_exam_display_text import check_display
@@ -75,7 +78,7 @@ def archive_text(page, rect, top=0):
     return '\n\n'.join(paragraphs)
 
 
-def original_pages(path, root, book, tests, issues, out):
+def original_pages(path, root, book, tests, issues, out, render_figure=figure):
     """Make quarantined material available without exposing a grading form."""
     reasons={(i.get('test'),i.get('skill')):i['reason'] for i in issues}
     with gzip.open(BASE/'scripts/real-exam-passage-ocr.json.gz','rt',encoding='utf-8') as stream:
@@ -99,10 +102,9 @@ def original_pages(path, root, book, tests, issues, out):
                 for number,side in pages:
                     page=doc[number-1]
                     rect=pymupdf.Rect(page.rect)
-                    if side=='L': rect.x1=rect.width/2
-                    if side=='R': rect.x0=rect.width/2
+                    if side: rect=leaf_bounds(page,side)
                     name=f'{book}-original-p{number}{side.lower()}'
-                    frame={'number':number,'figure':figure(page,out,name,rect)}
+                    frame={'number':number,'figure':render_figure(page,out,name,rect)}
                     revised=corrected.get(str(number)) if skill=='reading' and not side else None
                     if str(number) in corrected_questions:
                         frame['text']=corrected_questions[str(number)]
@@ -110,6 +112,7 @@ def original_pages(path, root, book, tests, issues, out):
                         limit=next(y for entries in passage_bounds[str(n)].values()
                                    for p,y in entries if p==number)
                         frame['text']='\n\n'.join(filter(None,(revised,archive_text(page,rect,limit))))
+                    elif side: frame['text']=read_leaf(page,side,archive_text)
                     else: frame['text']=archive_text(page,rect)
                     if not frame['text']:
                         raise ValueError(f'{book} {skill}: empty archive page {number}{side}')
@@ -121,7 +124,7 @@ def original_pages(path, root, book, tests, issues, out):
 def save(path, data):
     path.parent.mkdir(parents=True,exist_ok=True)
     tmp=path.with_suffix(path.suffix+'.tmp')
-    tmp.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf-8')
+    tmp.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf-8',newline='\n')
     tmp.replace(path)
 
 
@@ -274,6 +277,7 @@ def assemble(options, out):
     audio=audio_inventory(root,shelf)
     titles=load(BASE/'scripts/real-exam-titles.json')
     supplements=extract_supplements(root,sources,out,archive_text)
+    apply_supplements(supplements)
     save(out/'supplements.json',supplements)
     essays=extract_essays(root)
     save(out/'essays-2015-2020.json',{'essays':essays})
@@ -351,10 +355,15 @@ def assemble(options, out):
                 entry['titles']=[title for title in checked if title]
             if len(set(tracks.values()))==1: entry['audioLayout']='full-test'
             summary['tests'].append(entry)
+        apply_book(book,tests)
+        apply_reading_proofs(book,tests)
         save(out/(book+'.json'),{'id':book,'sourcePath':source,'tests':tests})
         summaries.append(summary)
+    save(out/'archive-reading-text.json', {f['figure']: f['text'] for tests in all_books.values()
+        for t in tests for f in t.get('readOnly',{}).get('reading',{}).get('pages',[])})
     # An index is the final write. The site never points to a partially written JSON file.
     scans=scan_list(root,shelf,scanned,audio)
+    summaries.sort(key=lambda b: (-b['number'], -sum(bool(t['counts']['reading']) for t in b['tests']), b['id']))
     index={'schemaVersion':1,'books':summaries,'scans':scans,
            'supplements':{'shard':'supplements.json','count':len(supplements['papers'])},
            'essays':{'shard':'essays-2015-2020.json','count':len(essays),'years':dict(Counter(q['year'] for q in essays))},

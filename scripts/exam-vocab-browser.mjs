@@ -100,7 +100,7 @@ async function verifyPaper(page, peer, base) {
   await peer.locator(`[data-key="${saved.reviewKey}"]`).waitFor();
 
   await page.locator('[data-paper-answer="1"]').fill("population");
-  await page.locator("[data-paper-submit]").click();
+  await page.locator("[data-paper-submit]").first().click();
   await page.locator("[data-paper-score]").waitFor();
   if (!await drawer.evaluate(el => el.open)) await drawer.locator("summary").click();
   await drawer.locator("[data-vocab-answer]").first().waitFor();
@@ -195,7 +195,8 @@ async function verifyWords(page, base) {
   await page.screenshot({path: path.join(shots, "words-paper.png"), animations: "disabled"});
   await page.locator("[data-search]").fill("yield");
   const row = page.locator('[data-word-id="w-yield"]');
-  assert.match(await row.innerText(), /真题\s*17\s*次/);
+  // Cambridge 14 Academic T2 P3 includes "the benefit it yields".
+  assert.match(await row.innerText(), /真题\s*18\s*次/);
   const sources = row.locator(".cw-source-link");
   assert.ok(await sources.count() >= 2 && await sources.count() <= 3);
   const href = await sources.first().getAttribute("href");

@@ -2,7 +2,6 @@ import { buildMatcher } from "../public/vocab-matcher.js";
 export { buildMatcher, wordForms } from "../public/vocab-matcher.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { gunzipSync } from "node:zlib";
 import { bank } from "../public/core-word-bank.js";
 import { skills, paperRoute } from "../public/real-exams-index.js";
 import { readingSets } from "../public/reading-lab.js";
@@ -86,7 +85,6 @@ function localSources() {
 
 export async function loadSources() {
   const { books, essays } = await json("index.json");
-  const archivePages = JSON.parse(gunzipSync(await readFile(new URL("./exam-word-archive-pages.json.gz", import.meta.url))));
   const sources = [];
   for (const book of books) {
     const shard = await json(book.shard);
@@ -98,7 +96,7 @@ export async function loadSources() {
         if (!paper && !archive) continue;
         const fields = paper && reverse ? examPassages(paper, skill)
           : archive ? texts(archive.pages.map(page => {
-            const text = page.text || archivePages[page.figure];
+            const text = page.text;
             if (!text) throw Error("Missing indexed original page: " + page.figure);
             return text;
           }), skill === "listening" && Object.values(test.audioscripts || {}).map(speech))

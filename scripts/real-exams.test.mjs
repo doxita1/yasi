@@ -7,10 +7,26 @@ import http from "node:http";
 import { withIsolatedPreview } from "./exam-level-browser.mjs";
 import { verifyRealExams } from "./verify-real-exams.mjs";
 import { answerVariants, gradeExam } from "../public/real-exams-grader.js";
+import { referenceBand } from "../public/real-exams-results.js";
+import { verifyProductiveSource } from "./real-exam-productive-source.mjs";
 
 const read = name => JSON.parse(readFileSync(new URL("../public/real-exams/"+name+".json",import.meta.url),"utf8"));
+test("full-paper IDP thresholds distinguish listening, Academic reading and General reading", () => {
+  assert.deepEqual([32,33,35,39,40].map(n => referenceBand(n,"reading","A")),
+    ["Band 7.0","Band 7.5","Band 8.0","Band 9.0","Band 9.0"]);
+  assert.deepEqual([32,36,39,40].map(n => referenceBand(n,"reading","G")),
+    ["Band 6.5","Band 7.5","Band 8.5","Band 9.0"]);
+  assert.equal(referenceBand(32,"listening","G"),"Band 7.5");
+  assert.equal(referenceBand(2,"reading","G"),"低于 Band 3");
+});
+test("source transcription gate rejects a fluent substitution in a writing prompt", () => {
+  const shard = read("cam17-a");
+  verifyProductiveSource(shard);
+  shard.tests[0].writing.tasks[0].prompt = shard.tests[0].writing.tasks[0].prompt.replace("industrial","residential");
+  assert.throws(() => verifyProductiveSource(shard),/differs from the source/);
+});
 test("every indexed paper agrees with its separate edition-bound key; test all accepted answer forms", () => {
-  const {results,essays,scans} = verifyRealExams();
+  const {results,essays,scans,textCoverage} = verifyRealExams();
   assert.equal(results.length,26);
   for (const b of results) {
     assert.equal(b.tests,4,b.book);
@@ -25,6 +41,7 @@ test("every indexed paper agrees with its separate edition-bound key; test all a
   const record=read("quality-report").verification;
   assert.equal(record.papers,182);
   assert.equal(record.checked,7280);
+  assert.deepEqual(record.textCoverage,textCoverage);
   assert.deepEqual(record.books,results.map(b=>({...b,passRate:b.checked ? 1 : null})));
   assert.equal(essays,281);
   assert.deepEqual(read("index").essays.years,{"2015":48,"2016":49,"2017":48,"2018":48,"2019":50,"2020":38});

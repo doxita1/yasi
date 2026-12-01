@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { withIsolatedPreview } from "./exam-level-browser.mjs";
+import { verifyReviewScreens } from "./real-exams-review-browser.mjs";
 
 const route = "/#/pastpapers/cam17-a/1/";
 const answer = (page, n) => page.locator(`[data-paper-answer="${n}"]`);
@@ -148,6 +149,15 @@ async function verifyTypesetting(page, base) {
 
 export async function verifyCatalogSources(page,base) {
   await page.goto(base + "/#/pastpapers");
+  const archive = page.locator("[data-paper-archive]");
+  await archive.waitFor({state:"attached"});
+  assert.equal(await archive.locator("[data-paper-readonly]").count(),18);
+  assert.equal(await archive.getAttribute("open"),null);
+  const mainBooks = page.locator("[data-paper-results] > .re-book");
+  assert.equal(await mainBooks.locator("[data-paper-readonly]").count(),0);
+  const numbers = (await mainBooks.locator("h2").allTextContents()).map(title => Number(title.match(/\d+/)[0]));
+  assert.deepEqual([...new Set(numbers)],Array.from({length:16},(_,i) => 18-i));
+  assert.equal(await page.locator("[data-paper-results] > .re-book").first().locator("[data-paper-open=reading]").first().getAttribute("href"),"#/pastpapers/cam18-g/1/reading");
   const supplements = page.locator("[data-paper-supplements]");
   await supplements.locator(":scope > summary").waitFor();
   assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.endsWith("/real-exams/supplements.json"))),false);
@@ -230,7 +240,10 @@ export async function verifyRealExams(browser, base) {
     await answer(p,2).fill("incorrect");
     await p.locator("[data-re-passage-text]").evaluate(node => {
       const range = document.createRange();
-      range.setStart(node.firstChild,0); range.setEnd(node.firstChild,7);
+      const walker = document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+      let text;
+      while ((text = walker.nextNode()) && text.length < 7) {}
+      range.setStart(text,0); range.setEnd(text,7);
       const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
     });
     await p.locator("[data-re-mark]").click();
@@ -247,13 +260,15 @@ export async function verifyRealExams(browser, base) {
     await m.reload();
     assert.equal(await answer(m,2).inputValue(),"incorrect");
     assert.equal(await m.locator("[data-paper-jump]").count(),40);
-    await m.locator('[data-paper-jump="40"]').click(); await answer(m,40).waitFor();
+    await m.locator('[data-paper-jump="40"]').click(); await m.locator("#paper-question-40 button").first().waitFor();
     await verifyMobileThemes(m);
-    await m.locator("[data-paper-submit]").click();
+    assert.equal(await m.locator("[data-paper-submit]").count(),2);
+    await m.locator("[data-paper-submit]").last().click();
     assert.match(await m.locator("[data-paper-score]").innerText(),/1\/40/);
     await m.locator('[data-paper-jump="2"]').click();
     assert.match(await m.locator("#paper-question-2 .re-feedback").innerText(),/suburbs/i);
     await m.locator("[data-paper-save-errors]").click();
+    assert.match(await m.locator("[data-error-save-status]").innerText(),/39 道错题/);
     assert.equal(await flush(m),true);
     await p.goto(base + "/#/mistakes");
     const source = p.locator(`a[href="${route.slice(1)}reading/q2"]`);
@@ -263,7 +278,7 @@ export async function verifyRealExams(browser, base) {
     assert.equal(await p.locator("[data-paper-jump]").count(),39);
     assert.equal(await answer(p,2).isEnabled(),true);
     await answer(p,2).fill("suburbs");
-    await p.locator("[data-paper-submit]").click();
+    await p.locator("[data-paper-submit]").first().click();
     assert.match(await p.locator("[data-paper-score]").innerText(),/1\/39/);
     await p.locator("[data-paper-original]").click();
     assert.match(await p.locator("[data-paper-score]").innerText(),/1\/40/);
@@ -285,9 +300,11 @@ export async function verifyRealExams(browser, base) {
     await answer(p,1).fill("LITTER");
     await p.locator('[data-paper-part="2"]').click();
     await verifyLocalMount(p,base);
-    await answer(p,15).selectOption("D"); await answer(p,16).selectOption("A");
+    const chooseTwo = p.locator('[data-re-members="15,16"]');
+    await chooseTwo.locator('[data-re-option="D"]').click();
+    await chooseTwo.locator('[data-re-option="A"]').click();
     assert.equal(await p.locator(".re-transcript").count(),0);
-    await p.locator("[data-paper-submit]").click();
+    await p.locator("[data-paper-submit]").first().click();
     assert.match(await p.locator("[data-paper-score]").innerText(),/3\/40/);
     const listeningProgress = await exportedAnswers(p);
     const part2 = (await (await fetch(base + "/real-exams/cam17-a.json")).json()).tests[0].listening.parts[1];
@@ -322,7 +339,7 @@ export async function verifyRealExams(browser, base) {
     assert.equal(await answer(m,2).inputValue(),"suburbs","import overwrote target account's existing answer");
     assert.equal(await m.locator("[data-re-unmark]").count(),1);
     assert.equal(await m.locator("[data-paper-score]").count(),0);
-    await m.locator("[data-paper-submit]").click();
+    await m.locator("[data-paper-submit]").first().click();
     assert.match(await m.locator("[data-paper-score]").innerText(),/2\/40/);
     await m.goto(base + route + "listening"); await m.locator("[data-paper-audio]").waitFor();
     await m.locator("[data-paper-transfer] > summary").click();
@@ -349,6 +366,7 @@ export async function verifyRealExams(browser, base) {
     await p.locator('[role=option][href*="cam17-a/1"]').first().waitFor();
     await p.keyboard.press("Escape");
     await verifyCatalogSources(p,base);
+    await verifyReviewScreens(browser,base);
     assert.deepEqual(errors,[]);
   } finally {
     await Promise.all([desktop.close(),mobile.close()]);
@@ -361,7 +379,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     "/usr/bin/chromium","/usr/bin/google-chrome"].find(p => p && existsSync(p));
   const browser = await chromium.launch({headless:true,executablePath,args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]});
   try {
-    await withIsolatedPreview(base => verifyRealExams(browser,base));
+    await withIsolatedPreview(base => process.argv.includes("--review-only") ? verifyReviewScreens(browser,base) : verifyRealExams(browser,base));
     console.log("PASS · Cambridge desktop and mobile papers, grading, progress migration, mounted audio, recording, archived originals and passage search");
   } finally { await browser.close(); }
 }
