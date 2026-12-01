@@ -116,7 +116,7 @@ export function mistakeSourceHref(key, row, publishedWord) {
 export function collectMistakes(review = {}, attempts = {}) {
   const items = [];
   for (const {key, row, title, category, word, indexed, own} of notebookEntries(review, attempts)) {
-    const published = indexed && (word.reviewKeys.length === 1 ? own : wordStatus(word, review));
+    const published = indexed ? (word.reviewKeys.length === 1 ? own : wordStatus(word, review)) : undefined;
     const result = resultFor(key, row, attempts);
     const status = resolved(key, row, published, attempts, result) ? "resolved" : "open";
     const href = mistakeSourceHref(key, row, word);

@@ -14,9 +14,13 @@ function csvCell(value) {
   return /[,"\r\n]/u.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
 }
 
+function tableCsv(fields, rows) {
+  const records = rows.map(row => fields.map(field => csvCell(row[field])).join(","));
+  return "\uFEFF" + [fields.map(csvCell).join(","), ...records].join("\r\n") + "\r\n";
+}
+
 export function vocabularyCsv(rows) {
-  const records = rows.map(row => columns.map(column => csvCell(row[column])).join(","));
-  return "\uFEFF" + [columns.join(","), ...records].join("\r\n") + "\r\n";
+  return tableCsv(columns, rows);
 }
 
 // Profile and authentication come from different sources. Project only the
@@ -95,9 +99,13 @@ function download(content, type, filename) {
   }
 }
 
-export function downloadVocabularyCsv(rows, stem = "拾阶英语-词汇") {
+export function downloadTableCsv(fields, rows, stem) {
   const name = stem.replace(/[^\p{L}\p{N} _-]/gu, "-").trim().slice(0, 100) || "拾阶英语-词汇";
-  download(vocabularyCsv(rows), "text/csv;charset=utf-8", name + ".csv");
+  download(tableCsv(fields, rows), "text/csv;charset=utf-8", name + ".csv");
+}
+
+export function downloadVocabularyCsv(rows, stem = "拾阶英语-词汇") {
+  downloadTableCsv(columns, rows, stem);
 }
 
 export function downloadStudyBackup(state) {

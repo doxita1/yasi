@@ -12,6 +12,7 @@ import { units } from "./material-lessons.js";
 import { sentences, sentencePatterns, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations, translationLevels } from "./translation-data.js";
+import { SYNONYM_GROUPS } from "./synonyms-data.js";
 import { loadRealExamIndex, studioSections } from "./training-catalog.js";
 import { GUIDE_CHAPTER_DIRECTORY, GUIDE_QUESTIONS } from "./guide-directory.js";
 export { mountStudyToolbar, restoreFocus, updateFocus } from "./study-toolbar-mount.js";
@@ -24,6 +25,7 @@ const sections = {
   reading: ["限时阅读", "book"],
   listening: ["听力精练", "headphones"],
   lexis: ["学术搭配", "layers"],
+  synonyms: ["同义替换", "layers"],
   accuracy: ["语法与改写", "grammar"],
   writing: ["独立写作", "pen"],
   speaking: ["口语话题", "mic"],
@@ -119,6 +121,9 @@ export function buildStudyIndex({ includeWordBooks = false, includeTranscripts =
   for (const t of translations) add("translation", t.id, t.zh, t.level + " · " + t.topic,
     [translationLevels[t.level], "阶梯汉译英 四步精析", t.reference, t.review.upgrade,
       ...t.collocations.map(c => [c.zh, c.en, ...c.alternatives].join(" "))].join(" "));
+  add("synonyms", "", "同义替换", "高频同义替换库 · 60 秒极速配对特训", "IELTS paraphrases 近义词");
+  for (const group of SYNONYM_GROUPS)
+    add("synonyms", group.id, group.stem, group.zh + " · " + group.topic, group.paraphrases.join(" "));
   return index;
 }
 

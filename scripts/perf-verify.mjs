@@ -16,6 +16,7 @@ import { APPEARANCE_KEY, MIKU_THEMES, THEME_LABELS } from "../public/theme.js";
 import { listeningSets } from "../public/input-listening.js";
 import { canonicalInputUnit } from "../public/input-routes.js";
 import { speakingComparisons } from "../public/speaking-comparison.js";
+import { SYNONYM_GROUPS } from "../public/synonyms-data.js";
 import { objectiveSubmission } from "./mock-attempt-fixture.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -221,6 +222,9 @@ async function benchmark(browser, dist, verify) {
       assert.deepEqual(files.filter(file => file.endsWith(".js")).sort(), [...entries, ...preloads].sort());
       assert.ok(preloads.length <= 1, "Cold navigation should need at most one shared JS chunk");
       const coldScripts = await Promise.all([...entries, ...preloads].map(file => readFile(path.join(site.client, file), "utf8")));
+      assert.ok(!files.includes("/synonyms-studio.css") && coldScripts.every(js =>
+        SYNONYM_GROUPS.every(group => !js.includes(group.note))),
+        "The paraphrase bank and stylesheet should load on first use");
       assert.ok(coldScripts.every(js => !js.includes("data-coach-preset")), "Coach presets should load on first visit");
       for (const chapter of GUIDE_CHAPTERS)
         assert.ok(coldScripts.every(script => !script.includes(chapter.intro)), "Handbook content on cold home: " + chapter.id);
@@ -233,8 +237,9 @@ async function benchmark(browser, dist, verify) {
       assert.ok(coldScripts.every(js => !js.includes("data-wc-plot") && !js.includes("data-phrase-insert")) &&
         ["/writing-charts.css", "/writing-phrases.css"].every(file => !files.includes(file)),
         "Writing charts and phrase toolbox should load on first visit");
-      assert.ok(!(await readFile(path.join(site.client, styles[0]), "utf8")).includes(".fc-studio"),
-        "Flashcard styling should stay outside the cold stylesheet");
+      const coldCss = await readFile(path.join(site.client, styles[0]), "utf8");
+      assert.ok(!coldCss.includes(".fc-studio") && !coldCss.includes(".syn-hero"),
+        "Flashcard and paraphrase styling should stay outside the cold stylesheet");
       assert.ok(!files.includes("/placement.css"), "Placement CSS should load on first visit");
       assert.ok(!files.includes("/flashcard-studio.css"), "Flashcard CSS should load on first use");
       assert.ok(!files.includes("/listening-blind.css") && coldScripts.every(js => !js.includes("data-blind-check")),
@@ -325,6 +330,7 @@ async function benchmark(browser, dist, verify) {
           verify && route === "mocks" ? "[data-mock-certificate] [data-trf-type]" :
           verify && route === "writing" ? "[data-wc-plot]" :
           verify && route === "speaking" ? ".sp-recorder [data-ol=record]" :
+          verify && route === "synonyms" ? "[data-syn-card]" :
           verify && route === "coach" ? "[data-coach-preset]" : "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {

@@ -10,6 +10,7 @@ import { cet4GrammarUnits } from "../public/cet4-grammar.js";
 import { writingBank, speakingBank } from "../public/output-content.js";
 import { units } from "../public/material-lessons.js";
 import { setIndex } from "../public/input-routes.js";
+import { SYNONYM_GROUPS } from "../public/synonyms-data.js";
 
 const index = buildStudyIndex();
 
@@ -21,7 +22,7 @@ test("search contains every entry exactly once and uses each library's address",
   const cataloguedWords = new Set(topics.flatMap(book => book.words));
   assert.deepEqual(counts, { words: cataloguedWords.size, reading: 40, listening: 24, lexis: 12, accuracy: 28, writing: 34, speaking: 36, materials: 20 });
   assert.equal(urls.size, index.length);
-  const studios = { sentences: 1 + 12 + 108 + 24, realenglish: 1 + 18 + 84 + 12, translation: 1 + 80, guide: 1 + 7 + 12, placement: 1 };
+  const studios = { sentences: 1 + 12 + 108 + 24, realenglish: 1 + 18 + 84 + 12, translation: 1 + 80, guide: 1 + 7 + 12, placement: 1, synonyms: 1 + 160 };
   const drills = index.filter(e => /^#\/accuracy\/\d+\/q[1-6]$/.test(e.href));
   assert.equal(drills.length, 168);
   assert.equal(index.length, drills.length + cet4GrammarUnits.length + Object.values({ ...counts, ...studios }).reduce((total, count) => total + count, 0));
@@ -50,6 +51,14 @@ test("search contains every entry exactly once and uses each library's address",
         assert.equal(unit, rows[i].id);
       }
     });
+  }
+});
+
+test("Ctrl+K opens the paraphrase studio and deep-links each stem to its study card", () => {
+  assert.equal(searchStudyIndex(index, "同义替换")[0].href, "#/synonyms");
+  for (const { id, stem } of SYNONYM_GROUPS) {
+    const matches = searchStudyIndex(index, stem);
+    assert.ok(matches.slice(0, 10).some(entry => entry.href === "#/synonyms/" + id), stem);
   }
 });
 

@@ -1281,9 +1281,12 @@ export function mountReview(container, { onNavigate, onUpdate, itemKey } = {}) {
       if (w.blindDictation || (!w.homeWarmup && fromStudio(w)) || (w.problem && !Array.isArray(w.problem.options))) {
         const prompt = w.blindDictation ? w.gap || w.meaning : w.problem?.prompt || w.word;
         const answer = w.blindDictation ? w.word : w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
+        const heading = w.blindDictation ? "听写词回想" : w.labRoute?.startsWith("synonyms/") ? "同义替换复习" :
+          w.labRoute?.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" :
+          w.labRoute ? "通识与深度精进复习" : "错题回想";
         container.innerHTML = `<main class="ep-wrap">
           <button data-act="return" class="ep-link">← 返回复习本</button>
-          <div class="ep-heading"><h1>${w.blindDictation ? "听写词回想" : w.labRoute?.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" : w.labRoute ? "通识与深度精进复习" : "错题回想"}</h1></div><section class="ep-card">
+          <div class="ep-heading"><h1>${heading}</h1></div><section class="ep-card">
           <p class="ep-muted">${safe(w.topic || w.category || "表达复习")}</p><h2>${lines(prompt)}</h2>
           ${w.drillId && w.problem?.options ? '<ol type="A">' + w.problem.options.map(o => "<li>" + safe(o) + "</li>").join("") + "</ol>" : ""}
           <label class="ep-field">我的回答<textarea data-review-input>${safe(typed)}</textarea></label>

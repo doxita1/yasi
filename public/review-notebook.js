@@ -9,6 +9,7 @@ export function reviewStarterActions(track) {
 }
 
 export const fromStudio = row =>
+  /^synonyms\/[a-z0-9-]+$/.test(row.labRoute || "") ||
   /^(?:sentences|realenglish|translation|pastpapers)\/[a-z0-9/-]+$/.test(row.labRoute || "") ||
   (/^q[1-6]$/.test(row.drillId) && /^accuracy\/\d+$/.test(row.labRoute)) ||
   (/^q[1-8]$/.test(row.drillId) && /^accuracy\/cet4-(?:[1-9]|1[0-2])$/.test(row.labRoute));

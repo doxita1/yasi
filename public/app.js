@@ -61,6 +61,7 @@ const TABS = [
       ["writing", "pen", "写作批改"],
       ["speaking", "mic", "口语考场"],
       ["lexis", "words", "学术搭配"],
+      ["synonyms", "layers", "同义替换"],
       ["dictation", "headphones", "词汇听写"],
       ["accuracy", "grammar", "语法与改写"],
       ["mocks", "flag", "模拟考试"],
@@ -528,6 +529,7 @@ async function render({ navigation = false, remote = false } = {}) {
       materials: "资料精练",
       dictation: "词汇听写",
       lexis: "学术词汇",
+      synonyms: "高频同义替换库",
       accuracy: "语法与改写",
       mistakes: "雅思错题本",
     }[page] || studioSections[page]?.[0] || "学习工作台";
@@ -626,6 +628,13 @@ async function render({ navigation = false, remote = false } = {}) {
     if (page === "translation") {
       const { mountTranslationStudio } = await import("./translation-studio.js");
       if (run === version) dispose = mountTranslationStudio(main, { id: a });
+      return;
+    }
+    if (page === "synonyms") {
+      const [{ mountSynonymsStudio }] = await Promise.all([
+        import("./synonyms-studio.js"), loadRouteStyles("/synonyms-studio.css"),
+      ]);
+      if (run === version) dispose = mountSynonymsStudio(main, { groupId: a });
       return;
     }
     if (page === "coach") {
