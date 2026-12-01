@@ -2,7 +2,8 @@ import { handleApi } from "./api.js";
 import { runScheduledNotifications } from "./notifications.js";
 
 function assetCacheControl(path) {
-  if (path === "/index.html") return "public, max-age=0, must-revalidate";
+  if (path === "/index.html" || path === "/manifest.webmanifest" || /^\/assets\/icon(?:\.svg|-(?:192|512)\.png)$/.test(path))
+    return "public, max-age=0, must-revalidate";
   if (/^\/assets\/(?:app-[A-Z0-9]+\.(?:js|css)|chunk-[A-Z0-9]+\.js)$/i.test(path))
     return "public, max-age=31536000, immutable";
   if (/^\/assets\/(?:wallpapers\/|.*\.svg$)|\.(?:mp3|wav|ogg|webp|png|jpe?g)$/i.test(path))
@@ -28,6 +29,7 @@ export default {
     if (!policy || (!response.ok && response.status !== 304)) return response;
     const cached = new Response(response.body, response);
     cached.headers.set("cache-control", policy);
+    if (url.pathname === "/manifest.webmanifest") cached.headers.set("content-type", "application/manifest+json");
     return cached;
   },
 };

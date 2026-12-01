@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { fixture } from "../server/test-fixture.mjs";
+import { dateLabel } from "../public/calendar-date.js";
 import { GUIDE_CHAPTERS } from "../public/guide-data.js";
 import { placementQuestions } from "../public/placement-data.js";
 import { APPEARANCE_KEY, MIKU_THEMES, THEME_LABELS } from "../public/theme.js";
@@ -49,17 +50,19 @@ function meteredDB(db, log) {
   };
 }
 
-async function serve(dist) {
+export async function serveBuiltApp(dist, { examDate, account = { id: "perf-admin", email: "doxita55@gmail.com" } } = {}) {
   const client = path.join(dist, "client");
   const { default: worker } = await import(pathToFileURL(path.join(dist, "server/index.js")).href);
   const { sql, env } = fixture();
+  if (examDate) sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)")
+    .run(account.id, "profile", JSON.stringify({ examDate }));
   // A real due mistake makes both review queues reachable through their normal links.
-  sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run("perf-admin", "review.core:evidence",
+  sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run(account.id, "review.core:evidence",
     JSON.stringify({word: "evidence", meaning: "证据", blockId: "vocab", due: "2020-01-01T00:00:00Z",
       corePractice: {open: ["audio"], total: 1, misses: 1}}));
   for (const skill of ["listening", "reading"]) {
     const [key, submission] = objectiveSubmission(skill, index => index % 4 !== 0);
-    sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run("perf-admin", "attempt." + key, JSON.stringify(submission));
+    sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run(account.id, "attempt." + key, JSON.stringify(submission));
   }
   const calls = [];
   env.ASSETS = { async fetch(request) {
@@ -93,8 +96,8 @@ async function serve(dist) {
       const headers = new Headers(req.headers);
       let db = env.DB;
       if (url.pathname.startsWith("/api/")) {
-        headers.set("oai-authenticated-user-id", "perf-admin");
-        headers.set("oai-authenticated-user-email", "doxita55@gmail.com");
+        headers.set("oai-authenticated-user-id", account.id);
+        headers.set("oai-authenticated-user-email", account.email);
         const log = [];
         calls.push({ path: url.pathname, stateHeader: headers.get("x-yasi-include-state"), log });
         db = meteredDB(db, log);
@@ -157,7 +160,9 @@ function observeRoutePaint({ route, selector }) {
 }
 
 async function benchmark(browser, dist, verify) {
-  const site = await serve(dist);
+  const exam = new Date();
+  exam.setDate(exam.getDate() + 10);
+  const site = await serveBuiltApp(dist, { examDate: dateLabel(exam) });
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   const errors = [], requests = [], metrics = {};
   page.on("pageerror", error => errors.push(error.message));
@@ -204,6 +209,7 @@ async function benchmark(browser, dist, verify) {
     const states = site.calls.filter(call => call.path === "/api/state");
     metrics["Cold session / state HTTP requests"] = session.length + " / " + states.length;
     if (verify) {
+      assert.match(await page.locator("[data-exam-countdown-pill]").innerText(), /距考试 \d+ 天 · 考前冲刺期/);
       assert.equal(metrics["Cold JS / CSS requests"], "2 / 1");
       assert.equal(styles.length, 1);
       assert.match(styles[0], /^\/assets\/app-[\w-]+\.css$/);
@@ -302,7 +308,8 @@ async function benchmark(browser, dist, verify) {
       ...(verify ? [["listening", "[data-open-transcript]"], ["transcript/listening/1", ".ts-manuscript"]] : []),
       ...listeningRoutes,
       ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
-        .map(route => [route, verify && route === "mocks" ? "[data-mock-certificate] [data-trf-type]" :
+        .map(route => [route, verify && route === "plan" ? "[data-sprint-actions] a" :
+          verify && route === "mocks" ? "[data-mock-certificate] [data-trf-type]" :
           verify && route === "writing" ? "[data-wd-progress]" :
           verify && route === "speaking" ? ".sp-recorder [data-ol=record]" :
           verify && route === "coach" ? "[data-coach-preset]" : "h1"]),
@@ -372,17 +379,23 @@ async function benchmark(browser, dist, verify) {
   }
 }
 
-const executablePath = [process.env.BROWSER_PATH, process.env.PROGRAMFILES + "/Google/Chrome/Application/chrome.exe",
-  process.env["PROGRAMFILES(X86)"] + "/Microsoft/Edge/Application/msedge.exe", "/usr/bin/chromium", "/usr/bin/google-chrome"]
-  .find(p => p && existsSync(p));
-const browser = await chromium.launch({ executablePath, headless: true });
-try {
-  const baseline = process.argv.find(arg => arg.startsWith("--baseline="))?.slice("--baseline=".length);
-  const before = baseline && await benchmark(browser, path.resolve(baseline), false);
-  const after = await benchmark(browser, path.join(root, "dist"), true);
-  console.log("Loopback Chromium, 200 ms per API request. Route times include a painted frame.");
-  console.table(Object.fromEntries(Object.entries(after).map(([metric, value]) => [metric,
-    before ? { before: before[metric], after: value } : { after: value }])));
-} finally {
-  await browser.close();
+export function launchChromium() {
+  const executablePath = [process.env.BROWSER_PATH, process.env.PROGRAMFILES + "/Google/Chrome/Application/chrome.exe",
+    process.env["PROGRAMFILES(X86)"] + "/Microsoft/Edge/Application/msedge.exe", "/usr/bin/chromium", "/usr/bin/google-chrome"]
+    .find(p => p && existsSync(p));
+  return chromium.launch({ executablePath, headless: true });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const browser = await launchChromium();
+  try {
+    const baseline = process.argv.find(arg => arg.startsWith("--baseline="))?.slice("--baseline=".length);
+    const before = baseline && await benchmark(browser, path.resolve(baseline), false);
+    const after = await benchmark(browser, path.join(root, "dist"), true);
+    console.log("Loopback Chromium, 200 ms per API request. Route times include a painted frame.");
+    console.table(Object.fromEntries(Object.entries(after).map(([metric, value]) => [metric,
+      before ? { before: before[metric], after: value } : { after: value }])));
+  } finally {
+    await browser.close();
+  }
 }

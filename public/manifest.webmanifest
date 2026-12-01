@@ -1,0 +1,14 @@
+{
+  "name": "拾阶英语 · IELTS Studio",
+  "short_name": "拾阶英语",
+  "lang": "zh-CN",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/",
+  "theme_color": "#245a41",
+  "background_color": "#f2ede3",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

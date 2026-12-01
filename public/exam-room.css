@@ -832,7 +832,7 @@
 .homeAppearancePopover h2 { font: 650 1.3rem/1.4 var(--serif); margin: 0; }
 .homeAppearancePopover > header button { width: 32px; height: 32px; }
 .homeAppearancePopover > a { margin-top: 14px; }
-.deskHeaderActions .miniAction, .deskBadges span, .deskQuietBtn, .deskShuffle,
+.deskHeaderActions .miniAction, .deskBadges > *, .deskQuietBtn, .deskShuffle,
 .deskQuoteSource, .deskTaskMeta span, .deskTotals span {
   display: inline-flex;
   align-items: center;
@@ -889,7 +889,7 @@
 [data-theme="midnight"] .deskLondon { filter: saturate(.78) brightness(.84); }
 .deskWelcomeText { max-width: 84%; }
 .deskBadges { gap: 6px; }
-.deskBadges span {
+.deskBadges > * {
   border: 1px solid color-mix(in srgb, var(--hero-rule) 68%, transparent);
   border-radius: 20px;
   padding: 3px 8px;
@@ -898,6 +898,7 @@
   font-size: .68rem;
   font-weight: 650;
 }
+.deskBadges a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
 .deskWelcome h2 {
   margin: 15px 0 7px;
   color: var(--hero-text);

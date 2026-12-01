@@ -1,5 +1,6 @@
 import { accountFetch as fetch, notifyAccountStale, setPageOwner } from "./account-request.js";
 import { syncAppearance } from "./theme.js";
+import { ordinal } from "./calendar-date.js";
 const PREFIX = "yasi-study-v1:";
 const MAX_FLUSH_PASSES = 32;
 const RECONNECT_INTERVAL = 2500;
@@ -80,9 +81,7 @@ function restoreProfile(defaults, saved) {
   for (const key of ["examDate", "planStartDate"]) {
     const day = profile[key];
     if (day === undefined) continue;
-    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
-        !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)
-      profile[key] = "";
+    if (ordinal(day) === null) profile[key] = "";
   }
   const skills = ["listening", "speaking", "reading", "writing", "vocabulary", "grammar", "realenglish"];
   profile.focusSkills = Array.isArray(profile.focusSkills)

@@ -4,6 +4,73 @@
   color: var(--ink);
 }
 .planStudio fieldset { margin: 0; min-width: 0; }
+.examCountdown {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(16px, 2vw, 25px);
+  background: linear-gradient(115deg, var(--green-soft), var(--surface) 60%);
+}
+.examCountdown::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  content: "";
+  background: var(--miku-gradient, linear-gradient(90deg, var(--green) 15%, var(--line)));
+}
+.examCountdownTop, .examCountdownSummary {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.8vw, 26px);
+}
+.examCountdownTop { justify-content: space-between; flex-wrap: wrap; }
+.examCountdownSummary { flex: 1 1 310px; min-width: 0; }
+.examCountdownSummary h2 { margin: 0; font: 650 clamp(1.25rem, 2vw, 1.8rem)/1.35 var(--serif); }
+.examCountdownSummary p { margin: 5px 0 0; color: var(--muted); font-size: .86rem; }
+.examCountdownMetric {
+  flex: 0 0 auto;
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  padding-right: clamp(12px, 1.8vw, 26px);
+  border-right: 1px solid var(--desk-rule);
+  color: var(--green);
+}
+.examCountdownMetric span { font-size: .74rem; font-weight: 650; }
+.examCountdownMetric strong { font: 600 clamp(2rem, 3.2vw, 3.2rem)/1 var(--serif); font-variant-numeric: tabular-nums; }
+.examCountdownMetric small { font: 650 .82rem var(--letter); }
+.examDateEditor { width: min(100%, 18rem); min-width: 0; }
+.examDateEditor label { display: block; margin-bottom: 5px; font-size: .81rem; font-weight: 650; }
+.examDateEditor label small { margin-left: 3px; font-weight: 450; color: var(--muted); }
+.examDateEditor > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.examDateEditor input { min-width: 0; width: 100%; }
+.examDateEditor .btn { padding: 7px 13px; font-size: .82rem; }
+.sprintChecklist { border-top: 1px solid var(--desk-rule); margin-top: 17px; padding-top: 14px; }
+.sprintChecklist h3 { margin: 0 0 10px; font-size: .94rem; }
+.sprintChecklist ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+.sprintChecklist li { min-width: 0; }
+.sprintChecklist a {
+  display: grid;
+  height: 100%;
+  align-content: center;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.sprintChecklist a:is(:hover, :focus-visible) { border-color: var(--green); background: var(--green-soft); }
+.sprintChecklist svg { color: var(--green); }
+.sprintChecklist strong { font-size: .85rem; }
+.sprintChecklist small { grid-column: 1 / -1; color: var(--muted); font-size: .75rem; }
+@media (max-width: 1100px) {
+  .sprintChecklist ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .examDateEditor { width: 100%; }
+  .sprintChecklist a { gap: 3px 5px; padding: 9px; }
+}
 .planVisuallyHidden {
   position: absolute;
   width: 1px;
@@ -97,13 +164,11 @@
   font-weight: 650;
 }
 .planFieldTitle > svg { color: var(--green); }
-.planFieldTitle small, .planHint, .planHours, .planNotice, .planCycle {
+.planFieldTitle small, .planHours, .planNotice, .planCycle {
   color: var(--muted);
   font-size: .78rem;
   font-weight: 450;
 }
-.planControls input[type=date] { width: 100%; }
-.planHint { margin: 5px 0 0; }
 .planTimeHead, .planSectionHead, .planSave {
   display: flex;
   align-items: center;

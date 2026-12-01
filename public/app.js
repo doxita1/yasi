@@ -27,6 +27,7 @@ import { buildSmartPlan } from "./smart-planner.js";
 import { cycleTheme, getAppearance, syncAppearance, THEME_LABELS } from "./theme.js";
 import { mountStudyToolbar } from "./study-toolbar-mount.js";
 import { mountSettingsNav } from "./settings-nav.js";
+import { mobileNavigationHtml, mobileTabForRoute } from "./mobile-navigation.js";
 
 const BASE = {
   vocab: ["单词", "words", "vocab"],
@@ -428,7 +429,8 @@ function shell() {
     monthDay(new Date(), true) +
     "</span>" +
     '<div data-account-switcher></div>' +
-    '</div></header><main class="content" id="main" tabindex="-1"></main><footer class="studioFooter">拾阶英语 · IELTS Studio</footer></div></div>';
+    '</div></header><main class="content" id="main" tabindex="-1"></main><footer class="studioFooter">拾阶英语 · IELTS Studio</footer>' +
+    mobileNavigationHtml() + '</div></div>';
   const sideTheme = document.querySelector(".sideTheme");
   function updateThemeLabel() {
     const label = THEME_LABELS[getAppearance().theme];
@@ -439,7 +441,7 @@ function shell() {
   window.addEventListener("appearancechange", updateThemeLabel);
   sideTheme.onclick = () => cycleTheme();
   const toggle = document.querySelector(".menuToggle");
-  const narrow = matchMedia("(max-width: 680px)");
+  const narrow = matchMedia("(max-width: 768px)");
   function setDrawer(open, restoreFocus = false) {
     document.querySelector(".shell").classList.toggle("open", open);
     document.querySelector(".sidebar").inert = narrow.matches && !open;
@@ -539,9 +541,11 @@ async function render({ navigation = false, remote = false } = {}) {
         : page === "day"
           ? "courses"
           : page === "transcript" ? (a === "pastpapers" ? "pastpapers" : "listening") : page;
-  document.querySelectorAll("[data-nav]").forEach((el) => {
-    el.classList.toggle("active", el.dataset.nav === selected);
-    if (el.dataset.nav === selected) el.setAttribute("aria-current", "page");
+  const mobileTab = mobileTabForRoute(path);
+  document.querySelectorAll("[data-nav], [data-mobile-nav]").forEach((el) => {
+    const active = el.dataset.nav ? el.dataset.nav === selected : el.dataset.mobileNav === mobileTab;
+    el.classList.toggle("active", active);
+    if (active) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
   });
   if (!remote) {
@@ -684,6 +688,7 @@ async function render({ navigation = false, remote = false } = {}) {
           mode: page,
           week,
           topic: b,
+          startPart2: page === "speaking" && attemptId === "part2",
           track: curTrack(),
           onNavigate: nav,
         });

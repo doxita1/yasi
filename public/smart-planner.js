@@ -13,8 +13,9 @@ import { sentences, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations } from "./translation-data.js";
 import { minutesFor } from "./pacing.js";
+import { dateLabel, datePattern, fromOrdinal, ordinal } from "./calendar-date.js";
+export { dateLabel, fromOrdinal, ordinal };
 
-const DAY = 86400000;
 const modeDays = { sprint30: 30, boost60: 60, steady90: 90, full26w: 182, lifelong: 28, cet4_to_ielts: 120 };
 const stageNames = ["诊断", "筑基", "专项突破", "冲刺模考"];
 const cetStages = ["四级夯基", "6.0 稳固", "6.5–7.0 突破", "冲刺模考"];
@@ -36,25 +37,7 @@ const aliases = {
   dictation: "vocabulary", quickreview: "vocabulary", sentences: "realenglish",
   translation: "realenglish", conversation: "realenglish",
 };
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const mod = (value, limit) => ((value % limit) + limit) % limit;
-
-// Ordinals are local calendar labels on a UTC scale, so a DST day still advances by one.
-export function ordinal(date) {
-  if (typeof date !== "string" || !datePattern.test(date)) return null;
-  const ms = Date.parse(date + "T00:00:00Z");
-  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms / DAY : null;
-}
-export function dateLabel(time, formatter) {
-  if (time == null || time === "") return "";
-  if (typeof time === "string" && datePattern.test(time)) return ordinal(time) === null ? "" : time;
-  const date = new Date(time);
-  if (!Number.isFinite(date.getTime())) return "";
-  if (formatter) return formatter.format(date);
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0")].join("-");
-}
-export const fromOrdinal = (value) => new Date(value * DAY).toISOString().slice(0, 10);
 
 export function planTimeline(profile = {}, now = new Date()) {
   const mode = Object.hasOwn(modeDays, profile.planMode) ? profile.planMode : "full26w";

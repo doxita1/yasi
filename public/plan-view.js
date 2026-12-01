@@ -1,4 +1,5 @@
 import { esc, icon } from "./icons.js";
+import { examCountdown } from "./exam-countdown.js";
 import { planTimeline } from "./smart-planner.js";
 import { flushSync, getState, localDate, subscribe, updateProfile } from "./sync.js";
 
@@ -45,6 +46,26 @@ const stageWeights = [
   [1, 1, 1, 1, 0, 0], [0, 0, 1, 0, 5, 2],
   [2, 2, 2, 2, 0, 0], [3, 3, 3, 3, 0, 0],
 ];
+const sprintActions = [
+  ["mocks", "clock", "全真模考", "按正式考试时间做一套"],
+  ["mistakes", "review", "错题卷复盘", "重做错题，对照原文找证据"],
+  ["speaking/0/s-patient-teacher/part2", "mic", "口语 Part 2 高频过卡", "准备 1 分钟，开口说 2 分钟"],
+  ["guide/examday", "shield", "考场作息与证件", "核对入场时间与证件清单"],
+];
+
+function countdownSummary(countdown) {
+  const metric = countdown && countdown.daysLeft >= 0;
+  return `<div class="examCountdownMetric">${metric ?
+    `<span>距考试</span><strong>${countdown.daysLeft} <small>天</small></strong>` : icon("calendar", 30)}</div>
+    <div><h2 id="countdown-title">${countdown?.phase ?? "考试倒计时"}</h2>
+    <p>${countdown?.focus ?? "填入考试日期，即可查看当前阶段与练习重点。"}</p></div>`;
+}
+
+function sprintChecklist() {
+  return `<div class="sprintChecklist" data-sprint-actions><h3>考前 14 天冲刺清单</h3>
+    <ul>${sprintActions.map(([route, glyph, title, detail]) => `<li><a href="#/${route}">
+      ${icon(glyph, 19)}<strong>${title}</strong>${icon("right", 13)}<small>${detail}</small></a></li>`).join("")}</ul></div>`;
+}
 
 function allocation(profile, timeline) {
   const weights = subjects.map(([id], index) => {
@@ -66,9 +87,7 @@ function roadmap(profile) {
   const timeline = planTimeline(profile);
   const shares = allocation(profile, timeline);
   const notes = ({ lifelong: lifelongNotes, cet4_to_ielts: cetNotes })[timeline.mode] || stageNotes;
-  const until = timeline.daysToExam;
-  const rhythm = until === null ? (timeline.mode === "cet4_to_ielts" ? "四级→雅思 · 第 " + (timeline.elapsedDays + 1) + " 天" : "持续精进模式") :
-    timeline.examPassed ? "考试日期已过" : until === 0 ? "今天考试" : "距考试 " + until + " 天";
+  const rhythm = (timeline.mode === "cet4_to_ielts" ? "四级→雅思 · " : "") + "计划第 " + (timeline.elapsedDays + 1) + " 天";
   return `<section class="planRoadmap panel" aria-labelledby="road-title">
     <div class="planSectionHead"><h2 class="cardTitle" id="road-title">四阶段路线图</h2><span class="planRhythm">${icon("calendar", 14)}${rhythm}</span></div>
     <ol class="planSteps">${timeline.milestones.map((step, index) =>
@@ -91,6 +110,15 @@ export function mountPlanView(container) {
   container.innerHTML = `<header class="pageHead"><div><h1>智能计划</h1>
     <p>选好学习周期与重点科目，让每天的练习跟上你的节奏。</p></div></header>
     <form class="planStudio">
+      <section class="examCountdown panel" aria-labelledby="countdown-title">
+        <div class="examCountdownTop"><div class="examCountdownSummary"></div>
+          <div class="examDateEditor"><label for="plan-date">考试日期 <small>选填</small></label>
+            <div><input type="date" name="examDate" id="plan-date" max="9999-12-31" value="${esc(initial.examDate)}">
+            <button class="btn" type="button" data-save-exam-date>保存日期</button></div>
+            <p class="planNotice" data-date-notice role="status"></p>
+          </div></div>
+        <div data-sprint-slot></div>
+      </section>
       <fieldset class="planModes panel"><legend class="planVisuallyHidden">计划模式</legend>
         <h2 class="cardTitle" aria-hidden="true">选择学习周期</h2>
         <div class="planModeGrid">${modes.map(([id, size, unit, label]) => `<label class="planMode">
@@ -99,9 +127,6 @@ export function mountPlanView(container) {
       </fieldset>
       <div class="planLayout">
         <section class="planControls panel" aria-labelledby="plan-goals"><h2 class="cardTitle" id="plan-goals">我的学习安排</h2>
-          <label class="planFieldTitle" for="plan-date">${icon("calendar", 17)}考试日期 <small>选填</small></label>
-          <input type="date" name="examDate" id="plan-date" max="9999-12-31" value="${esc(initial.examDate)}" aria-describedby="plan-date-hint">
-          <p class="planHint" id="plan-date-hint">留空即可按自己的节奏持续精进。</p>
           <div class="planTimeHead"><label class="planFieldTitle" for="plan-minutes">${icon("clock", 17)}每日建议时长</label>
             <output for="plan-minutes" data-minutes></output></div>
           <input type="range" name="dailyMinutes" id="plan-minutes" min="5" max="180" step="1" value="${initial.dailyMinutes}">
@@ -121,7 +146,15 @@ export function mountPlanView(container) {
     </form>`;
   const form = container.querySelector(".planStudio");
   const preview = form.querySelector(".planPreview");
-  const notice = form.querySelector(".planNotice");
+  const notice = form.querySelector(".planSave + .planNotice");
+  const dateNotice = form.querySelector("[data-date-notice]");
+  const dateField = form.elements.examDate;
+  let today = localDate();
+  function showCountdown(examDate) {
+    const countdown = examCountdown(examDate, today);
+    form.querySelector(".examCountdownSummary").innerHTML = countdownSummary(countdown);
+    form.querySelector("[data-sprint-slot]").innerHTML = countdown?.isSprint ? sprintChecklist() : "";
+  }
   function values() {
     const data = new FormData(form);
     const planMode = data.get("planMode");
@@ -133,7 +166,7 @@ export function mountPlanView(container) {
       focusSkills: data.getAll("focusSkills"),
     };
   }
-  let showSync = false;
+  let saving = "";
   function showPreview() {
     const draft = values();
     form.querySelector("[data-minutes]").value = draft.dailyMinutes + " 分钟";
@@ -141,14 +174,26 @@ export function mountPlanView(container) {
       button.setAttribute("aria-pressed", String(Number(button.dataset.minutesPreset) === draft.dailyMinutes));
     preview.innerHTML = roadmap({ ...getState().profile, ...draft });
   }
-  function edit() {
-    showSync = false;
-    notice.textContent = "计划已调整，保存后将更新今日任务。";
+  function edit(event) {
+    saving = "";
+    dateNotice.textContent = "";
+    if (event?.target !== dateField) notice.textContent = "计划已调整，保存后将更新今日任务。";
     showPreview();
   }
-  function syncNotice(state) {
-    if (!showSync) return;
-    notice.textContent = ({
+  function onState(state) {
+    const date = state.profile.examDate;
+    if (date !== dateField.defaultValue) {
+      if (dateField.value === dateField.defaultValue) dateField.value = date;
+      dateField.defaultValue = date;
+      showCountdown(date);
+      showPreview();
+    }
+    if (saving === "date") {
+      dateNotice.textContent = ({
+        synced: "考试日期已同步。", local: "考试日期已保存。", offline: "日期已保存，联网后将同步。",
+        "storage-error": "保存失败，请检查浏览器的存储权限。",
+      })[state.syncStatus] || "正在同步考试日期…";
+    } else if (saving === "plan") notice.textContent = ({
       synced: "计划已同步，今日任务已更新。",
       local: "计划暂存于浏览器，今日任务已更新。",
       offline: "暂存于浏览器，网络恢复后将同步。",
@@ -156,6 +201,18 @@ export function mountPlanView(container) {
     })[state.syncStatus] || "今日任务已更新，正在同步计划…";
   }
   form.addEventListener("input", edit);
+  function saveDate() {
+    if (!dateField.reportValidity()) return;
+    saving = "date";
+    updateProfile({ examDate: dateField.value });
+    void flushSync();
+  }
+  form.querySelector("[data-save-exam-date]").addEventListener("click", saveDate);
+  dateField.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    saveDate();
+  });
   form.addEventListener("click", event => {
     const preset = event.target.closest("[data-minutes-preset]");
     if (preset) {
@@ -165,10 +222,32 @@ export function mountPlanView(container) {
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
-    showSync = true;
+    saving = "plan";
+    notice.textContent = dateNotice.textContent = "";
     updateProfile(values());
     void flushSync();
   });
+  showCountdown(initial.examDate);
   showPreview();
-  return subscribe(syncNotice);
+  const unsubscribe = subscribe(onState);
+  let timer;
+  function refreshDay() {
+    clearTimeout(timer);
+    const day = localDate();
+    if (day !== today) {
+      today = day;
+      showCountdown(getState().profile.examDate);
+      showPreview();
+    }
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    timer = setTimeout(refreshDay, Math.max(1, midnight - Date.now()));
+  }
+  refreshDay();
+  document.addEventListener("visibilitychange", refreshDay);
+  return () => {
+    unsubscribe();
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", refreshDay);
+  };
 }

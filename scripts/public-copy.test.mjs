@@ -13,7 +13,7 @@ test("learner pages and public catalog assets never expose offline study folders
   const violations = [];
   const files = await readdir(root, { recursive: true, withFileTypes: true });
   for (const file of files) {
-    if (!file.isFile() || !/\.(?:[cm]?js|html?|css|json|md|svg|txt|csv)$/i.test(file.name)) continue;
+    if (!file.isFile() || !/\.(?:[cm]?js|html?|css|json|webmanifest|md|svg|txt|csv)$/i.test(file.name)) continue;
     const name = path.relative(root, path.join(file.parentPath, file.name));
     if (name === "admin.js") continue;
     const source = await readFile(path.join(root, name), "utf8");

@@ -576,6 +576,9 @@ summary:focus-visible {
 .mainarea {
   min-width: 0;
 }
+.mobileBottomNav {
+  display: none;
+}
 /* The shell exists before the app module runs. Both layers use the same viewport
    coordinates so mounting the workspace, navigating or scrolling keeps the scene still. */
 @media screen {
@@ -1916,7 +1919,52 @@ button:active:not(:disabled), .pill:active, a[href]:active {
     gap: 16px;
   }
 }
-@media (max-width: 680px) {
+@media screen and (max-width: 768px) {
+  :root:not(.exam-focus) {
+    --mobile-nav-height: calc(max(60px, 3.875rem) + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: var(--mobile-nav-height);
+  }
+  :root:not(.exam-focus) body:not(.restricted) .mainarea { padding-bottom: calc(var(--mobile-nav-height) + 8px); }
+  .mainarea :is(.acctToast, .acctStale, .st-toast) { bottom: calc(var(--mobile-nav-height, 0px) + 12px); }
+  :root:not(.exam-focus) body:not(.restricted) .mobileBottomNav {
+    position: fixed;
+    z-index: 8;
+    inset: auto 0 0;
+    height: var(--mobile-nav-height);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 4px max(8px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+    background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+    box-shadow: 0 -3px 18px rgb(var(--shadow-color) / 7%);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+  :is([data-theme="miku"], [data-theme="miku-night"]) .mobileBottomNav {
+    background-image: linear-gradient(110deg,
+      color-mix(in srgb, var(--miku-teal) 9%, transparent), transparent 57%,
+      color-mix(in srgb, var(--miku-sakura) 7%, transparent));
+  }
+  .mobileBottomNav a {
+    min-width: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 2px;
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: .72rem;
+    font-weight: 560;
+    line-height: 1.3;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobileBottomNav a:active { background-color: var(--green-soft); }
+  .mobileBottomNav a:focus-visible { outline-offset: -2px; }
+  .mobileBottomNav svg { width: 46px; height: 25px; padding: 2px 12px; border-radius: 14px; }
+  .mobileBottomNav [aria-current="page"] { color: var(--green); font-weight: 720; }
+  .mobileBottomNav [aria-current="page"] svg { color: var(--on-green); background: var(--green); }
+}
+@media (max-width: 768px) {
   .shell {
     display: block;
   }
@@ -1973,6 +2021,8 @@ button:active:not(:disabled), .pill:active, a[href]:active {
     margin-left: auto;
     gap: 5px;
   }
+}
+@media (max-width: 680px) {
   .content {
     padding: 20px 14px 42px;
   }
@@ -2075,7 +2125,7 @@ button:active:not(:disabled), .pill:active, a[href]:active {
   .themeChoice small { font-size: .65rem; }
   .timebar .avatar { display: none; }
 }
-@media (max-height: 980px) and (min-width: 681px) {
+@media (max-height: 980px) and (min-width: 769px) {
   .sidebar {
     padding-top: 20px;
     overflow: auto;

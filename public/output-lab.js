@@ -151,7 +151,7 @@ export const labKey = (mode, id, contextWeek = 0) =>
   ["lab", mode, contextWeek, id].join(":");
 export function mountOutputLab(
   container,
-  { mode = "writing", track = "undecided", week = 0, topic, onNavigate } = {},
+  { mode = "writing", track = "undecided", week = 0, topic, startPart2 = false, onNavigate } = {},
 ) {
   const speaking = mode === "speaking",
     weekNo =
@@ -358,16 +358,20 @@ export function mountOutputLab(
     stopRecognition();
     resetSound();
   }
-  function adopt(value) {
+  function adopt(value, startAtPart2 = false) {
     item = value;
     load();
+    if (startAtPart2 && stage !== 2) {
+      stage = 2;
+      record = { ...record, timer: null };
+    }
     const route = "#/" + mode + "/" + weekNo + "/" + item.id;
     if (location.hash !== route) {
       history.replaceState(history.state, "", route);
       container.dataset.route = route.slice(2);
     }
     render();
-    persist();
+    persist(startAtPart2 ? { timer: record.timer ?? null } : {});
   }
   function writingComparison() {
     const outcome = item.strong;
@@ -1193,9 +1197,12 @@ export function mountOutputLab(
   window.addEventListener("pagehide", pageHide);
   window.addEventListener("pageshow", paintTimer);
   document.addEventListener("visibilitychange", vis);
-  load();
-  render();
-  persist();
+  if (speaking && startPart2) adopt(item, true);
+  else {
+    load();
+    render();
+    persist();
+  }
   return () => {
     flushAll();
     disposed = true;

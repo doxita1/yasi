@@ -1,4 +1,4 @@
-import { getAccountInfo, getState, updateProfile } from "./sync.js";
+import { getAccountInfo, getState, subscribe, updateProfile } from "./sync.js";
 import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance } from "./theme.js";
@@ -184,7 +184,8 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
     bands.map((x) => opt(x, x.toFixed(1), p.targetBand)).join("") +
     '</select></label><label>单项最低分<select name="min">' +
     bands.map((x) => opt(x, x.toFixed(1), p.minBand)).join("") +
-    '</select></label></div><label>每日建议时长<select name="dailyMinutes" aria-describedby="minutesHelp">' +
+    '</select></label></div><label>考试日期（选填）<input type="date" name="examDate" max="9999-12-31" value="' +
+    esc(p.examDate) + '"></label><label>每日建议时长<select name="dailyMinutes" aria-describedby="minutesHelp">' +
     presets.map((n) => opt(n, n + " 分钟", p.dailyMinutes)).join("") +
     opt("custom", "自定时长", custom ? "custom" : "") +
     "</select></label><div data-custom-minutes" +
@@ -206,6 +207,12 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
     grid.lastElementChild.hidden = section !== "ai";
   }
   const form = container.querySelector("#profileForm");
+  const dateField = form.elements.examDate;
+  const unbindDate = subscribe(({ profile }) => {
+    if (dateField.defaultValue === profile.examDate) return;
+    if (dateField.value === dateField.defaultValue) dateField.value = profile.examDate;
+    dateField.defaultValue = profile.examDate;
+  });
   const minuteSelect = form.elements.dailyMinutes,
     customMinutes = form.elements.customMinutes;
   minuteSelect.onchange = () => {
@@ -236,6 +243,7 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
     }
     updateProfile({
       track: f.get("track"),
+      ...(dateField.value !== dateField.defaultValue ? { examDate: dateField.value } : {}),
       targetBand: Number(f.get("target")),
       minBand: Number(f.get("min")),
       dailyMinutes,
@@ -510,6 +518,7 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
   else if (!node.closest("[hidden]")) void loadProviderSettings();
   return () => {
     active = false;
+    unbindDate();
     unbindAppearance();
   };
 }

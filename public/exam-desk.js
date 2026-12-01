@@ -12,6 +12,7 @@ import { trainingCounts, outputTitle, studioSections } from "./training-catalog.
 import { scenarios } from "./lesson-scenarios.js";
 import { getAccountInfo, getAccountScope, getState, saveAttempt, saveDraft, getDraft, subscribe, updateProfile } from "./sync.js";
 import { buildSmartPlan, objectiveScore } from "./smart-planner.js";
+import { examCountdown } from "./exam-countdown.js";
 import { countMistakes } from "./mistake-data.js";
 import { paperExpressHtml, trainingOverviewHtml, bindHomeLibrary } from "./home-library.js";
 import { warmupPanel, roadmapPanel, discoveryPanel, bindHomeWidgets } from "./home-widgets.js";
@@ -288,8 +289,7 @@ function deskBanner({ plan, tasks }, pending) {
   const heading = resume ? "接着上次的进度吧。" : !first ? "今天的清单完成了。" :
     firstSkill === "复习" ? "来温习一下吧。" : firstSkill ? "今天从" + firstSkill + "开始。" : "来练一会儿英语。";
   const profile = getState().profile;
-  const exam = plan.daysToExam == null ? "持续精进" : plan.examPassed ? "考试日期已过" :
-    plan.daysToExam === 0 ? "今天考试" : "距考试 " + plan.daysToExam + " 天";
+  const countdown = examCountdown(profile.examDate, plan.today);
   const completedReading = new Set(attempts().filter((a) => a.completed && a.readingSet).map((a) => a.readingSet));
   const firstReading = readingSets.find((set) => set.track === siteTrack() && !completedReading.has(set.id)) ||
     readingSets.find((set) => set.track === siteTrack());
@@ -301,7 +301,7 @@ function deskBanner({ plan, tasks }, pending) {
   return `<div class="deskWelcome">
     <div class="deskArtwork" aria-hidden="true">${bannerArtwork()}</div>
     <div class="deskWelcomeText"><div class="deskBadges"><span>${icon("flag", 13)}目标 ${esc(profile.targetBand)} 分 · 单项 ${esc(profile.minBand)}</span>
-      <span>${icon("calendar", 13)}${esc(exam)} · ${esc(plan.stage)}</span></div>
+      <a href="#/plan" data-exam-countdown-pill>${icon("calendar", 13)}${countdown?.label ?? "持续精进 · 设置考试日期"}</a></div>
       <h2>${greeting}，${heading}</h2>
       <p>${primary ? (resume ? "上次练到" : "今日首项") + " · " + esc(primary.title) : "可以去看看今天的学习记录。"}</p>
       <div class="heroActions"><a class="btn green" href="${esc(primary?.href || "#/report")}" ${first && !resume ? 'data-enter-task="' + esc(first.id) + '"' : ""}>${primaryLabel} ${icon("arrow", 15)}</a>
