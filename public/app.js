@@ -466,6 +466,22 @@ let dispose = () => {},
   version = 0,
   suspended = false,
   pendingSummary;
+let speakingStyles;
+function loadSpeakingStyles() {
+  if (!speakingStyles) speakingStyles = new Promise(resolve => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/speaking-pro.css";
+    link.onload = resolve;
+    link.onerror = () => {
+      link.remove();
+      speakingStyles = null;
+      resolve();
+    };
+    document.head.append(link);
+  });
+  return speakingStyles;
+}
 async function render({ navigation = false, remote = false } = {}) {
   if (suspended) return;
   pendingSummary = undefined;
@@ -661,7 +677,9 @@ async function render({ navigation = false, remote = false } = {}) {
       return;
     }
     if (page === "writing" || page === "speaking") {
-      const { mountOutputLab } = await import("./output-lab.js");
+      const [{ mountOutputLab }] = await Promise.all([
+        import("./output-lab.js"), page === "speaking" && loadSpeakingStyles(),
+      ]);
       if (run === version)
         dispose = mountOutputLab(main, {
           mode: page,

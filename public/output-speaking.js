@@ -1,3 +1,9 @@
+export const speakingParts = [
+  { number: 1, title: "个人访谈", card: "Interview" },
+  { number: 2, title: "个人陈述", card: "Cue card" },
+  { number: 3, title: "抽象讨论", card: "Discussion" },
+];
+
 export const speakingThemes = [
   {
     id: "s-new-team",

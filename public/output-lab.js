@@ -23,7 +23,12 @@ import {
 } from "./output-content.js";
 import { workedExamples, writingExamples } from "./output-examples.js";
 import { writingBands } from "./output-writing.js";
-import { speakingBands } from "./output-speaking.js";
+import { speakingBands, speakingParts } from "./output-speaking.js";
+import { mountSpeakingComparison, renderSpeakingComparison } from "./speaking-comparison.js";
+import {
+  createMicMeter, mountSpeakingTools, paintPart2Exam, part2Phase,
+  renderCueStarters, renderFluencyPanel, renderMicMeter, renderPart2Exam,
+} from "./speaking-pro.js";
 import { annotateModelParagraph, minimumWritingWords } from "./writing-diagnostics.js";
 import { mountWritingDiagnostics } from "./writing-diagnostics-panel.js";
 
@@ -90,11 +95,7 @@ const source = (entry) =>
   esc(entry[0]) +
   " ↗</a>";
 const iso = () => new Date().toISOString();
-const stageLabel = {
-  1: "Part 1 · 个人访谈",
-  2: "Part 2 · 个人陈述",
-  3: "Part 3 · 抽象讨论",
-};
+const stageLabel = number => "Part " + number + " · " + speakingParts[number - 1].title;
 const fieldLabel = {
   first: "限时初稿",
   second: "修改稿",
@@ -208,17 +209,22 @@ export function mountOutputLab(
     playing = null,
     clipURL = null,
     recordingPromise = null,
-    waitingMic = false,
+    micRequest = null,
+    captureEndedAt = null,
+    playRequest = 0,
+    speakingTools = null,
+    disposeComparison = null,
     dictation = null,
     ai = null;
   const find = (s) => container.querySelector(s);
+  const meter = speaking ? createMicMeter() : null;
   const selText = (k) => getDraft(key + ":" + k) || "";
   const draftId = () => (speaking ? "speech-" + stage : draft);
   const min = () => minimumWritingWords(item.kind);
   function load() {
     key = labKey(mode, item.id, weekNo);
     record = getState().attempts[key] || {};
-    stage = record.stage || 1;
+    stage = [1, 2, 3].includes(Number(record.stage)) ? Number(record.stage) : 1;
     draft = record.draft || "first";
     notice = "";
   }
@@ -259,6 +265,7 @@ export function mountOutputLab(
         saveDraft(key + ":" + t.dataset.olAux, t.value);
   }
   function resetSound() {
+    playRequest++;
     if (playing) {
       playing.pause();
       playing = null;
@@ -269,34 +276,43 @@ export function mountOutputLab(
     }
   }
   function timerStart(seconds, label) {
+    const started = Date.now();
     persist({
-      timer: { end: Date.now() + seconds * 1000, label, started: Date.now() },
+      timer: { end: started + seconds * 1000, label, started, ...(label === "准备" ? { twoPhase: true } : {}) },
     });
     paintTimer();
   }
   function paintTimer() {
+    clearTimeout(timer);
+    if (disposed) return;
+    const now = Date.now(), t = record.timer;
+    if (speaking && stage === 2) {
+      const state = paintPart2Exam(container, t, now);
+      if (state.examiner && t && !t.expired) {
+        persist({ timer: { ...t, expired: true } });
+        void stopCapture();
+      }
+      if (state.phase === "prep" || state.phase === "speak") {
+        const offset = (t.end - now) % 1000;
+        timer = setTimeout(paintTimer, offset > 0 ? offset : 1000 + offset);
+      }
+      return;
+    }
     const slot = find("[data-ol-clock]");
     if (!slot) return;
-    const t = record.timer,
-      left = t ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : null;
+    const left = t ? Math.max(0, Math.ceil((t.end - now) / 1000)) : null;
     slot.textContent =
       left === null
         ? speaking
-          ? stage === 2
-            ? "01:00 / 02:00"
-            : "未开始"
+          ? "未开始"
           : time((item.kind === "essay" ? 40 : 20) * 60)
         : t.label + " " + time(left);
     if (t && left === 0 && !t.expired) {
       persist({ timer: { ...t, expired: true } });
-      if (t.label === "陈述" && media?.state === "recording") media.stop();
       flushAll();
-      msg(
-        t.label === "准备"
-          ? "准备结束。请开始两分钟陈述。"
-          : "计时结束。当前内容已保留，可继续复盘。",
-      );
+      msg("计时结束。当前内容已保留，可继续复盘。");
     }
+    if (left > 0) timer = setTimeout(paintTimer, (t.end - now) % 1000 || 1000);
   }
   function durationStage() {
     return stage === 2 ? 120 : stage === 1 ? 240 : 300;
@@ -305,15 +321,34 @@ export function mountOutputLab(
     if (dictation) {
       dictation.onresult = null;
       dictation.onend = null;
+      dictation.onerror = null;
       try {
         dictation.abort();
       } catch {}
       dictation = null;
+      const button = find('[data-ol="dictate"]');
+      if (button) button.textContent = "浏览器语音听写（可选）";
     }
   }
-  async function stopCapture() {
-    if (media?.state === "recording") media.stop();
-    if (recordingPromise) await recordingPromise;
+  function releaseCapture() {
+    meter?.stop();
+    stream?.getTracks().forEach(track => track.stop());
+    if (captureEndedAt !== null) return;
+    captureEndedAt = Date.now();
+    if (stage === 2 && record.timer && !record.timer.expired) {
+      persist({ timer: { ...record.timer, stoppedAt: captureEndedAt } });
+      if (!disposed) paintTimer();
+    }
+  }
+  function stopCapture() {
+    const pending = micRequest;
+    micRequest = null;
+    if (media?.state === "recording") {
+      media.stop();
+      releaseCapture();
+    }
+    if (!disposed && (media || pending)) updateRecorderButton();
+    return recordingPromise;
   }
   function stopRemote() {
     if (ai) {
@@ -326,7 +361,6 @@ export function mountOutputLab(
   function adopt(value) {
     item = value;
     load();
-    epoch++;
     const route = "#/" + mode + "/" + weekNo + "/" + item.id;
     if (location.hash !== route) {
       history.replaceState(history.state, "", route);
@@ -335,20 +369,14 @@ export function mountOutputLab(
     render();
     persist();
   }
-  function comparison() {
+  function writingComparison() {
     const outcome = item.strong;
-    const issue =
-      item.issue ||
-      (speaking
-        ? "回答给出笼统感受，却没有把当时的难点和结果讲清楚。"
-        : "表态或请求笼统，读者看不到理由或下一步。");
+    const issue = item.issue || "表态或请求笼统，读者看不到理由或下一步。";
     const weak =
       item.weak ||
       "It was a nice experience. I learned a lot and it was very useful.";
     const annotation = item.annotation || "检查英文细节与题目要求的对应关系。";
-    const overview = speaking
-      ? ""
-      : '<div class="ol-example"><h4>' +
+    const overview = '<div class="ol-example"><h4>' +
         (["chart", "map", "process"].includes(item.kind)
           ? "可核对的概述"
           : item.kind === "letter"
@@ -477,12 +505,12 @@ export function mountOutputLab(
     return (
       '<header class="ol-head"><div><p class="ol-label">' +
       base +
-      (speaking ? "口语专项" : "IELTS Writing Studio Pro") +
+      (speaking ? icon("headphones", 16) + " IELTS Speaking Studio" : "IELTS Writing Studio Pro") +
       "</p><h1>" +
-      (speaking ? "雅思口语训练室" : "雅思写作训练室") +
+      (speaking ? "雅思口语考场" : "雅思写作训练室") +
       "</h1><p>" +
       (speaking
-        ? "日常访谈、两分钟长回答，再用没有提前展示的问题检验你的理由。"
+        ? "选择话题，录下回答，再对照转述和示范听一遍。"
         : "对照题目起草，查看用词与衔接反馈，再打磨第二稿。") +
       '</p></div><div class="ol-selects">' +
       trackSwitch +
@@ -570,7 +598,7 @@ export function mountOutputLab(
       '</div></section></div><div data-wd-host></div></div>' +
       '<section class="ol-model-library" aria-label="范文研读"><h2>' + icon("book", 21) + '范文研读</h2>' +
       worked() + '</section><div class="ol-columns"><div class="ol-stack">' +
-      languageSupport() + comparison() + bandChecklist() + rubric() +
+      languageSupport() + writingComparison() + bandChecklist() + rubric() +
       '</div><div class="ol-stack"><details class="ol-details" ' +
       (draft === "second" ? "open" : "") +
       '><summary>逐稿对照</summary><div class="ol-dual"><article><h4>初稿 · <span data-ol-count="first">' +
@@ -599,95 +627,96 @@ export function mountOutputLab(
           "</small></section>"
       : "";
   }
+  function currentTakes() {
+    return (record.takes || []).filter(take => take.stage === stage);
+  }
+  function clipButtons() {
+    return currentTakes().map((take, index) =>
+      btn("replay:" + take.id, "回听第 " + (index + 1) + " 次 · " + time(take.seconds))
+    ).join("");
+  }
+  function updateRecorderButton() {
+    const button = find('[data-ol="record"]');
+    if (!button) return;
+    const recording = media?.state === "recording";
+    button.dataset.recording = String(recording);
+    button.disabled = Boolean(recordingPromise && !recording);
+    button.innerHTML = icon("mic", 17) +
+      (recording ? "停止并保存录音" : micRequest ? "取消麦克风请求" : button.disabled ? "正在保存录音" : "开始录音");
+    if (stage === 2) {
+      for (const phase of container.querySelectorAll('[data-ol="prep"], [data-ol="solo"]'))
+        phase.disabled = Boolean(recordingPromise || micRequest);
+    }
+  }
   function speakingView() {
-    const q =
-      stage === 1
-        ? item.warmups
-        : stage === 2
-          ? [item.cue, ...item.bullets]
-          : [];
-    const followIds = record.followIds || [],
-      shown = followIds.map((i) => item.follow[i]).filter(Boolean);
-    const currentTakes = (record.takes || []).filter((t) => t.stage === stage);
-    const tag = "speech-" + stage;
-    return (
-      '<div class="ol-actions ol-parts">' +
-      [1, 2, 3]
-        .map((i) => btn("part:" + i, stageLabel[i], stage === i))
-        .join("") +
-      '</div><div class="ol-columns"><div class="ol-stack"><section class="ol-panel"><p class="ol-label">' +
-      stageLabel[stage] +
-      " · " + esc(item.category) +
-      "</p><h2>" +
-      esc(item.title) +
-      "</h2>" +
-      (stage === 3
-        ? '<p>每次揭示一道新问题。先给直接判断，再考虑对方提出的条件。</p><ol lang="en">' +
-          shown.map((v) => "<li>" + esc(v) + "</li>").join("") +
-          "</ol>" +
-          btn(
-            "surprise",
-            shown.length === 3 ? "已展示本组追问" : "揭示一条临场追问",
-            true,
-          )
-        : '<div class="ol-question" lang="en"><ol>' +
-          q.map((v) => "<li>" + esc(v) + "</li>").join("") +
-          "</ol></div>") +
-      (stage === 2
-        ? '<p class="ol-muted" id="ol-outline-hint">1 分钟提纲：前 15 秒定下要讲的具体例子，中间 30 秒按题卡记三四个关键词，最后 15 秒补一个细节或感受。陈述时沿着关键词展开。</p><label for="ol-notes">准备卡 · 关键词、转折与结果</label><textarea id="ol-notes" rows="3" data-ol-aux="notes" aria-describedby="ol-outline-hint">' +
-          esc(selText("notes")) +
-          "</textarea>"
-        : "") +
-      "</section>" +
-      languageSupport() +
-      comparison() +
-      worked() +
-      bandChecklist() +
-      rubric() +
-      '</div><div class="ol-stack"><section class="ol-panel"><h2>录下回答，再听一次</h2><div class="ol-clockrow"><span data-ol-clock></span>' +
-      (stage === 2 ? btn("prep", "开始 1 分钟准备") : "") +
-      btn("solo", stage === 2 ? "开始 2 分钟陈述" : "开始本部分计时") +
-      '</div><div class="ol-actions">' +
-      btn(
-        "record",
-        media?.state === "recording" ? "停止并保存录音" : "录音作答",
-        true,
-      ) +
-      '</div><p class="ol-muted">可直接录音或输入你说过的内容。两分钟陈述倒计时结束时，正在进行的录音会自动保存。</p><div class="ol-clips">' +
-      currentTakes
-        .map(
-          (t, i) =>
-            "<div>" +
-            btn(
-              "replay:" + t.id,
-              "回听第 " + (i + 1) + " 次 · " + time(t.seconds),
-            ) +
-            "</div>",
-        )
-        .join("") +
-      "</div>" +
-      conflictUI(tag) +
-      '<label for="ol-transcript">本部分的英文转述</label><textarea id="ol-transcript" lang="en" rows="7" data-ol-input="' +
-      tag +
-      '" placeholder="回听录音后写出自己的原话，保留原来的错误。">' +
-      esc(selText(tag)) +
-      '</textarea><div class="ol-actions">' +
-      btn("dictate", dictation ? "结束听写" : "浏览器语音听写（可选）") +
-      btn("ai", "用 AI 点评转述") +
-      '</div><p class="ol-muted">听写使用浏览器提供的语音服务，可能联网。文字反馈可检查内容、用词和语法；发音请听原录音。</p></section>' +
-      feedback() +
-      btn("finish", "保存本次口试复盘", true) +
-      "</div></div>"
-    );
+    const shown = (record.followIds || []).map(index => item.follow[index]).filter(Boolean);
+    const prompts = stage === 1 ? item.warmups : stage === 2 ? item.bullets : shown;
+    const questions = '<ol lang="en">' + prompts.map(prompt => "<li>" + esc(prompt) + "</li>").join("") + "</ol>";
+    const notes = stage === 2 ? `<div class="sp-notes">
+      <label for="ol-notes">${icon("pen", 15)}准备提纲</label>
+      <p id="ol-outline-hint">用关键词记下线索，陈述时沿着提纲展开。</p>
+      ${renderCueStarters()}
+      <textarea id="ol-notes" rows="3" data-ol-aux="notes" aria-describedby="ol-outline-hint">${esc(selText("notes"))}</textarea>
+    </div>` : "";
+    const parts = speakingParts.map(({ number, title }) => `<button type="button" data-ol="part:${number}" aria-pressed="${number === stage}">
+      <span lang="en">Part ${number}</span> ${title}</button>`).join("");
+    const tag = draftId();
+    return `
+      <div class="sp-nav">
+        <div class="sp-parts" role="group" aria-label="口试部分">${parts}</div>
+        <div class="sp-jumps">
+          <button type="button" data-ol="jump:fluency">${icon("chart", 15)}流利度分析</button>
+          <button type="button" data-ol="jump:compare">${icon("book", 15)}示范对读</button>
+        </div>
+      </div>
+      <div class="sp-practice">
+        <section class="ol-panel sp-card">
+          <div class="sp-card-kicker"><span lang="en">${speakingParts[stage - 1].card}</span><span>${esc(item.category)}</span></div>
+          <h2>${esc(item.title)}</h2>
+          <div class="ol-question">
+            ${stage === 2 ? '<p lang="en" class="sp-question-title">' + esc(item.cue) + "</p>" : ""}
+            ${stage === 3 && !shown.length ? "<p>揭示一道追问，先说你的看法，再给出理由。</p>" : ""}
+            ${questions}
+          </div>
+          ${stage === 3 ? btn("surprise", shown.length === 3 ? "已展示本组追问" : "揭示一条临场追问", true) : ""}
+          ${notes}
+        </section>
+        <section class="ol-panel sp-booth">
+          ${stage === 2 ? renderPart2Exam() : `<div class="sp-short-timer"><h2>${icon("clock", 20)}本部分计时</h2>
+            <div class="ol-clockrow"><span data-ol-clock role="timer"></span>${btn("solo", "开始计时")}</div></div>`}
+          <div class="sp-recording">
+            <h2>${icon("mic", 19)}录音作答</h2>
+            <div class="sp-recorder"><button type="button" class="ol-button ol-emphasis" data-ol="record">开始录音</button>${renderMicMeter()}</div>
+            <p class="sp-caption">${stage === 2 ? "陈述满 2 分钟，录音会自动停止并保存。" : "录下这次回答，回听时留意重音和停顿。"}</p>
+            <p data-ol-status role="status">${esc(notice)}</p>
+            <div class="ol-clips">${clipButtons()}</div>
+          </div>
+          ${languageSupport()}
+        </section>
+      </div>
+      <div class="sp-review">
+        <section class="ol-panel sp-transcript">
+          <h2><label for="ol-transcript">${icon("pen", 20)}我的转述</label></h2>
+          <p class="sp-caption" id="sp-transcript-hint">回听后按原话写下回答，保留重复和停顿词。</p>
+          ${conflictUI(tag)}
+          <textarea id="ol-transcript" lang="en" rows="8" data-ol-input="${esc(tag)}" aria-describedby="sp-transcript-hint">${esc(selText(tag))}</textarea>
+          <div class="ol-actions">${btn("dictate", dictation ? "结束听写" : "浏览器语音听写（可选）")}${btn("ai", "用 AI 点评转述")}</div>
+          <p class="sp-caption">听写使用浏览器语音服务，可能联网。</p>
+          ${feedback()}
+        </section>
+        ${renderFluencyPanel()}
+      </div>
+      ${renderSpeakingComparison(item)}
+      <div class="sp-resources"><div class="ol-stack">${worked()}${bandChecklist()}</div><div class="ol-stack">${rubric()}${btn("finish", "保存本次口试复盘", true)}</div></div>`;
   }
   function render() {
     if (disposed) return;
+    speakingTools?.dispose();
+    disposeComparison?.();
     container.innerHTML =
-      `<div class="ol-root${speaking ? "" : " ol-writing-studio"}">` +
+      `<div class="ol-root ${speaking ? "sp-room" : "ol-writing-studio"}">` +
       head() +
-      '<p data-ol-status role="status">' +
-      esc(notice) +
-      "</p>" +
+      (speaking ? "" : '<p data-ol-status role="status">' + esc(notice) + "</p>") +
       (speaking ? speakingView() : writing()) +
       '<footer class="ol-sources">' +
       source(sourceLinks[mode]) +
@@ -695,7 +724,19 @@ export function mountOutputLab(
       source(sourceLinks.bands) +
       " · 本站题目和示例均为原创练习。</footer></div>" +
       renderStudyLinks({ page: mode, text: [item.title, item.topic, item.prompt, item.cue].join(" ") });
-    if (!speaking) mountWritingDiagnostics(find("[data-wd-host]"), find("#ol-editor"), {
+    if (speaking) {
+      speakingTools = mountSpeakingTools(container, {
+        recordedSeconds: currentTakes().at(-1)?.seconds,
+        referenceSeconds: record.referenceSeconds?.[stage] || 60,
+        onReferenceChange: seconds => persist({ referenceSeconds: { ...record.referenceSeconds, [stage]: seconds } }),
+      });
+      disposeComparison = mountSpeakingComparison(container, {
+        canSpeak: () => !micRequest && !recordingPromise,
+        beforeSpeak: () => { resetSound(); stopRecognition(); },
+      });
+      meter.bind(find("[data-sp-meter]"));
+      updateRecorderButton();
+    } else mountWritingDiagnostics(find("[data-wd-host]"), find("#ol-editor"), {
       kind: item.kind, prompt: item.prompt, register: item.register,
       draft, otherDraft: selText(draft === "first" ? "second" : "first"),
     });
@@ -705,7 +746,6 @@ export function mountOutputLab(
     if (dictation) {
       stopRecognition();
       msg("听写已结束。");
-      render();
       return;
     }
     const C = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -713,6 +753,12 @@ export function mountOutputLab(
       msg("此浏览器暂不支持语音转写。你可以回听录音，也可以手动整理发言。");
       return;
     }
+    if (recordingPromise || micRequest) {
+      msg("请在录音结束后开始听写。");
+      return;
+    }
+    disposeComparison?.stop();
+    resetSound();
     const recognizer = new C(),
       e = epoch;
     recognizer.lang = "en-GB";
@@ -727,6 +773,7 @@ export function mountOutputLab(
           box.value = (box.value + " " + ev.results[i][0].transcript).trim();
       }
       flush();
+      speakingTools?.refresh();
     };
     recognizer.onerror = () =>
       msg("浏览器听写暂不可用。可保留原录音并手动转述。");
@@ -750,38 +797,43 @@ export function mountOutputLab(
   async function capture() {
     if (media?.state === "recording") {
       await stopCapture();
-      if (!disposed) render();
       return;
     }
-    if (waitingMic || recordingPromise) return;
+    if (recordingPromise) return;
+    if (micRequest) {
+      micRequest = null;
+      updateRecorderButton();
+      msg("已取消录音。");
+      return;
+    }
     const serial = epoch,
       target = key,
       targetStage = stage;
+    const request = {};
+    micRequest = request;
+    disposeComparison?.stop();
+    resetSound();
+    stopRecognition();
+    updateRecorderButton();
+    msg("正在连接麦克风。");
     let acquired;
-    waitingMic = true;
     try {
       if (!navigator.mediaDevices || !window.MediaRecorder) throw Error();
       acquired = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (disposed || epoch !== serial) {
+      if (disposed || epoch !== serial || micRequest !== request) {
         acquired.getTracks().forEach((t) => t.stop());
         return;
       }
-      stopRecognition();
-      resetSound();
       const device = new MediaRecorder(acquired),
         chunks = [],
         started = Date.now();
       let resolve;
-      recordingPromise = new Promise((r) => {
-        resolve = r;
-      });
-      media = device;
-      stream = acquired;
       device.ondataavailable = (e) => {
         if (e.data.size) chunks.push(e.data);
       };
       device.onstop = async () => {
-        acquired.getTracks().forEach((t) => t.stop());
+        releaseCapture();
+        const seconds = Math.max(1, Math.round((captureEndedAt - started) / 1000));
         try {
           const blob = new Blob(chunks, {
             type: device.mimeType || "audio/webm",
@@ -797,7 +849,7 @@ export function mountOutputLab(
               {
                 id,
                 blobKey,
-                seconds: Math.max(1, Math.round((Date.now() - started) / 1000)),
+                seconds,
                 stage: targetStage,
                 at: iso(),
               },
@@ -805,10 +857,10 @@ export function mountOutputLab(
           });
           if (target === key) record = next;
           if (!disposed && epoch === serial) {
-            notice = "本次录音已保存，可与下一次录音对比。";
+            msg("本次录音已保存，可回听并整理转述。");
           }
         } catch {
-          if (!disposed) msg("录音未能保存。请重试或输入本段转述。");
+          if (!disposed && epoch === serial) msg("录音未能保存。请重试或输入本段转述。");
         } finally {
           if (media === device) {
             media = null;
@@ -817,34 +869,44 @@ export function mountOutputLab(
           }
           resolve();
           if (!disposed && epoch === serial) {
-            flushAll();
-            render();
+            find(".ol-clips").innerHTML = clipButtons();
+            speakingTools.refresh(currentTakes().at(-1)?.seconds || null);
+            updateRecorderButton();
           }
         }
       };
       startAccountRecording(device);
-      if (
-        stage === 2 &&
-        (!record.timer || record.timer.label !== "陈述" || record.timer.expired)
-      )
+      recordingPromise = new Promise(done => { resolve = done; });
+      media = device;
+      stream = acquired;
+      captureEndedAt = null;
+      meter.start(acquired);
+      if (stage === 2 && part2Phase(record.timer, started).phase !== "speak")
         timerStart(120, "陈述");
-      flushAll();
-      render();
       msg("正在录音。");
     } catch {
       acquired?.getTracks().forEach((t) => t.stop());
-      msg("当前无法使用麦克风。可用计时器练口述，并手动输入转述。");
+      if (!disposed && epoch === serial && micRequest === request)
+        msg("当前无法使用麦克风。可用计时器练口述，并手动输入转述。");
     } finally {
-      waitingMic = false;
+      if (micRequest === request) micRequest = null;
+      if (!disposed && epoch === serial) updateRecorderButton();
     }
   }
   async function play(id) {
     const serial = epoch,
       t = (record.takes || []).find((x) => x.id === id);
     if (!t) return;
+    if (recordingPromise || micRequest) {
+      msg("请在录音结束后回听。");
+      return;
+    }
+    disposeComparison?.stop();
+    stopRecognition();
     resetSound();
+    const request = playRequest;
     const b = await getAudio(t.blobKey);
-    if (disposed || serial !== epoch) return;
+    if (disposed || serial !== epoch || playRequest !== request) return;
     if (!b) {
       msg("录音尚未同步到这台设备。");
       return;
@@ -881,7 +943,7 @@ export function mountOutputLab(
       : "";
     const frame = aiContext(
       item,
-      speaking ? stageLabel[stage] : fieldLabel[draft],
+      speaking ? stageLabel(stage) : fieldLabel[draft],
       !speaking && draft === "second" ? selText("first") : "",
       selText("goal"),
     );
@@ -982,6 +1044,15 @@ export function mountOutputLab(
     const b = e.target.closest("[data-ol]");
     if (!b) return;
     const id = b.dataset.ol;
+    if (id.startsWith("jump:")) {
+      const section = find(id === "jump:compare" ? ".sp-compare" : ".sp-diagnostics");
+      if (section) {
+        section.tabIndex = -1;
+        section.focus({ preventScroll: true });
+        section.scrollIntoView({ block: "start" });
+      }
+      return;
+    }
     if (id === "record") return capture();
     if (id.startsWith("replay:")) return play(id.slice(7));
     if (id === "dictate") return listenText();
@@ -996,6 +1067,7 @@ export function mountOutputLab(
       return;
     }
     if (id === "prep" || id === "solo") {
+      if (stage === 2 && (recordingPromise || micRequest)) return;
       timerStart(
         id === "prep" ? 60 : durationStage(),
         id === "prep" ? "准备" : stage === 2 ? "陈述" : "口述",
@@ -1032,12 +1104,14 @@ export function mountOutputLab(
       return;
     }
     if (id.startsWith("part:")) {
+      if (Number(id.slice(5)) === stage) return;
       flushAll();
+      const serial = ++epoch;
       await stopCapture();
-      if (disposed) return;
+      if (disposed || epoch !== serial) return;
       stopRemote();
-      epoch++;
       stage = Number(id.slice(5));
+      notice = "";
       persist({ timer: null });
       render();
       return;
@@ -1065,10 +1139,10 @@ export function mountOutputLab(
     }
     if (t.matches("[data-ol-topic],[data-ol-track],[data-ol-filter]")) {
       flushAll();
+      const serial = ++epoch;
       await stopCapture();
-      if (disposed) return;
+      if (disposed || epoch !== serial) return;
       stopRemote();
-      epoch++;
       if (t.matches("[data-ol-track]")) {
         selectedTrack = t.value;
         selectedFilter = "all";
@@ -1106,28 +1180,38 @@ export function mountOutputLab(
     if (document.hidden) flushAll();
     else paintTimer();
   };
+  const pageHide = () => {
+    flushAll();
+    stopRemote();
+    disposeComparison?.stop();
+    void stopCapture();
+    clearTimeout(timer);
+  };
   container.addEventListener("click", click);
   container.addEventListener("change", change);
   container.addEventListener("input", input);
-  window.addEventListener("pagehide", flushAll);
+  window.addEventListener("pagehide", pageHide);
+  window.addEventListener("pageshow", paintTimer);
   document.addEventListener("visibilitychange", vis);
   load();
   render();
   persist();
-  timer = setInterval(paintTimer, 300);
   return () => {
     flushAll();
     disposed = true;
     epoch++;
-    clearInterval(timer);
+    clearTimeout(timer);
     clearTimeout(debounce);
     stopRemote();
+    speakingTools?.dispose();
+    disposeComparison?.();
     void stopCapture();
-    stream?.getTracks().forEach((t) => t.stop());
+    meter?.stop();
     container.removeEventListener("click", click);
     container.removeEventListener("change", change);
     container.removeEventListener("input", input);
-    window.removeEventListener("pagehide", flushAll);
+    window.removeEventListener("pagehide", pageHide);
+    window.removeEventListener("pageshow", paintTimer);
     document.removeEventListener("visibilitychange", vis);
   };
 }

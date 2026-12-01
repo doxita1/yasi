@@ -14,6 +14,7 @@ import { placementQuestions } from "../public/placement-data.js";
 import { APPEARANCE_KEY, MIKU_THEMES } from "../public/theme.js";
 import { listeningSets } from "../public/input-listening.js";
 import { canonicalInputUnit } from "../public/input-routes.js";
+import { speakingComparisons } from "../public/speaking-comparison.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const ambientTheme = process.argv.find(arg => arg.startsWith("--ambient="))?.slice("--ambient=".length);
@@ -193,6 +194,7 @@ async function benchmark(browser, dist, verify) {
     const states = site.calls.filter(call => call.path === "/api/state");
     metrics["Cold session / state HTTP requests"] = session.length + " / " + states.length;
     if (verify) {
+      assert.equal(metrics["Cold JS / CSS requests"], "2 / 1");
       assert.equal(styles.length, 1);
       assert.match(styles[0], /^\/assets\/app-[\w-]+\.css$/);
       assert.equal(entries.length, 1);
@@ -215,6 +217,10 @@ async function benchmark(browser, dist, verify) {
       assert.ok(!files.includes("/flashcard-studio.css"), "Flashcard CSS should load on first use");
       assert.ok(!files.includes("/listening-blind.css") && coldScripts.every(js => !js.includes("data-blind-check")),
         "Blind dictation must load on demand");
+      assert.ok(!files.includes("/speaking-pro.css") && coldScripts.every(js =>
+        !js.includes("data-sp-meter") && !js.includes("data-sp-shadow") &&
+        Object.values(speakingComparisons).every(pair => !js.includes(pair.standard.slice(0, 32)))),
+        "Speaking diagnostics, models and shadowing should load on first use");
       const builtFiles = new Set(await readdir(site.client, { recursive: true }));
       const sourceFiles = await readdir(path.join(root, "public"), { recursive: true });
       const sourceHTML = await readFile(path.join(root, "public/index.html"), "utf8");
@@ -282,7 +288,8 @@ async function benchmark(browser, dist, verify) {
       ...(verify ? [["listening", "[data-open-transcript]"], ["transcript/listening/1", ".ts-manuscript"]] : []),
       ...listeningRoutes,
       ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
-        .map(route => [route, verify && route === "writing" ? "[data-wd-progress]" : "h1"]),
+        .map(route => [route, verify && route === "writing" ? "[data-wd-progress]" :
+          verify && route === "speaking" ? ".sp-recorder [data-ol=record]" : "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
       const admin = route.startsWith("admin");
