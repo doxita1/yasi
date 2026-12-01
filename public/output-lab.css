@@ -42,9 +42,6 @@
 .ol-process li span, .ol-phrases dd {
   color: var(--ol-muted);
 }
-.ol-table + .ol-table {
-  margin-top: 1em;
-}
 .ol-band {
   min-width: 0;
   margin: 1em 0 0;
@@ -69,10 +66,59 @@
 .ol-phrases dd {
   margin: 0;
 }
-.ol-map figcaption {
-  font-size: 0.82rem;
-  color: var(--ol-muted);
+.ol-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
 }
+.ol-site-plan { min-width: 0; margin: 0; }
+.ol-site-plan figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 3px 6px;
+  font-size: .78rem;
+  color: var(--ink);
+}
+.ol-site-plan figcaption b { font: 650 1.18rem var(--serif); }
+.ol-site-plan svg, .ol-flow svg { display: block; width: 100%; }
+.ol-site rect, .ol-flow-node rect {
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+}
+.ol-site-plan text, .ol-flow-node text {
+  fill: var(--ink);
+  font: 600 13px system-ui, sans-serif;
+}
+.ol-site-changed rect {
+  fill: var(--green-soft);
+  stroke: var(--green);
+  stroke-dasharray: 4 2;
+}
+.ol-map-key {
+  margin: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: .8rem;
+}
+.ol-map-key i {
+  width: 18px;
+  height: 12px;
+  border: 1px dashed var(--green);
+  background: var(--green-soft);
+  border-radius: 3px;
+}
+.ol-flow > svg {
+  max-width: 510px;
+  margin: 14px auto;
+  color: var(--green);
+}
+.ol-flow-link { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.ol-flow-node circle { fill: var(--green-soft); stroke: var(--line-strong); }
+.ol-flow-node .ol-flow-number { font-size: 11px; }
+.ol-flow summary { cursor: pointer; font-weight: 650; color: var(--ink); }
 .ol-proposal {
   margin-top: 12px;
   border: 1px dashed var(--line-strong);
@@ -84,28 +130,6 @@
 }
 .ol-proposal p {
   margin-top: 4px;
-}
-.ol-plan {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-}
-.ol-plan span {
-  display: grid;
-  place-items: center;
-  min-height: 50px;
-  padding: 4px;
-  background: var(--surface-2);
-  text-align: center;
-  font-size: 0.75rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.ol-plan span:nth-child(5) {
-  background: var(--green-soft);
-}
-.ol-map .ol-dual {
-  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
 }
 .ol-head,
 .ol-clockrow,
@@ -311,28 +335,6 @@
   gap: 6px;
   margin: 12px 0;
 }
-.ol-table {
-  overflow-x: auto;
-}
-.ol-table table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 0.87rem;
-}
-.ol-table caption {
-  text-align: left;
-  padding: 4px 0 8px;
-  color: var(--ol-muted);
-}
-.ol-table th,
-.ol-table td {
-  padding: 9px 7px;
-  border-bottom: 1px solid var(--ol-rule);
-  text-align: left;
-}
-.ol-table th {
-  background: var(--surface-2);
-}
 .ol-parts {
   margin-top: 18px;
 }
@@ -404,6 +406,10 @@
   margin-top: 20px;
 }
 .ol-writing-spread > * { min-width: 0; }
+@media (min-width: 961px) and (min-height: 600px) {
+  .ol-writing-spread > [data-wd-host] { position: sticky; top: 1rem; }
+  .ol-writing-spread .wd-panel { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+}
 .ol-writing-studio .ol-writing-prompt {
   border-top: 3px solid var(--green);
 }

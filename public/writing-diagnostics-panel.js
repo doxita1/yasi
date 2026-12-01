@@ -45,7 +45,7 @@ function deltaStrip(delta) {
       <strong data-wd-delta="${key}" data-value="${value}">${signed(value)}</strong><span>${unit}</span></dd></div>`).join("")}</dl></div>`;
 }
 
-function insertPhrase(editor, phrase) {
+export function insertPhrase(editor, phrase) {
   const { value, selectionStart: start, selectionEnd: end } = editor;
   const before = value.slice(0, start);
   const selected = value.slice(start, end);
@@ -55,12 +55,16 @@ function insertPhrase(editor, phrase) {
   const insertion = capitalized ? phrase.replace(/^[a-z]/, ch => ch.toUpperCase()) : phrase;
   // Keep adjacent words separate, including when the selection includes a space.
   const left = /[\p{L}\p{N}.,;:!?)]$/u.test(before) ? " " : "";
-  const right = /^[\p{L}\p{N}]/u.test(value.slice(end)) ? " " : "";
+  // A selected word may leave the same comma or full stop in the draft.
+  const reusePunctuation = /[.,!?]$/.test(insertion) && insertion.at(-1) === value[end];
+  const replaceEnd = end + Number(reusePunctuation);
+  const right = /^[\p{L}\p{N}]/u.test(value.slice(replaceEnd)) ? " " : "";
   editor.focus({ preventScroll: true });
+  if (reusePunctuation) editor.setSelectionRange(start, replaceEnd);
   const replacement = left + insertion + right;
   // Native text insertion joins the editor's undo stack and emits its own input event.
   if (editor.ownerDocument.execCommand?.("insertText", false, replacement)) return;
-  editor.setRangeText(replacement, start, end, "end");
+  editor.setRangeText(replacement, start, replaceEnd, "end");
   editor.dispatchEvent(new Event("input", { bubbles: true }));
 }
 

@@ -197,6 +197,14 @@ const specificCharts = {
       "Visitor and repair counts both rose, but visitors tripled while repairs rose by a factor of 2.5. Repair totals alone do not show how many visitors learned a new skill.",
   },
 };
+// Units for weekly tables whose observation headers do not name the measure.
+const weeklyAxisUnits = [
+  "New starters", "Visits", "Learners", "Requests", "Volunteers", "Checks",
+  "Average monthly cost (£)", "Questions", "Loans", "Complaints", "Number recorded",
+  "Errors per 100 items", "Learners", "Cost (£)", "Respondents", "Reports",
+  "Participants", "Containers", "Trainees", "Cost (£)", "Enquiries per week",
+  "", "Candidates", "Number recorded", "Mean score (out of 20)", "Number recorded",
+];
 function buildChart(week) {
   const [title, ...series] = scenarios[week - 1][3].split(" | ");
   const selected = specificCharts[week];
@@ -248,9 +256,11 @@ function buildChart(week) {
     kind: "chart",
     week,
     title: cases[week - 1].title + " · 数据报告",
+    tableTitle: title,
+    axisUnit: weeklyAxisUnits[week - 1],
     table,
     prompt:
-      "The table presents data from a fictional service review: " +
+      "The figures below come from a fictional service review: " +
       title +
       ". Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
     overview,

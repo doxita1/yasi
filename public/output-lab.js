@@ -30,7 +30,10 @@ import {
   renderCueStarters, renderFluencyPanel, renderMicMeter, renderPart2Exam,
 } from "./speaking-pro.js";
 import { annotateModelParagraph, minimumWritingWords } from "./writing-diagnostics.js";
-import { mountWritingDiagnostics } from "./writing-diagnostics-panel.js";
+import { insertPhrase, mountWritingDiagnostics } from "./writing-diagnostics-panel.js";
+import { bindWritingCharts, renderWritingCharts } from "./writing-charts.js";
+import { renderWritingDiagram } from "./writing-diagrams.js";
+import { mountPhraseToolbox } from "./writing-phrases.js";
 
 const ids = {
   map: "Academic Task 1 · 地图",
@@ -56,15 +59,6 @@ function selectOptions(options, selected) {
   return Object.entries(options).map(([value, label]) =>
     '<option value="' + esc(value) + '"' + (value === selected ? " selected" : "") + ">" + esc(label) + "</option>"
   ).join("");
-}
-function dataTable(table, caption) {
-  if (!table) return "";
-  const rows = table.map((row, i) => "<tr>" + row.map((v, j) => {
-    const cell = esc(String(v));
-    if (!i) return '<th scope="col">' + cell + "</th>";
-    return j ? "<td>" + cell + "</td>" : '<th scope="row">' + cell + "</th>";
-  }).join("") + "</tr>").join("");
-  return '<div class="ol-table"><table><caption>' + esc(caption) + "</caption>" + rows + "</table></div>";
 }
 function phraseList(pairs) {
   return '<dl class="ol-phrases">' + pairs.map(([en, zh]) =>
@@ -530,29 +524,6 @@ export function mountOutputLab(
       second = selText("second"),
       goal = selText("goal"),
       kind = item.kind;
-    const spatial = item.maps
-      ? '<figure class="ol-map"><figcaption>↑ North　·　West ←　→ East</figcaption><div class="ol-dual">' +
-        item.maps
-          .map(
-            (map) =>
-              "<div><h4>" +
-              esc(map.year) +
-              '</h4><div class="ol-plan" aria-label="从西北角开始逐行排列的九个位置">' +
-              map.cells
-                .map((v) => '<span lang="en">' + esc(v) + "</span>")
-                .join("") +
-              "</div></div>",
-          )
-          .join("") +
-        '</div><aside class="ol-proposal"><h4>后续规划</h4><p lang="en">' +
-        esc(item.proposal) +
-        "</p></aside></figure>"
-      : "";
-    const flow = item.steps ? '<ol class="ol-process" aria-label="流程图">' + item.steps.map(([title, detail], i) => {
-      const branch = item.branchFrom?.[i];
-      return '<li>' + (branch === undefined ? "" : '<small>从第 ' + (branch + 1) + " 步分出</small>") +
-        '<strong lang="en">' + esc(title) + '</strong><span lang="en">' + esc(detail) + "</span></li>";
-    }).join("") + "</ol>" : "";
     const directive =
       kind === "chart" && !/summari[sz]e/i.test(item.prompt)
         ? "Summarise the information by selecting and reporting the main features, and make comparisons where relevant."
@@ -568,9 +539,7 @@ export function mountOutputLab(
       '</h2><div class="ol-question" lang="en">' +
       para(item.prompt + " " + directive) +
       "</div>" +
-      spatial + flow +
-      dataTable(item.table, item.tableTitle || "题目数据 · 原创示例") +
-      dataTable(item.secondTable, item.secondTableTitle) +
+      renderWritingCharts(item) + renderWritingDiagram(item) +
       '</section><section class="ol-panel ol-manuscript"><div class="ol-editor-tools"><div class="ol-draft-tabs" role="group" aria-label="选择草稿">' +
       `<button type="button" data-ol="first" aria-pressed="${draft === "first"}">限时初稿</button>` +
       `<button type="button" data-ol="second" aria-pressed="${draft === "second"}">修改稿</button>` +
@@ -592,7 +561,7 @@ export function mountOutputLab(
       countWords(txt) +
       " / " +
       min() +
-      ' 词</span><span>自动保存</span></div><label for="ol-goal">本次修改目标</label><textarea id="ol-goal" rows="2" data-ol-aux="goal" placeholder="' +
+      ' 词</span><span>自动保存</span></div><div data-phrase-host></div><label for="ol-goal">本次修改目标</label><textarea id="ol-goal" rows="2" data-ol-aux="goal" placeholder="' +
       esc(item.revision) +
       '">' +
       esc(goal) +
@@ -740,10 +709,14 @@ export function mountOutputLab(
       });
       meter.bind(find("[data-sp-meter]"));
       updateRecorderButton();
-    } else mountWritingDiagnostics(find("[data-wd-host]"), find("#ol-editor"), {
-      kind: item.kind, prompt: item.prompt, register: item.register,
-      draft, otherDraft: selText(draft === "first" ? "second" : "first"),
-    });
+    } else {
+      const editor = find("#ol-editor");
+      mountWritingDiagnostics(find("[data-wd-host]"), editor, {
+        kind: item.kind, prompt: item.prompt, register: item.register,
+        draft, otherDraft: selText(draft === "first" ? "second" : "first"),
+      });
+      mountPhraseToolbox(find("[data-phrase-host]"), item.kind, phrase => insertPhrase(editor, phrase));
+    }
     paintTimer();
   }
   function listenText() {
@@ -1194,6 +1167,7 @@ export function mountOutputLab(
   container.addEventListener("click", click);
   container.addEventListener("change", change);
   container.addEventListener("input", input);
+  const unbindCharts = speaking ? null : bindWritingCharts(container);
   window.addEventListener("pagehide", pageHide);
   window.addEventListener("pageshow", paintTimer);
   document.addEventListener("visibilitychange", vis);
@@ -1214,6 +1188,7 @@ export function mountOutputLab(
     disposeComparison?.();
     void stopCapture();
     meter?.stop();
+    unbindCharts?.();
     container.removeEventListener("click", click);
     container.removeEventListener("change", change);
     container.removeEventListener("input", input);

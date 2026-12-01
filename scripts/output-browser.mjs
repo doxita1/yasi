@@ -4,8 +4,8 @@ import { workedExamples } from "../public/output-examples.js";
 export async function verifyOutputLabFlow(page, base) {
   const b = (id) => page.locator('[data-ol="' + id + '"]').first();
   await page.goto(base + "/#/writing/11/week-11-chart");
-  await page.locator(".ol-table").waitFor();
-  assert.match(await page.locator(".ol-table").innerText(), /Enquiries/);
+  await page.getByRole("button", { name: "原始数据表", exact: true }).click();
+  assert.match(await page.getByRole("table").innerText(), /Enquiries/);
   await b("timer").click();
   assert.match(await page.locator("[data-ol-clock]").innerText(), /写作/);
   const work = workedExamples.chart.paras.map((p) => p[0]).join("\n\n");
@@ -33,8 +33,9 @@ export async function verifyOutputLabFlow(page, base) {
   await page.locator("[data-ol-track]").selectOption("general");
   assert.match(await page.locator(".ol-question").innerText(), /colleague/);
   await page.goto(base + "/#/writing/0/a-map-market");
-  await page.locator(".ol-plan").first().waitFor();
-  assert.equal(await page.locator(".ol-plan span").count(), 18);
+  const mapCells = page.locator(".ol-site-plan svg [data-map-cell]");
+  await mapCells.first().waitFor();
+  assert.equal(await mapCells.count(), 18);
   assert.match(await page.locator(".ol-map").innerText(), /2028 proposal only/);
   const filter = page.locator("[data-ol-filter]"),
     topics = page.locator("[data-ol-topic]"),
@@ -44,14 +45,16 @@ export async function verifyOutputLabFlow(page, base) {
   await filter.selectOption("map");
   assert.equal(await topics.locator("option").count(), 2);
   await topics.selectOption("a-map-harbour");
-  assert.equal(await page.locator(".ol-plan span").count(), 18);
+  assert.equal(await mapCells.count(), 18);
   await filter.selectOption("chart");
   assert.equal(await topics.locator("option").count(), 8);
   await topics.selectOption("a-process-desalination");
+  await page.locator(".ol-flow details summary").click();
   assert.equal(await page.locator(".ol-process li").count(), 7);
   assert.match(await page.locator(".ol-process").innerText(), /从第 4 步分出/);
   await topics.selectOption("a-freight-mix");
-  assert.equal(await page.locator(".ol-table table").count(), 2);
+  await page.getByRole("button", { name: "原始数据表", exact: true }).click();
+  assert.equal(await page.getByRole("table").count(), 2);
   await filter.selectOption("letter");
   assert.equal(await topics.locator("option").count(), 8);
   await filter.selectOption("essay");

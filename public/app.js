@@ -681,7 +681,9 @@ async function render({ navigation = false, remote = false } = {}) {
     }
     if (page === "writing" || page === "speaking") {
       const [{ mountOutputLab }] = await Promise.all([
-        import("./output-lab.js"), page === "speaking" && loadRouteStyles("/speaking-pro.css"),
+        import("./output-lab.js"),
+        ...(page === "speaking" ? [loadRouteStyles("/speaking-pro.css")] :
+          [loadRouteStyles("/writing-charts.css"), loadRouteStyles("/writing-phrases.css")]),
       ]);
       if (run === version)
         dispose = mountOutputLab(main, {

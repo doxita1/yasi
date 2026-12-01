@@ -5,8 +5,10 @@ export const charts = [
   {
     id: "a-transport-shares",
     title: "跨河通勤方式",
+    tableTitle: "Cross-river commuting in Lenton",
+    axisUnit: "Share of commuters (%)",
     prompt:
-      "The table shows the main way commuters crossed the river in the fictional city of Lenton in three years. Figures are percentages of all cross-river commuters.",
+      "The figures show how commuters crossed the river in the fictional city of Lenton in three years. Each percentage represents the share using one main mode of transport.",
     kind: "chart",
     table: [
       ["Main mode", "2005 (%)", "2015 (%)", "2025 (%)"],
@@ -29,8 +31,10 @@ export const charts = [
   {
     id: "a-library-visits",
     title: "图书馆分馆客流",
+    tableTitle: "Weekday visits to Wrenford libraries",
+    axisUnit: "Average weekday visits",
     prompt:
-      "The table gives the average number of weekday visits to four library branches in the fictional city of Wrenford in 2010, 2018 and 2025.",
+      "The figures show the average number of weekday visits to four library branches in the fictional city of Wrenford in 2010, 2018 and 2025.",
     kind: "chart",
     table: [
       ["Branch", "2010 visits", "2018 visits", "2025 visits"],
@@ -51,8 +55,10 @@ export const charts = [
   {
     id: "a-training-budgets",
     title: "培训经费分配",
+    tableTitle: "Staff training budget by purpose",
+    axisUnit: "Share of annual budget (%)",
     prompt:
-      "The table shows how a company divided its annual staff training budget among four purposes. All figures are percentages of the budget for that year.",
+      "The figures show how a company divided its annual staff training budget among four purposes. Each percentage refers to the budget for that year.",
     kind: "chart",
     table: [
       ["Purpose", "2012 (%)", "2018 (%)", "2024 (%)"],
@@ -73,8 +79,10 @@ export const charts = [
   {
     id: "a-clinic-waits",
     title: "诊所等待时间",
+    tableTitle: "Clinic waiting times by service",
+    axisUnit: "Median wait (days)",
     prompt:
-      "The table compares median waiting times, in days, for four services at a fictional clinic before and after a booking-system change. It also gives the target for each service.",
+      "The figures compare median waiting times, in days, for four services at a fictional clinic before and after a booking-system change. A target is given for each service.",
     kind: "chart",
     table: [
       ["Service", "2020 median (days)", "2025 median (days)", "Target (days)"],
@@ -95,8 +103,9 @@ export const charts = [
   {
     id: "a-learning-access",
     title: "成人夜校 · 地区与结业率",
+    tableTitle: "Evening courses in Elmbury",
     kind: "chart",
-    prompt: "The table compares enrolment on evening courses and the percentage of enrolled students completing their course in three districts of Elmbury in 2015 and 2025. Summarise the main features and make comparisons where relevant.",
+    prompt: "The figures compare enrolment on evening courses and the percentage of enrolled students completing their course in three districts of Elmbury in 2015 and 2025. Summarise the main features and make comparisons where relevant.",
     table: [
       ["District", "2015 enrolled", "2015 completed (%)", "2025 enrolled", "2025 completed (%)"],
       ["Centre", 800, 75, 1000, 72],
@@ -114,7 +123,7 @@ export const charts = [
     id: "a-freight-mix",
     title: "混合双表 · 货运总量与方式占比",
     kind: "chart",
-    prompt: "The first table shows the total weight of goods shipped from Alder Port in three years. The second gives each mode's share of that year's total weight. Summarise the main features of both tables and make comparisons where relevant.",
+    prompt: "The first set of figures shows the total weight of goods shipped from Alder Port in three years. The second gives each mode's share of that year's total weight. Summarise the main features of both sets and make comparisons where relevant.",
     tableTitle: "Total freight shipped",
     table: [
       ["Year", "Freight (thousand tonnes)"],
@@ -137,6 +146,7 @@ export const processes = [
   {
     id: "a-process-glass",
     kind: "process",
+    loopTo: 0,
     title: "流程图 · 废玻璃瓶再造",
     prompt: "The diagram shows how used glass bottles are recycled into new bottles in one town. Summarise the main features, describe the stages in sequence and show how the last stage connects to the first. Write at least 150 words.",
     steps: [

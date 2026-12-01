@@ -5,7 +5,7 @@ export const workedExamples = {
     title: "完整示例 · 跨河通勤（A 类）",
     paras: [
       [
-        "The table compares the share of commuters using four main forms of transport to cross the river in Lenton in 2005, 2015 and 2025.",
+        "The figures compare the shares of commuters using four main forms of transport to cross the river in Lenton in 2005, 2015 and 2025.",
         "交待地点、单位和年份，明确每名通勤者只按主要交通方式归类。",
       ],
       [

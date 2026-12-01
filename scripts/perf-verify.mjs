@@ -228,6 +228,9 @@ async function benchmark(browser, dist, verify) {
         "Flashcard UI and scheduling should load on first use");
       assert.ok(coldScripts.every(script => !script.includes("data-wd-words") && !script.includes("已达标 · 建议保持精炼")),
         "Writing diagnostics should load on first use");
+      assert.ok(coldScripts.every(js => !js.includes("data-wc-plot") && !js.includes("data-phrase-insert")) &&
+        ["/writing-charts.css", "/writing-phrases.css"].every(file => !files.includes(file)),
+        "Writing charts and phrase toolbox should load on first visit");
       assert.ok(!(await readFile(path.join(site.client, styles[0]), "utf8")).includes(".fc-studio"),
         "Flashcard styling should stay outside the cold stylesheet");
       assert.ok(!files.includes("/placement.css"), "Placement CSS should load on first visit");
@@ -310,7 +313,7 @@ async function benchmark(browser, dist, verify) {
       ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
         .map(route => [route, verify && route === "plan" ? "[data-sprint-actions] a" :
           verify && route === "mocks" ? "[data-mock-certificate] [data-trf-type]" :
-          verify && route === "writing" ? "[data-wd-progress]" :
+          verify && route === "writing" ? "[data-wc-plot]" :
           verify && route === "speaking" ? ".sp-recorder [data-ol=record]" :
           verify && route === "coach" ? "[data-coach-preset]" : "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
