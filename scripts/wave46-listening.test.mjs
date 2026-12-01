@@ -20,16 +20,24 @@ const mp3 = set => asset((set.audioUrl || "/input-audio/" + set.id + ".mp3").sli
 const manifest = name => JSON.parse(readFileSync(asset("input-audio/" + name + ".json"), "utf8"));
 const turns = manifest("marks"), sentences = manifest("sentence-marks");
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+// Decoded mono sample counts from the eight original mock recordings before their 32 kbps transcode.
+const mockSamples = {
+  "workshop-booking": 3721935, "kingsley-market": 3242220, "survey-planning": 3898694, "urban-shade": 3684564,
+  "food-club": 3530351, "sports-centre": 3440874, "design-prototype": 3543867, "map-repair": 3707600,
+};
 
-test("the original 24 graded sets, URLs, MP3 bytes and cue tables retain their published fingerprints", () => {
+test("the original 24 graded sets, URLs and cue tables match their published fingerprints and both audio editions match their release hashes", () => {
   const original = listeningSets.slice(0, 24);
   const originalIds = new Set(original.map(set => set.id));
   const oldEntries = table => Object.entries(table).filter(([id]) => originalIds.has(id));
   assert.equal(hash(JSON.stringify(original)), "95477d1872693d24e2e38a8c5c759a05446a9f142ae2becd4ffee27d9fdc044b");
   assert.equal(hash(JSON.stringify(oldEntries(turns))), "8567e739578edd0a7ff62918f8caeff5e02570601493128f3a29da1c83533c03");
   assert.equal(hash(JSON.stringify(oldEntries(sentences))), "3adaa0b1519604e0e372fdb42f0620265724c1bf044ab711e34e0c60143a0c6f");
-  assert.equal(hash(original.map(set => hash(readFileSync(mp3(set)))).join(" ")),
-    "08be22cd8f6ba633efc9dcf90c4745ead98815ec697019c1318e03dfd3d4355b");
+  const audioHash = sets => hash(sets.map(set => hash(readFileSync(mp3(set)))).join(" "));
+  assert.equal(audioHash(original.filter(set => !Object.hasOwn(mockSamples, set.id))),
+    "0993f9fd11a9e81401dac8b55ebc446c6e8d7c8a021a124fc5feaf1a01ab92af");
+  assert.equal(audioHash(original.filter(set => Object.hasOwn(mockSamples, set.id))),
+    "781937145df6e419ccc5233df9e65ae73174d4811056e19d3f9ca87aeb63fd1c");
 });
 
 test("all 28 tracks decode through the last frame, with sample-accurate 48 kbps mono cues in the four new recordings", async () => {
@@ -45,6 +53,7 @@ test("all 28 tracks decode through the last frame, with sample-accurate 48 kbps 
     const pcm = execFileSync(process.env.FFMPEG_PATH || "ffmpeg",
       ["-nostdin", "-v", "error", "-xerror", "-i", mp3(set), "-ac", "1", "-ar", String(rate), "-f", "s16le", "pipe:1"],
       { windowsHide: true, maxBuffer: 48 << 20 });
+    if (Object.hasOwn(mockSamples, set.id)) assert.equal(pcm.length / 2, mockSamples[set.id], set.id);
     const { marks, duration, sentenceMarks } = turns[set.id];
     const decoded = pcm.length / (2 * rate);
     assert.ok(Math.abs(duration - decoded) <= 0.1, set.id + " decoded duration " + decoded);

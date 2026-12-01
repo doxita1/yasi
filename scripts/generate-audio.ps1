@@ -18,7 +18,7 @@ try {
     $speaker.SetOutputToWaveFile($wav)
     $speaker.Speak([string]$job.text)
     $speaker.SetOutputToNull()
-    & $FFmpeg -nostdin -hide_banner -loglevel error -y -i $wav -map_metadata -1 -ac 1 -ar 22050 -c:a libmp3lame -b:a 48k $output
+    & $FFmpeg -nostdin -hide_banner -loglevel error -y -i $wav -map_metadata -1 -ac 1 -ar 22050 -c:a libmp3lame -b:a 32k $output
     if($LASTEXITCODE -ne 0){throw ('Encoding failed: '+$job.file)}
     Remove-Item -LiteralPath $wav
   }

@@ -62,7 +62,8 @@ export async function verifyWordRecording(url) {
   }
   // The first six published lexis modules have protected mono 64 kbps masters.
   const legacy = /^\/input-audio\/word-[0-5]-[0-9]\.mp3$/.test(url);
-  inspectStudioMp3(bytes.subarray(start), url, legacy ? 64 : 48);
+  const kbps = url.startsWith("/audio/") ? 32 : legacy ? 64 : 48;
+  inspectStudioMp3(bytes.subarray(start), url, kbps);
   return legacy ? "legacy64" : "mp3";
 }
 

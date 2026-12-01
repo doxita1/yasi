@@ -120,7 +120,7 @@ Wave 48 在学习报告中按八类听读题型汇总已批改的作答，错题
 
 TED 训练使用同一 Windows 语音引擎。运行 `node scripts/generate-ted-audio.mjs --missing` 可增量合成缺失的录音，全库共 24 个 48 kbps、22050 Hz 单声道 MP3。听力的段落和逐句起点写入 `public/input-audio/marks.json`。阅读使用 `public/ted-audio/marks.json` 记录段落起点，其中第 13–16 篇还记录每句的起点，可点句播放与单句循环。时间点按各句段调速后的实际 PCM 样本数累计。运行 `node scripts/generate-ted-audio.mjs --verify` 会逐文件完整解码，核对稿件、时间轴和 MP3 指纹，并检查总量不超过 26 MB。校验可跨平台运行，使用 FFmpeg 及同目录的 FFprobe，也可分别设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。
 
-同一环境下运行 `node scripts/generate-wave6-audio.mjs` 可为 `public/studio-audio/` 增量合成缺失或文本变化的录音。音频库共 320 段，其中 108 段为精读朗读。Wave 14 新增 `w6-sentence-61.mp3` 至 `w6-sentence-108.mp3`。加 `--force` 可重新合成全库，`--verify` 可核对文本及文件指纹、逐帧验证 48 kbps 单声道 MP3，并检查 20.5 MB（20,500,000 字节）总量上限。
+同一环境下运行 `node scripts/generate-wave6-audio.mjs` 可为 `public/studio-audio/` 增量合成缺失或文本变化的录音。音频库共 320 段，其中 108 段为精读朗读。Wave 14 新增 `w6-sentence-61.mp3` 至 `w6-sentence-108.mp3`。加 `--force` 可重新合成全库，`--verify` 可核对文本及文件指纹、逐帧验证 32 kbps 单声道 MP3，并检查 13.7 MB（13,700,000 字节）总量上限。
 
 三轮模考共含 12 段本地录音、120 道听力题和 240 道 A/G 类阅读题。更新模考听力原文后，运行 `node scripts/generate-audio.mjs` 生成缺少的 MP3 和音频清单，再用 `node scripts/generate-audio.mjs --verify` 校验。
 

@@ -12,7 +12,8 @@ import { translations } from "../public/translation-data.js";
 
 const destination = fileURLToPath(new URL("../public/studio-audio/", import.meta.url));
 const sampleRate = 22050;
-const budget = 20_500_000;
+const studioKbps = 32;
+const budget = 13_700_000;
 const narration = (url, text) => ({ url, turns: [["Reader", text]], rate: 0 });
 export const studioAudioJobs = [
   ...sentences.map(s => narration(s.audio, s.text)),
@@ -52,7 +53,7 @@ async function audioFingerprint(directory, job) {
   const file = path.basename(job.url);
   const bytes = await readFile(path.join(directory, file));
   return {
-    file, bytes: bytes.length, seconds: inspectStudioMp3(bytes, file),
+    file, bytes: bytes.length, seconds: inspectStudioMp3(bytes, file, studioKbps),
     signature: [digest(JSON.stringify(job.turns)), digest(bytes)],
   };
 }
@@ -115,13 +116,13 @@ async function generate() {
     // Leave room for the encoder delay and whole final frame of every recording.
     const remainingBudget = budget - keptBytes - pendingJobs.length * 700;
     assert.ok(remainingBudget > 0, "No space left for new recordings");
-    const tempo = Math.max(1, duration * 6000 / remainingBudget);
+    const tempo = Math.max(1, duration * (studioKbps * 1000 / 8) / remainingBudget);
     for (const [i, job] of pendingJobs.entries()) {
       const file = path.join(staging, path.basename(job.url));
       execFileSync(process.env.FFMPEG_PATH || "ffmpeg", [
         "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "s16le", "-ar", String(sampleRate), "-ac", "1",
         "-i", path.join(scratch, i + ".pcm"), "-af", "atempo=" + tempo.toFixed(5),
-        "-c:a", "libmp3lame", "-b:a", "48k", "-write_xing", "0", "-id3v2_version", "0", "-map_metadata", "-1", file,
+        "-c:a", "libmp3lame", "-b:a", studioKbps + "k", "-write_xing", "0", "-id3v2_version", "0", "-map_metadata", "-1", file,
       ], { windowsHide: true, stdio: "inherit" });
       const clip = await audioFingerprint(staging, job);
       manifest[clip.file] = clip.signature;
@@ -152,5 +153,5 @@ async function generate() {
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   if (!process.argv.includes("--verify")) await generate();
   const { files, bytes, seconds } = await verifyStudioAudio();
-  console.log(`Verified ${files} mono MP3s · 48 kbps · ${bytes} bytes · ${seconds.toFixed(1)} seconds.`);
+  console.log(`Verified ${files} mono MP3s · ${studioKbps} kbps · ${bytes} bytes · ${seconds.toFixed(1)} seconds.`);
 }

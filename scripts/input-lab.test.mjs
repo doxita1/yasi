@@ -56,7 +56,13 @@ test("280 listening questions cover five sets per IELTS Part and eight TED talks
     }
     const url = set.audioUrl || "/input-audio/" + set.id + ".mp3";
     tracks.add(url);
-    assert.ok((await stat(path.join(publicRoot, url))).size > 600000, set.id);
+    const { size } = await stat(path.join(publicRoot, url));
+    if (url.startsWith("/audio/")) {
+      // Shared mock tracks use 32 kbps CBR plus MP3 metadata and final-frame padding.
+      assert.ok(Math.abs(size - duration * 4000) < 1024, set.id);
+    } else {
+      assert.ok(size > 600000, set.id);
+    }
     let lastTurn = -1;
     for (const q of set.questions) {
       assert.ok(Number.isInteger(q.turn) && set.turns[q.turn]?.[1]);

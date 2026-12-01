@@ -6,7 +6,6 @@ import {
   mkdir,
   writeFile,
   readFile,
-  stat,
   rm,
   rename,
 } from "node:fs/promises";
@@ -14,6 +13,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { cases } from "../public/lesson-cases.js";
+import { verifyWordRecording } from "./verify-word-audio.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const directory = path.resolve(scriptDir, "../public/audio");
@@ -71,14 +71,8 @@ const manifest = Object.fromEntries(
 );
 async function usable(file) {
   try {
-    const name = path.join(directory, file);
-    const info = await stat(name);
-    if (info.size <= 250) return false;
-    const bytes = await readFile(name);
-    return (
-      bytes.subarray(0, 3).toString() === "ID3" ||
-      (bytes[0] === 255 && (bytes[1] & 224) === 224)
-    );
+    await verifyWordRecording("/audio/" + file);
+    return true;
   } catch {
     return false;
   }
@@ -97,7 +91,7 @@ if (process.argv.includes("--verify")) {
   console.log(
     "Verified " +
       texts.size +
-      " deduplicated sources and playable MP3 headers.",
+      " deduplicated sources and complete 32 kbps mono MP3s.",
   );
   process.exit(0);
 }

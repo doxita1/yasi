@@ -222,8 +222,8 @@ test("Ctrl+K resolves every pattern, reading, studio item and 168 grammar drills
   }
 });
 
-test("all 320 referenced recordings are complete 48 kbps mono MP3 assets within 20.5 MB", async () => {
+test("all 320 referenced recordings are complete 32 kbps mono MP3 assets within 13.7 MB", async () => {
   const { files, bytes } = await verifyStudioAudio();
   assert.equal(files, 320);
-  assert.ok(bytes <= 20_500_000);
+  assert.ok(bytes <= 13_700_000);
 });
