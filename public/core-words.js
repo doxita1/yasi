@@ -12,6 +12,8 @@ import {
   optionsFor,
   checkAnswer,
   maskedSentence,
+  paperLabel,
+  wordScopeIds,
   selectWords,
   wordApplications,
   sequence,
@@ -24,6 +26,7 @@ import { aiResponse, aiErrorText } from "./ai-response.js";
 import { esc, icon } from "./icons.js";
 import { catalogueTiers, selectCatalogueWords } from "./core-word-catalog.js";
 import { isDifficultWord, loadExamWordIndex, wordPartOfSpeech } from "./exam-vocab-lookup.js";
+import { flashcardPracticeRoute, wordStudyRoute as routeFor } from "./word-study-links.js";
 
 const title = "四级夯基 → 雅思核心词汇";
 const topicKinds = ["四级夯基", "词头", "学术搭配", "场景表达", "真题高频", "题目疑难"];
@@ -50,10 +53,6 @@ function examBookNote(topic, words) {
 const bankSummary = () =>
   `${wordBankCounts.words.toLocaleString("zh-CN")} 词 / ${wordBankCounts.books} 本词书，含真题高频 ${wordBankCounts.frequent} 词、题目疑难 ${wordBankCounts.difficult} 词。`;
 const day = 86400000;
-function routeFor(scope) {
-  if (scope.startsWith("paper:")) return "words/paper/" + encodeURIComponent(scope.slice("paper:".length));
-  return scope.startsWith("w-") ? "words/card/" + scope : "words/" + scope + "/train";
-}
 const routeLink = (route, text, cls = "btn") =>
   '<a class="' + cls + '" href="#/' + esc(route) + '">' + esc(text) + "</a>";
 const records = () =>
@@ -132,9 +131,52 @@ function suggestedScope() {
   }
   return topics[0].id;
 }
+
+let flashcardStyles;
+function loadFlashcardStyles() {
+  return flashcardStyles ??= new Promise((resolve, reject) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/flashcard-studio.css";
+    link.dataset.flashcardStyles = "";
+    link.onload = resolve;
+    link.onerror = () => {
+      link.remove();
+      flashcardStyles = undefined;
+      reject(Error("Flashcard styles unavailable"));
+    };
+    document.head.append(link);
+  });
+}
+
+function openFlashcards(container, scope) {
+  let active = true, dispose;
+  const paperKey = scope.startsWith("paper:") ? scope.slice(6) : null;
+  const title = paperKey !== null ? "本卷重点词" : routeName(scope);
+  async function load() {
+    container.innerHTML = pageHead("FLASHCARDS", title, "正在准备闪卡…");
+    try {
+      const [{ mountFlashcardStudio }, examIndex] = await Promise.all([
+        import("./flashcard-studio.js"), paperKey !== null ? loadExamWordIndex() : undefined, loadFlashcardStyles(),
+      ]);
+      if (!active) return;
+      if (paperKey !== null && !examIndex) throw Error("Paper vocabulary unavailable");
+      const deckTitle = examIndex && Object.hasOwn(examIndex.paperWords, paperKey) ? paperLabel(paperKey) + " · 本卷重点词" : title;
+      dispose = mountFlashcardStudio(container, { scope, title: deckTitle, examIndex, practiceHref: "#/" + routeFor(scope) });
+    } catch {
+      if (!active) return;
+      container.innerHTML = pageHead("FLASHCARDS", title, "闪卡暂时无法载入。") +
+        button("retry-flashcards", "重新载入", "btn green") + routeLink("words", "返回词库");
+      container.querySelector("[data-cw=retry-flashcards]").onclick = load;
+    }
+  }
+  void load();
+  return () => { active = false; dispose?.(); };
+}
+
 export function mountCoreWords(
   container,
-  { unit = "", view = "", onNavigate } = {},
+  { unit = "", view = "", mode = "", onNavigate } = {},
 ) {
   if (!document.querySelector("link[data-core-words]")) {
     const style = document.createElement("link");
@@ -148,7 +190,10 @@ export function mountCoreWords(
     else location.hash = "#/" + route;
   };
   if (unit === "start") {
-    navigate(routeFor(suggestedScope()));
+    const paused = records().find(([, attempt]) => !attempt.completed)?.[1];
+    const scope = paused?.scope || suggestedScope();
+    navigate(view === "flashcards" ? routeFor(scope, "flashcards")
+      : paused?.flashcardPractice ? flashcardPracticeRoute(scope, paused.ids) : routeFor(scope));
     return () => {};
   }
   const pageSize = unit === "all" ? 60 : 24;
@@ -168,6 +213,10 @@ export function mountCoreWords(
     try { paperKey = decodeURIComponent(view); } catch { /* Show the unavailable-paper state. */ }
   }
   const scope = unit === "paper" ? "paper:" + paperKey : unit === "card" ? view : unit;
+  if ((unit === "paper" || unit === "card" ? mode : view) === "flashcards")
+    return openFlashcards(container, scope);
+  const handoff = mode.startsWith("cards.") ? mode.slice("cards.".length).split(".").slice(0, 3) : null;
+  const practiceRoute = handoff ? flashcardPracticeRoute(scope, handoff) : routeFor(scope);
   const backToPaper = () => Object.hasOwn(examIndex?.paperWords || {}, paperKey)
     ? routeLink(paperKey, "← 返回原卷", "miniAction") : "";
   const training =
@@ -216,9 +265,14 @@ export function mountCoreWords(
     run = saveAttempt(attemptKey, { ...run, ...patch });
   }
   function start() {
-    const review = getReview(),
-      ids = selectWords(scope, review, 3, examIndex);
-    const questions = sequence(scope, ids, review);
+    const review = getReview();
+    let ids;
+    if (handoff) {
+      // Ratings can clear the due/error queue before the learner starts this quiz.
+      const source = ["due", "errors"].includes(scope) ? null : new Set(wordScopeIds(scope, examIndex));
+      ids = [...new Set(handoff)].filter(id => byId.has(id) && (!source || source.has(id)));
+    } else ids = selectWords(scope, review, 3, examIndex);
+    const questions = sequence(handoff ? "train" : scope, ids, review);
     if (!questions.length) {
       run = null;
       return;
@@ -228,7 +282,8 @@ export function mountCoreWords(
       coreWordRun: true,
       labArea: "words",
       scope,
-      labRoute: routeFor(scope),
+      labRoute: practiceRoute,
+      ...(handoff && { flashcardPractice: true }),
       labTitle: "词汇 · " + routeName(scope),
       startedAt: new Date().toISOString(),
       seed: Math.floor(Math.random() * 101),
@@ -261,13 +316,14 @@ export function mountCoreWords(
       (paused
         ? "上次停在第 " + (paused[1].index + 1) + " 项，继续时保留刚才的作答。"
         : "读句辨义，遮住英文主动回忆，再听录音拼出同一组词。") +
-      "</p>" +
+      '</p><div class="cw-feature-actions">' +
       routeLink(
         "words/start",
         paused ? "继续上次练词" : "开始练词",
         "btn green",
       ) +
-      '</section><div class="cw-shortcuts"><a class="panel panelBody" href="#/words/errors">' +
+      routeLink(routeFor(next, "flashcards"), "沉浸闪卡") +
+      '</div></section><div class="cw-shortcuts"><a class="panel panelBody" href="#/words/errors">' +
       icon("review", 19) +
       "<b>单词错题本</b><small>待订正 " +
       errors +
@@ -329,13 +385,14 @@ export function mountCoreWords(
         const done = words.filter((w) => wordStatus(w, review).attempted).length;
         const label = note?.[0] || (sortAcrossCategories ? kind : "");
         const html =
-          `<a class="cw-topic cw-book" href="#/${routeFor(t.id)}">` +
+          `<div class="cw-book-wrap"><a class="cw-topic cw-book" href="#/${routeFor(t.id)}">` +
           (label ? badge(label, kind === "题目疑难" ? "cw-badge-warm" : "cw-badge-green") : "") +
           `<b>${esc(t.title)}</b>` +
           (note ? `<small class="cw-book-note">${esc(note[1])}</small>` : "") +
           `<span lang="en">${esc(preview)}</span>` +
           `<div class="cw-book-stats"><span class="cw-book-size">${words.length} 词</span><small>${done} / ${words.length} 已练 →</small></div>` +
-          (note ? `<progress aria-label="练词进度" value="${done}" max="${words.length}"></progress>` : "") + "</a>";
+          (note ? `<progress aria-label="练词进度" value="${done}" max="${words.length}"></progress>` : "") + "</a>" +
+          `<a class="cw-book-flash" href="#/${routeFor(t.id, "flashcards")}" aria-label="${esc(t.title)} · 闪卡">闪卡</a></div>`;
         cards.push({ size: words.length, html });
       }
       if (cards.length) {
@@ -446,7 +503,7 @@ export function mountCoreWords(
       '<div class="cw-bar">' +
       routeLink("words", "← 核心词汇", "miniAction") +
       (errors
-        ? routeLink("words/errors/train", "开始重练待订正词", "btn green")
+        ? routeLink("words/errors/train", "开始重练待订正词", "btn green") + routeLink("words/errors/flashcards", "用闪卡复习错词")
         : "") +
       '</div><section class="panel panelBody' + (errors ? "" : " cw-catalogue") + '">' +
       (errors
@@ -634,6 +691,7 @@ export function mountCoreWords(
       '<div class="cw-bar">' +
       backToPaper() +
       routeLink("words", "← 核心词汇", "miniAction") +
+      routeLink(routeFor(scope, "flashcards"), "沉浸闪卡", "miniAction") +
       routeLink("words/errors", "单词错题本", "miniAction") +
       "</div>" +
       pageHead(
@@ -884,7 +942,8 @@ export function mountCoreWords(
   container.addEventListener("click", click);
   container.addEventListener("submit", form);
   function enterTraining() {
-    const item = records().find(([, r]) => r.scope === scope && !r.completed);
+    const item = records().find(([, r]) => r.scope === scope && !r.completed &&
+      (handoff ? r.labRoute === practiceRoute : !r.flashcardPractice));
     if (item) [attemptKey, run] = item;
     else start();
     trainingPanel();

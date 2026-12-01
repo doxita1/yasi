@@ -44,6 +44,7 @@ export function mountStudyToolbar(root) {
       <dl><dt><kbd>${shortcut.replace(" ", "+")}</kbd></dt><dd>全站检索词条和练习</dd>
         <dt><kbd>Esc</kbd></dt><dd>关闭当前弹窗</dd>
         <dt><kbd>?</kbd></dt><dd>打开快捷键帮助</dd>
+        <dt>沉浸闪卡</dt><dd><kbd>Space</kbd> 翻卡 · <kbd>1–4</kbd> 评分 · <kbd>R</kbd> 朗读 · <kbd>H</kbd> 语境提示</dd>
         <dt>机考工具</dt><dd>右键选项可划线排除干扰项 · 划选原文可多色高亮</dd>
         <dt>点词查词</dt><dd>开启词汇高亮后，点选标记的词查看释义。</dd>
         <dt>听读复盘</dt><dd>在精听原文页调节倍速，点选句段并开启循环复读。</dd></dl>

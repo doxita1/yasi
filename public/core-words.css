@@ -6,6 +6,11 @@
 .cw-feature {
   background: var(--green-soft);
 }
+.cw-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .cw-feature h2,
 .cw-result h2 {
   margin: 12px 0;
@@ -85,6 +90,29 @@
   gap: 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+.cw-book-wrap {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.cw-book-wrap .cw-topic > :first-child {
+  margin-inline-end: 38px;
+}
+.cw-book-flash {
+  position: absolute;
+  inset: 9px 9px auto auto;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--green);
+  font-size: .75rem;
+  font-weight: 600;
+}
+.cw-book-flash:hover, .cw-book-flash:focus-visible {
+  border-color: var(--green);
+  background: var(--green-soft);
 }
 .cw-book-stats {
   align-self: end;

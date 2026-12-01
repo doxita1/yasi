@@ -169,7 +169,7 @@ function mountCatalog(root, library, essayOnly) {
   return () => window.removeEventListener("remotesync", updateProgress);
 }
 
-export function mountRealExams(container, [bookId, number, skill, question]) {
+export function mountRealExams(container, [bookId, number, skill, question, wordId]) {
   if (!document.querySelector("[data-real-exams-css]")) {
     const css = document.createElement("link");
     Object.assign(css, {rel:"stylesheet",href:"/real-exams.css"});
@@ -203,6 +203,11 @@ export function mountRealExams(container, [bookId, number, skill, question]) {
     const shard = await loadShard(book.shard);
     if (disposed) return;
     const test = shard.tests.find(row => row.number === +number);
+    if (question === "word" && wordId && ["reading", "listening"].includes(skill)) {
+      const { openPaperWordSource } = await import("./real-exam-word-source.js");
+      if (!disposed) openPaperWordSource(root, { book, test, skill, wordId });
+      return;
+    }
     if (test?.readOnly?.[skill] && !info.counts[skill]) {
       const archive = test.readOnly[skill];
       const hasVocab = skill === "reading" || skill === "listening";

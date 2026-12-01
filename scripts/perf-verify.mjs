@@ -44,6 +44,10 @@ async function serve(dist) {
   const client = path.join(dist, "client");
   const { default: worker } = await import(pathToFileURL(path.join(dist, "server/index.js")).href);
   const { sql, env } = fixture();
+  // A real due mistake makes both review queues reachable through their normal links.
+  sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run("perf-admin", "review.core:evidence",
+    JSON.stringify({word: "evidence", meaning: "证据", blockId: "vocab", due: "2020-01-01T00:00:00Z",
+      corePractice: {open: ["audio"], total: 1, misses: 1}}));
   const calls = [];
   env.ASSETS = { async fetch(request) {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
@@ -191,7 +195,12 @@ async function benchmark(browser, dist, verify) {
         assert.ok(coldScripts.every(script => !script.includes(chapter.intro)), "Handbook content on cold home: " + chapter.id);
       for (const question of placementQuestions)
         assert.ok(coldScripts.every(script => !script.includes(question.prompt)), "Placement question on cold home: " + question.id);
+      assert.ok(coldScripts.every(script => !script.includes("本轮评分分布") && !script.includes("Unknown flashcard rating")),
+        "Flashcard UI and scheduling should load on first use");
+      assert.ok(!(await readFile(path.join(site.client, styles[0]), "utf8")).includes(".fc-studio"),
+        "Flashcard styling should stay outside the cold stylesheet");
       assert.ok(!files.includes("/placement.css"), "Placement CSS should load on first visit");
+      assert.ok(!files.includes("/flashcard-studio.css"), "Flashcard CSS should load on first use");
       const builtFiles = new Set(await readdir(site.client, { recursive: true }));
       const sourceFiles = await readdir(path.join(root, "public"), { recursive: true });
       const sourceHTML = await readFile(path.join(root, "public/index.html"), "utf8");
@@ -233,16 +242,25 @@ async function benchmark(browser, dist, verify) {
       ...guideRoutes,
       ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
       ...(verify ? [["report", "[data-report-radar]"]] : []),
-      ["words", ".cw-feature h2"], ["reading", "[data-reading-cards] .readingCard"],
+      ["words", ".cw-feature h2"],
+      ...(verify ? [
+        ["words/exam-reading-01/flashcards", "[data-fc-term]"],
+        ["pastpapers/cam14-a/3/reading/word/w-investigate", "[data-re-passage-text]"],
+        ["words", ".cw-feature h2", true],
+        ["words/errors", ".cw-entry"], ["words/errors/flashcards", "[data-fc-term]"],
+        ["mistakes", "h1"], ["review", ".ep-library h1"], ["words/due/flashcards", "[data-fc-term]"],
+      ] : []),
+      ["reading", "[data-reading-cards] .readingCard"],
       ...(verify ? [["reading/ac-01-beyond-the-counter", ".readSplit .exam-separator"]] : []),
       ["pastpapers", ".real-exams h1"],
       ...(verify ? [
         ["pastpapers/cam10-a/1/reading", ".re-spread .exam-separator"],
+        ["words/paper/" + encodeURIComponent("pastpapers/cam10-a/1/reading") + "/flashcards", "[data-fc-term]"],
         ["pastpapers", "[data-paper-open]", true],
         ["pastpapers/cam10-a/1/listening", ".re-audio-spread .re-questions"],
       ] : []),
       ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
-      ...remainingNav.filter(route => !individuallyMeasured.has(route)).map(route => [route, "h1"]),
+      ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes")).map(route => [route, "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
       const admin = route.startsWith("admin");
@@ -251,6 +269,8 @@ async function benchmark(browser, dist, verify) {
       const first = site.calls.length;
       const tabRead = admin && page.waitForResponse(response =>
         new URL(response.url()).pathname === "/api/admin/" + tab && response.request().method() === "GET");
+      if (route.startsWith("words/paper/")) await page.locator("[data-exam-vocab-drawer] summary").click();
+      if (route.includes("/word/w-")) await page.locator("[data-fc=flip]").click();
       await page.evaluate(observeRoutePaint, { route, selector });
       await page.locator('a[href="#/' + route + '"]').first().click();
       const ms = await page.evaluate(() => window.measuredPaint);

@@ -10,11 +10,11 @@ My line manager approves my leave.|The design team meets on Tuesdays.|My main du
 Use the main entrance on King Street.|Please sign in before going upstairs.|Bring photo ID for your badge.|Leave the envelope at the front desk.|There are seats in the waiting area.
 The security guard checked my name.|You need a building pass after six.|Write your first name on your name tag.|The floor plan shows both exits.|Our meeting point is outside the café.
 Could I have your contact number?|Send a message when you get here.|Please leave a voicemail if I'm busy.|I'll reply by email this afternoon.|Can you call back after lunch?
-Has the start time changed?|Trains often run late on this line.|I like to arrive early for visits.|The tour started on time.|Please keep me informed about the visit.`),
+Has the start time changed?|Trains often run late on this line.|I like to arrive early for visits.|The tour started on time.|A short email can keep someone informed about a change of plan.`),
   week(`The receptionist checked the appointment book.|Is the ten o'clock time slot free?|I prefer the morning session.|What are your opening hours on Fridays?|I need to make an appointment.
 Snow forced us to delay a visit.|Could we push back a meeting by an hour?|The driver returned later that day.|Tuesday afternoon is fully booked.|A double booking left two teams waiting.
 Is an earlier appointment available?|The shop accepts deliveries before noon.|I can help after lunch.|Meet us at half past nine.|Please confirm the order by midday.
-I'm free on Friday until ten.|There is a schedule conflict on Wednesday.|Which time would suit both sides?|Can we agree on an alternative date?|The mechanic can fit us in tomorrow.
+I'm free on Friday until ten.|There is a schedule conflict on Wednesday.|Which time would suit both sides?|Can we agree on an alternative date?|The mechanic can fit someone in tomorrow if the morning slot opens up.
 The delivery van is outside.|Leave the envelope at the front counter.|I need to check the driver's schedule.|We moved the drop-off point indoors.|Could you help unload boxes at nine?
 Sorry for the last-minute change.|I apologise for the delay this morning.|Please give advance warning of large orders.|Could you confirm in writing today?|Remember to update the calendar afterwards.`),
   week(`The bus fare includes one change.|I'd like a single ticket to York.|A return ticket is cheaper here.|Check the platform number before boarding.|We board a train at East Station.
@@ -59,7 +59,7 @@ The locker number appears in the email.|Keep your access code private.|The picku
 Book ahead during the school holidays.|There is a limited supply of drills.|Please put me on the waiting list.|An early request gives us time to inspect it.|Saturday morning is a period of peak demand.
 The return window ends at five.|The loan period is one week.|A late fee applies after Tuesday.|Bring the case to the return counter.|We check for damage after every loan.
 The notice explains reservation expiry.|You can cancel a request before inspection.|May I extend a loan for two days?|Can staff reactivate an account at reception?|You will receive a notification when it is ready.`),
-  week(`A double booking is a service failure.|We called each affected customer.|I would like to make a formal complaint.|The missed booking delayed our interview.|An immediate reply was the customer's expectation.
+  week(`A double booking is a service failure.|We called each affected customer.|I would like to make a formal complaint.|The missed booking delayed our interview.|A reply within one day was the most common customer expectation.
 We should acknowledge an error promptly.|Please offer an apology for the delay.|Let me listen carefully before I answer.|We can show understanding without promising a refund.|I need to correct a mistake on the bill.
 Please attach a receipt to the email.|The taxi driver provided an itemised bill.|Could you send a clear photo?|Put the taxi fare on your expense report.|You can submit a claim on Monday.
 The manager agreed to offer compensation.|We received a complimentary hour in the quiet room.|The booking credit expires next month.|They sent flowers as a goodwill gesture.|A clear plan may restore confidence.
@@ -119,7 +119,7 @@ The customer made an unexpected request.|A real caller may change the subject.|S
 What is the customer's underlying problem?|Record the customer preference in your note.|A lift is a practical need for this visitor.|We uncovered a hidden assumption about the date.|Listen for clues before suggesting a room.
 Good listeners respond flexibly when plans change.|We switch roles after four minutes.|You can revise a reply after a follow-up.|An unplanned question revealed a mistake.|Did the new information affect your decision?
 One assessment criterion is whether the visitor can act.|A booking confirmation is an observable action.|Both people agreed on a successful outcome.|The final round is independent practice.|Can you transfer a skill to a different task?`),
-  week(`The inspection date is still provisional.|Post the reopening schedule by the entrance.|We called an available contractor.|Who gives the necessary approval?|The booking calendar lists three rehearsals.
+  week(`The inspection date is still provisional.|Post the reopening schedule by the entrance.|The booking calendar lists three rehearsals.|We called an available contractor.|Who gives the necessary approval?
 The hall needs an official inspection.|Ask for a written guarantee of the date.|The new vent must meet the safety standard.|We need formal permission to reopen.|All contractors must comply with rules on noise.
 The quote includes three days of room hire.|A cancellation cost applies after Friday.|The hall will lose rental income.|Moving the concert creates an additional expense.|Compare total costs before selecting a contractor.
 The charity concert has printed tickets.|The public performance cannot change dates.|Keep your printed ticket for the new venue.|A prior commitment prevents me from attending.|Each affected booking needs a separate reply.
@@ -135,7 +135,7 @@ The walk will start at ten, weather permitting.|The morning route is a provision
 A small sample limits this comparison.|The short observation period missed winter travel.|Volunteer bias may affect our results.|Weather was an unmeasured factor.|Treat the first count as a preliminary result.
 Do not assume a link without checking alternatives.|Can the diaries challenge a belief about car use?|We need a second study to test an idea.|It is reasonable to question a premise.|Please state an assumption behind the estimate.
 Weather conditions changed during the trial.|Walking to work was an existing habit.|A new cycle path changed my travel choice.|Residents asked for secure parking.|The diary records each journey purpose.
-Can you give a rationale for the invitation method?|Please cite an observation from the diary.|We must assess the trade-off between cost and reach.|Two findings support a recommendation for another trial.|What criticism should we anticipate before publication?
+Can you give a rationale for the invitation method?|Please cite an observation from the diary.|We must assess the trade-off between cost and reach.|Two findings support a recommendation for another trial.|The editors tried to anticipate criticism before publication.
 Each household received a random invitation from the address list.|Every trial participant received a diary.|A household may reject an invitation.|Ask the rider to record an alternative for each trip.|We should review participation across neighbourhoods.`),
   week(`My job interview starts at two.|The selection panel has three members.|The candidate profile lists relevant skills.|Read the job description before choosing an example.|I prepared a short work sample.
 The missing certificate is an unexpected development.|We get two minutes of time to prepare.|It is fine to pause briefly before answering.|You can ask for a moment to think.|Try to respond directly to the new information.

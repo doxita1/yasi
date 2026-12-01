@@ -14,7 +14,7 @@ import { examToolbar, examClearHighlights, examSeparator, mountExamTools, render
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 // Keep the original separators as text nodes so offsets in saved highlights,
 // selections and transferred progress still refer to the PDF transcription.
-function passageHtml(passage, highlights) {
+export function passageHtml(passage, highlights) {
   const scope = String(passage.number);
   const parts = (passage.text || "").split(/(\n[ \t]*\n+)/);
   const labelled = new Set();

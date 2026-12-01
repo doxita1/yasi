@@ -1,15 +1,14 @@
-import { audioUrl, byId } from "./core-word-bank.js";
+import { byId, wordMp3Url as drawerAudioUrl } from "./core-word-bank.js";
 import { isDifficultWord, isHighFrequencyWord, loadExamWordIndex, wordPartOfSpeech } from "./exam-vocab-lookup.js";
 import { esc, icon } from "./icons.js";
 import { inNotebook } from "./review-notebook.js";
 import { getState, saveReview, subscribe } from "./sync.js";
+import { wordStudyRoute } from "./word-study-links.js";
 
 export const isPaperAnswer = (index, paperKey, id, isSubmitted) =>
   Boolean(isSubmitted && index?.paperAnswers?.[paperKey]?.includes(id));
 
-export async function drawerAudioUrl(word) {
-  return (await audioUrl(word)).replace(/\.wav$/, ".mp3");
-}
+export { drawerAudioUrl };
 
 const filters = [
   ["all", "全部", () => true],
@@ -40,7 +39,8 @@ export function mountExamVocabDrawer(host, { paperKey, title, isSubmitted = fals
       <span class="ev-hint">展开预习 / 复盘</span><span class="ev-chevron">${icon("down", 16)}</span>
     </summary>
     <div class="ev-body"><div class="ev-toolbar">
-      <a class="btn green ev-practice" href="#/words/paper/${esc(encodeURIComponent(paperKey))}">专项练本卷重点词 →</a>
+      <a class="btn green ev-practice" href="#/${esc(wordStudyRoute("paper:" + paperKey))}">专项练本卷重点词 →</a>
+      <a class="btn" href="#/${esc(wordStudyRoute("paper:" + paperKey, "flashcards"))}">本卷闪卡</a>
       <div class="ev-filters" role="group" aria-label="本卷词表筛选">${filters.map(([key, label]) =>
         `<button type="button" data-vocab-filter="${key}" aria-pressed="${key === "all"}">${label}</button>`).join("")}</div>
       <span class="ev-note" data-vocab-note></span>

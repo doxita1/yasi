@@ -518,7 +518,7 @@ value for money|物有所值|A smaller order may offer better value for money.`,
     ),
     `representative sample|有代表性的样本|We need a representative sample before changing the service.
 response rate|回复率|The response rate was lower on weekdays.
-be likely to|很可能|Regular passengers are likely to notice the poster.
+be likely to|很可能|Which passengers would be likely to notice the poster?
 take part in|参与|Would you like to take part in a short survey?
 collect evidence|收集证据|Let's collect evidence before changing the route.
 survey finding|调查结果|One survey finding needs further investigation.`,
@@ -585,7 +585,7 @@ give priority to|优先考虑|The budget should give priority to safety.`,
     `constructive feedback|建设性反馈|Readers can offer constructive feedback on the draft.
 point out|指出|Could you point out the first confusing step?
 make a revision|作出修改|I'll make a revision before the next review.
-be open to|愿意接受|I'm open to a different explanation.
+be open to|愿意接受|Would you be open to a different explanation?
 put yourself in someone's shoes|设身处地|Try to put yourself in someone's shoes before replying.
 clear up a misunderstanding|消除误会|The call helped clear up a misunderstanding.`,
   ),

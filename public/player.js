@@ -4,6 +4,7 @@ import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { getDay } from "./curriculum.js";
 import { findWordByTerm } from "./core-word-bank.js";
 import { fromStudio, inNotebook, reviewStarterActions } from "./review-notebook.js";
+import { dueFlashcardLink } from "./word-study-links.js";
 import { accountFetch as fetch } from "./account-request.js";
 import {
   getState,
@@ -1387,7 +1388,8 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
       return;
     }
     container.innerHTML =
-      '<main class="ep-wrap ep-library"><div class="ep-heading"><div><span class="ep-kicker">REVIEW NOTEBOOK</span><h1>我的复习本</h1><p class="ep-muted">复习到期词汇，重新挑战做错的题。</p></div></div><section class="ep-card"><div class="ep-list-head"><div class="ep-segments"><button type="button" data-filter="due" aria-pressed="' +
+      '<main class="ep-wrap ep-library"><div class="ep-heading"><div><span class="ep-kicker">REVIEW NOTEBOOK</span><h1>我的复习本</h1><p class="ep-muted">复习到期词汇，重新挑战做错的题。</p></div>' +
+      dueFlashcardLink(getState().review) + '</div><section class="ep-card"><div class="ep-list-head"><div class="ep-segments"><button type="button" data-filter="due" aria-pressed="' +
       (filter === "due") +
       '">到期复习 ' +
       due +

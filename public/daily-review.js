@@ -3,6 +3,7 @@ import { currentStudyDay } from "./exam-desk.js";
 import { lexisModules } from "./input-lexis.js";
 import { dictationVerdict } from "./input-dictation.js";
 import { getState, listDueReviews, saveAttempt, saveReview } from "./sync.js";
+import { dueFlashcardLink } from "./word-study-links.js";
 
 const DAY = 86400000;
 const iso = () => new Date().toISOString();
@@ -143,7 +144,7 @@ function layout(title, sub, body) {
     esc(title) +
     "</h1><p>" +
     esc(sub) +
-    '</p></div></header><section class="panel panelBody" style="max-width:780px">' +
+    "</p></div>" + dueFlashcardLink(getState().review) + '</header><section class="panel panelBody" style="max-width:780px">' +
     body +
     "</section>"
   );

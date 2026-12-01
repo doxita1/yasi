@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 
-async function decodeWordBank(page) {
-  return page.evaluate(async () => {
-    const { bank, audioUrl } = await import("/core-word-bank.js");
+export async function decodeWordBank(page, { mp3Only = false } = {}) {
+  return page.evaluate(async mp3Only => {
+    const { bank, audioUrl, wordMp3Url } = await import("/core-word-bank.js");
+    const recording = mp3Only ? wordMp3Url : audioUrl;
     const context = new OfflineAudioContext(1, 1, 22_050);
     async function decode(word) {
-      const url = await audioUrl(word);
+      const url = await recording(word);
       const response = await fetch(url);
       if (!response.ok) throw Error(url + " returned HTTP " + response.status);
       const clip = await context.decodeAudioData(await response.arrayBuffer());
@@ -20,7 +21,7 @@ async function decodeWordBank(page) {
       await Promise.all(bank.slice(i, i + 12).map(decode));
     }
     return bank.length;
-  });
+  }, mp3Only);
 }
 
 export async function checkMobileThemes(page) {

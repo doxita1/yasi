@@ -54,6 +54,7 @@ export function buildStudyIndex({ includeWordBooks = false, includeTranscripts =
     add("words", "card/" + w.id, w.term, w.gloss, [w.collocation, topic.kind, topic.title].join(" "));
   }
   if (includeWordBooks) {
+    add("words", "start/flashcards", "沉浸闪卡背词", "翻卡回忆词义，按记忆程度安排复习", "单词卡 flashcards 主动回忆 间隔复习");
     for (const book of topics) {
       add("words", book.id + "/train", book.title,
         book.kind + "词书 · " + book.words.length + " 词", [book.focus, book.id].join(" "));

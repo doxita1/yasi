@@ -506,7 +506,7 @@ async function render({ navigation = false, remote = false } = {}) {
       listening: "听力精练",
       writing: "写作批改",
       speaking: "口语考场",
-      words: a === "errors" ? "单词错题本" : "四级夯基 → 雅思核心词汇",
+      words: b === "flashcards" || attemptId === "flashcards" ? "沉浸闪卡" : a === "errors" ? "单词错题本" : "四级夯基 → 雅思核心词汇",
       quickreview: "每日复习",
       materials: "资料精练",
       dictation: "词汇听写",
@@ -629,7 +629,7 @@ async function render({ navigation = false, remote = false } = {}) {
     if (page === "words") {
       const { mountCoreWords } = await import("./core-words.js");
       if (run === version)
-        dispose = mountCoreWords(main, { unit: a, view: b, onNavigate: nav });
+        dispose = mountCoreWords(main, { unit: a, view: b, mode: attemptId, onNavigate: nav });
       return;
     }
     if (page === "quickreview") {

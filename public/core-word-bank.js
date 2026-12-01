@@ -141,6 +141,9 @@ export async function audioUrl(word) {
   return "/audio/" + name;
 }
 let audioMap;
+export async function wordMp3Url(word) {
+  return (await audioUrl(word)).replace(/\.wav$/, ".mp3");
+}
 export function maskedSentence(word) {
   if (word.gap?.includes("____")) return word.gap;
   const escaped = word.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -155,6 +158,13 @@ function stateFor(word, review) {
 }
 export function latestReview(word, review) {
   return stateFor(word, review)[0] || {};
+}
+// The shared SRS treats a saved row without a date as immediately due.
+// An unsaved word has no schedule. Alias rows share the most recent schedule.
+export function wordDueTime(word, review) {
+  const row = word.reviewKeys.length === 1 ? review[word.reviewKey] : stateFor(word, review)[0];
+  if (!row) return Infinity;
+  return row.due ? +new Date(row.due) : 0;
 }
 function legacyMiss(r) {
   if (r.lastQuickGrade === "again") return "recall";
@@ -250,6 +260,14 @@ export function checkAnswer(word, mode, answer, plays) {
             : result.type,
   };
 }
+export function wordScopeIds(scope, examIndex) {
+  if (scope.startsWith("paper:")) {
+    const paperWords = examIndex?.paperWords?.[scope.slice("paper:".length)];
+    return Array.isArray(paperWords) ? paperWords.filter(id => byId.has(id)) : [];
+  }
+  return findTopic(scope)?.words || (byId.has(scope) ? [scope] : []);
+}
+
 export function selectWords(scope, review, limit = 3, examIndex) {
   let ids;
   if (scope === "errors" || scope === "due") {
@@ -268,11 +286,7 @@ export function selectWords(scope, review, limit = 3, examIndex) {
       )
       .map((w) => w.id);
   } else {
-    if (scope.startsWith("paper:")) {
-      const paperWords = examIndex?.paperWords?.[scope.slice("paper:".length)];
-      ids = Array.isArray(paperWords) ? paperWords.filter(id => byId.has(id)) : [];
-    } else ids = findTopic(scope)?.words || (byId.has(scope) ? [scope] : []);
-    ids = [...ids].sort((a, b) => {
+    ids = [...wordScopeIds(scope, examIndex)].sort((a, b) => {
       const x = wordStatus(byId.get(a), review),
         y = wordStatus(byId.get(b), review);
       return (
@@ -284,7 +298,7 @@ export function selectWords(scope, review, limit = 3, examIndex) {
   return ids.slice(0, limit);
 }
 
-function paperLabel(route) {
+export function paperLabel(route) {
   const [kind, id, test, skill] = route.split("/");
   if (kind === "pastpapers") return `剑雅 ${id.replace("cam", "").toUpperCase()} · Test ${test} · ${skill === "reading" ? "阅读" : "听力"}`;
   if (kind === "listening") return "听力原文 · " + id.replace("set-", "");
