@@ -1,4 +1,4 @@
-import { listeningSets } from "./input-listening.js";
+import { listeningSets, ieltsListeningCount, tedListeningCount } from "./input-listening.js";
 import { lexisModules } from "./input-lexis.js";
 import {
   getState,
@@ -359,7 +359,7 @@ export function mountInputLab(
         audioMode ? "雅思听力精练" : "学术词汇精练",
         audioMode ? "LISTENING PRACTICE" : "ACADEMIC LEXIS",
         audioMode
-          ? "第一遍按考试节奏只听一次。提交后逐题重听，找出改口、限定和干扰信息。"
+          ? `${ieltsListeningCount} 套 IELTS 练习与 ${tedListeningCount} 场 TED 精听，共 ${library.length} 段录音。第一遍只听一次，交卷后可逐题重听。`
           : "从英文改写认词，到无选项补全和写作运用。每次重练会轮换提取方式。",
       ) +
       (audioMode ? partFilters() : "") +

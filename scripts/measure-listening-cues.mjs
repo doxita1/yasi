@@ -7,14 +7,24 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { listeningSets } from "../public/input-listening.js";
 import { tedSentences } from "../public/ted-segments.js";
+import { verifySampledListeningCues } from "./verify-listening-samples.mjs";
 
 const asset = path => new URL("../public/" + path, import.meta.url);
 const manifest = asset("input-audio/marks.json");
 const timings = JSON.parse(await readFile(manifest, "utf8"));
+const sentenceFile = asset("input-audio/sentence-marks.json");
+const savedSentences = JSON.parse(await readFile(sentenceFile, "utf8"));
 const sentences = {};
 const piperRecordings = new Set(["estuary", "canopy", "commuter", "conservation"]);
 for (const set of listeningSets.filter(s => !s.ted)) {
   const mp3 = asset((set.audioUrl || "/input-audio/" + set.id + ".mp3").slice(1));
+  // New Piper recordings have a sample-counted timeline from synthesis. Validate
+  // the gapless MP3 against those exact starts instead of estimating them again.
+  if (timings[set.id]?.sha256) {
+    await verifySampledListeningCues(set, savedSentences[set.id], timings[set.id], mp3);
+    sentences[set.id] = savedSentences[set.id];
+    continue;
+  }
   const pcm = execFileSync(process.env.FFMPEG_PATH || "ffmpeg", ["-v", "error", "-i", fileURLToPath(mp3),
     "-ar", "16000", "-ac", "1", "-f", "s16le", "pipe:1"], { maxBuffer: 32 << 20, windowsHide: true });
   const piper = piperRecordings.has(set.id);
@@ -54,5 +64,10 @@ for (const set of listeningSets.filter(s => !s.ted)) {
   } else timings[set.id] = { marks: rows.map(row => row[0]), duration: pcm.length / 32000 };
   sentences[set.id] = rows;
 }
-await writeFile(asset("input-audio/sentence-marks.json"), JSON.stringify(sentences, null, 2) + "\n");
-await writeFile(manifest, JSON.stringify(timings, null, 2) + "\n");
+if (process.argv.includes("--verify")) {
+  assert.deepEqual(sentences, savedSentences, "published sentence marks");
+  assert.deepEqual(timings, JSON.parse(await readFile(manifest, "utf8")), "published turn marks");
+} else {
+  await writeFile(sentenceFile, JSON.stringify(sentences, null, 2) + "\n");
+  await writeFile(manifest, JSON.stringify(timings, null, 2) + "\n");
+}

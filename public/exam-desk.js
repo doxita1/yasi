@@ -34,7 +34,7 @@ const actions = [
     "listening",
     "headphones",
     "听力",
-    "Part 1–4 听力精练 · " + trainingCounts.tedListening + " 场 TED 演讲精听",
+    trainingCounts.ieltsListening + " 套 Part 1–4 听力精练 · " + trainingCounts.tedListening + " 场 TED 演讲精听",
     "vocab",
   ],
   ["writing", "pen", "写作", "Task 1 / 2 · 图表、书信与议论文二稿", "grammar"],

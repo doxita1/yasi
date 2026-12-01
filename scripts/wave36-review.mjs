@@ -360,7 +360,7 @@ async function catalogueStudy(browser, base, timings) {
     await page.goto(base + "/#/listening");
     await page.locator("[data-open-blind]").first().waitFor();
     const entries = await page.locator("[data-open-blind]").evaluateAll(links => links.map(link => link.hash));
-    assert.equal(listeningSets.filter(set => !set.ted).length, 16, "IELTS sets in catalogue");
+    assert.equal(listeningSets.filter(set => !set.ted).length, 20, "IELTS sets in catalogue");
     assert.equal(listeningSets.filter(set => set.ted).length, 8, "TED talks in catalogue");
     assert.equal(entries.length, listeningSets.length);
     for (const [i, set] of listeningSets.entries()) {
@@ -396,9 +396,9 @@ async function catalogueStudy(browser, base, timings) {
         set.title + " left an active media source after route teardown");
       await previousAudio.dispose();
     }
-    assert.equal(audioFiles.size, 24, "Every catalogue entry needs its own real MP3");
+    assert.equal(audioFiles.size, listeningSets.length, "Every catalogue entry needs its own real MP3");
     assert.deepEqual(errors, []);
-    console.log("PASS 16 IELTS sets and 8 TED talks · unique MP3s, catalogue links, every cue boundary and midpoint playback");
+    console.log("PASS all IELTS sets and TED talks · unique MP3s, catalogue links, cue boundaries and midpoint playback");
   } finally { await context.close(); }
 }
 

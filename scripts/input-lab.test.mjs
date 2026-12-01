@@ -23,14 +23,14 @@ test("dictation recognises plural errors and accepts the compound spelling for w
   assert.equal(dictationVerdict("recycle waste paper", "recycle wastepaper", 1).right, false);
   assert.equal(dictationVerdict("lecture theatre", "lecture theater", 1).right, true);
 });
-test("240 listening questions cover four sets per IELTS Part and eight TED talks with measured sentence cues", async () => {
-  assert.equal(listeningSets.length, 24);
-  assert.equal(new Set(listeningSets.map(s => s.id)).size, 24);
-  assert.equal(listeningSets.flatMap(s => s.questions).length, 240);
+test("280 listening questions cover five sets per IELTS Part and eight TED talks with measured sentence cues", async () => {
+  assert.equal(listeningSets.length, 28);
+  assert.equal(new Set(listeningSets.map(s => s.id)).size, 28);
+  assert.equal(listeningSets.flatMap(s => s.questions).length, 280);
   assert.equal(listeningSets.filter(s => s.ted).length, 8);
   assert.ok(new Set(listeningSets.map(s => s.minutes)).size >= 3);
   for (const part of [1, 2, 3, 4])
-    assert.equal(listeningSets.filter(s => s.part === part).length, 4);
+    assert.equal(listeningSets.filter(s => s.part === part).length, 5);
   const marks = JSON.parse(
     await readFile(path.join(publicRoot, "input-audio/marks.json")),
   );
@@ -75,12 +75,12 @@ test("240 listening questions cover four sets per IELTS Part and eight TED talks
       } else assert.ok(q.options.includes(q.answer));
     }
   }
-  assert.equal(tracks.size, 24);
+  assert.equal(tracks.size, listeningSets.length);
 });
 
 test("the eight added IELTS sets use the recordings, scripts and answer keys from their mock exams", async () => {
   const manifest = JSON.parse(await readFile(path.join(publicRoot, "audio/manifest.json")));
-  for (const [i, set] of listeningSets.slice(16).entries()) {
+  for (const [i, set] of listeningSets.slice(16, 24).entries()) {
     const script = listeningScripts[i][1];
     assert.equal(set.turns.map(([, line]) => line).join("\n\n"), script);
     assert.equal(set.audioUrl, "/audio/" + manifest[script]);

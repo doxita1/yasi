@@ -1,23 +1,9 @@
 // Original IELTS-style exercises. "turn" indexes the spoken evidence; alternatives include only equivalent answers.
 import { tedListeningSets } from "./ted-listening.js";
 import { mockListeningSets } from "./input-listening-mocks.js";
-const gap = (prompt, answer, limit, turn, explanation, alternatives = []) => ({
-  kind: "gap",
-  prompt,
-  answer,
-  limit,
-  turn,
-  explanation,
-  alternatives,
-});
-const mc = (prompt, options, answer, turn, explanation) => ({
-  kind: "choice",
-  prompt,
-  options,
-  answer: options[answer],
-  turn,
-  explanation,
-});
+import { wave46Part12Sets } from "./input-listening-wave46-part12.js";
+import { wave46Part34Sets } from "./input-listening-wave46-part34.js";
+import { gap, mc } from "./input-listening-questions.js";
 const match = (prompt, options, index, turn, explanation) => ({
   ...mc(prompt, options, index, turn, explanation),
   kind: "match",
@@ -712,6 +698,8 @@ export const listeningSets = [
   ),
   ...tedListeningSets,
   ...mockListeningSets,
+  ...wave46Part12Sets,
+  ...wave46Part34Sets,
 ].map(practice => {
   const spokenWords = practice.turns.reduce((n, [, line]) => n + line.trim().split(/\s+/).length, 0);
   // Allow a first listen and targeted replay, then time for checking each question.
@@ -720,3 +708,6 @@ export const listeningSets = [
   const minutes = Math.ceil(spokenWords / 155 * 1.6 + reviewSeconds / 60);
   return { ...practice, minutes };
 });
+
+export const tedListeningCount = tedListeningSets.length;
+export const ieltsListeningCount = listeningSets.length - tedListeningCount;

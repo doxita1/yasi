@@ -1,6 +1,6 @@
 import { wordBankCounts } from "./core-word-bank.js";
 import { weekTitles } from "./curriculum.js";
-import { listeningSets } from "./input-listening.js";
+import { listeningSets, ieltsListeningCount, tedListeningCount } from "./input-listening.js";
 import { readingQuestionCount, readingSets } from "./reading-lab.js";
 import { grammarUnits } from "./advanced-grammar.js";
 import { grammarDrills } from "./grammar-drills.js";
@@ -36,7 +36,8 @@ export const trainingCounts = {
   frequentWords: wordBankCounts.frequent,
   difficultWords: wordBankCounts.difficult,
   listening: listeningSets.length,
-  tedListening: listeningSets.filter(s => s.collection === "ted").length,
+  ieltsListening: ieltsListeningCount,
+  tedListening: tedListeningCount,
   reading: readingSets.length,
   readingQuestions: readingQuestionCount,
   tedReading: readingSets.filter(s => s.collection === "ted").length,
