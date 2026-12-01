@@ -3,6 +3,7 @@ import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, req
 import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
 import { handleAccountApi, resolveAccountContext, sessionPayload } from "./accounts.js";
 import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
+import { coachPresets } from "../public/coach-presets.js";
 import { blindSummary } from "../public/blind-progress.js";
 import { callAIProvider, checkProviderNetwork, validateBaseUrl, validateModelId, validateProviderKey } from "./ai-providers.js";
 
@@ -578,6 +579,13 @@ async function coach(request, env, user, path) {
       "She go to work on Monday. 请用一般现在时纠正主谓一致，先写完整英文修正句，再用中文解释主语和动词形式。";
   }
   if (!Object.hasOwn(instructions, task)) fail(400, "unknown_task");
+  let preset;
+  if (data.preset !== undefined) {
+    if (path !== "/api/ai" || typeof data.preset !== "string" || !Object.hasOwn(coachPresets, data.preset))
+      fail(400, "unknown_preset");
+    preset = coachPresets[data.preset];
+    if (preset.mode !== task) fail(400, "unknown_preset");
+  }
   if (typeof input !== "string" || !input.trim() || input.length > 30000)
     fail(400, "invalid_input");
   const context = data.context ?? "";
@@ -601,7 +609,9 @@ async function coach(request, env, user, path) {
     depth === "deep"
       ? stored.deep_model || config.presets.deep[0]
       : stored.model;
-  const instruction = path === "/api/ai" && task === "conversation"
+  const instruction = preset
+    ? preset.request + ' 只依据本次给出的材料，缺少的信息请向学习者提问。分数是练习目标。只返回 JSON 对象 {"sections":[{"title":"小标题","text":"具体指导或英文示例","quote":"可选的原文依据"}]}。引文须来自学习者提供的材料。'
+    : path === "/api/ai" && task === "conversation"
     ? "按练习背景给出的场景和角色陪练。延续此前对话，根据学习者最新一句的具体内容，用简短自然的英文回应并追问。只返回 JSON 对象，reply 是这一轮角色的英文回应，hint 是保留学习者本意的地道英文改说。"
     : instructions[task];
   const messages = [

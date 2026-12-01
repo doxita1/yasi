@@ -15,6 +15,25 @@ import {
   renderFeedback,
 } from "../public/ai-response.js";
 import { handleApi } from "../server/api.js";
+import { coachPresets, presetMaterial, presetTemplate } from "../public/coach-presets.js";
+
+test("each scenario starts in its intended mode and submits only the learner's completed fields", () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(coachPresets).map(([id, p]) => [id, p.mode])), {
+    "task2-plan": "polish", "task1-trends": "polish", "reading-syntax": "sentence",
+    "speaking-story": "conversation", "writing-upgrade": "polish", "mistake-review": "diagnose",
+  });
+  for (const preset of Object.values(coachPresets)) {
+    const template = presetTemplate(preset);
+    assert.ok(template.includes(preset.request));
+    assert.deepEqual(presetMaterial(preset, template), [], preset.title);
+    for (const [label, hint] of preset.fields) {
+      const material = "A learner's first line.\n这是我补充的第二句。";
+      const draft = template.replace("【" + hint + "】", material);
+      assert.deepEqual(presetMaterial(preset, draft), [{ label, text: material }], preset.title + " " + label);
+    }
+    assert.deepEqual(presetMaterial(preset, "I replaced the whole draft."), [{ label: "", text: "I replaced the whole draft." }]);
+  }
+});
 
 test("six close readings and free-input structural analysis keep the learner's words", () => {
   assert.equal(sentenceExamples.length, 6);

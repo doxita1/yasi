@@ -213,6 +213,7 @@ async function benchmark(browser, dist, verify) {
       assert.deepEqual(files.filter(file => file.endsWith(".js")).sort(), [...entries, ...preloads].sort());
       assert.ok(preloads.length <= 1, "Cold navigation should need at most one shared JS chunk");
       const coldScripts = await Promise.all([...entries, ...preloads].map(file => readFile(path.join(site.client, file), "utf8")));
+      assert.ok(coldScripts.every(js => !js.includes("data-coach-preset")), "Coach presets should load on first visit");
       for (const chapter of GUIDE_CHAPTERS)
         assert.ok(coldScripts.every(script => !script.includes(chapter.intro)), "Handbook content on cold home: " + chapter.id);
       for (const question of placementQuestions)
@@ -285,7 +286,10 @@ async function benchmark(browser, dist, verify) {
         ["mistakes", 'a[href="#/words/errors/flashcards"]'], ["review", ".ep-library h1"], ["words/due/flashcards", "[data-fc-term]"],
       ] : []),
       ["reading", "[data-reading-cards] .readingCard"],
-      ...(verify ? [["reading/ac-01-beyond-the-counter", ".readSplit .exam-separator"]] : []),
+      ...(verify ? ["ac-17-tidal-silt-harbours", "ac-18-archival-pigments", "gt-05-co-working-membership",
+        "gt-06-apprenticeship-handbook"].flatMap(id => [
+        ["reading/" + id, ".questionCard h3"], ["reading", "[data-reading-cards] .readingCard", true],
+      ]).concat([["reading/ac-01-beyond-the-counter", ".readSplit .exam-separator"]]) : []),
       ["pastpapers", ".real-exams h1"],
       ...(verify ? [
         ["pastpapers/cam17-a/1/writing", "[data-wd-progress]"],
@@ -300,7 +304,8 @@ async function benchmark(browser, dist, verify) {
       ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
         .map(route => [route, verify && route === "mocks" ? "[data-mock-certificate] [data-trf-type]" :
           verify && route === "writing" ? "[data-wd-progress]" :
-          verify && route === "speaking" ? ".sp-recorder [data-ol=record]" : "h1"]),
+          verify && route === "speaking" ? ".sp-recorder [data-ol=record]" :
+          verify && route === "coach" ? "[data-coach-preset]" : "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
       const admin = route.startsWith("admin");

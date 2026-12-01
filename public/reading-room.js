@@ -24,11 +24,6 @@ const secondsText = (n) =>
   String(Math.floor(n / 60)).padStart(2, "0") +
   ":" +
   String(n % 60).padStart(2, "0");
-const wordCount = (v) =>
-  String(v || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
 const timestamp = () => new Date().toISOString();
 const recordList = (set) =>
   Object.entries(getState().attempts)
@@ -45,13 +40,16 @@ function maxWords(group) {
         ? 3
         : Infinity;
 }
+function exceedsWordLimit(group, value) {
+  const tokens = String(value).normalize("NFKC").trim().replace(/\s*-\s*/g, "-").split(/\s+/);
+  if (!group.allowNumber) return tokens.length > maxWords(group);
+  const numbers = tokens.filter(token => /^\d+(?:[,.]\d+)*[.!?]?$/.test(token)).length;
+  return numbers > 1 || tokens.length - numbers > maxWords(group);
+}
 export function evaluateReading(question, value) {
   const learner = cleanAnswer(value);
   if (!learner) return { correct: false, reason: "未作答" };
-  if (
-    question.group.type === "text" &&
-    wordCount(String(value).replace(/\s*-\s*/g, "-")) > maxWords(question.group)
-  )
+  if (question.group.type === "text" && exceedsWordLimit(question.group, value))
     return { correct: false, reason: "超过题目限定词数" };
   const correct = [question.answer, ...(question.alternatives || [])].some(
     (v) => cleanAnswer(v) === learner,

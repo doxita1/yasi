@@ -62,7 +62,7 @@ async function verifyReading(page, base) {
   const set = readingSets.find(s => s.ted);
   await page.goto(base + "/#/reading");
   const cards = page.locator("[data-reading-cards] .readingCard");
-  for (const [key, total] of [["all", 32], ["academic", 28], ["general", 4], ["deep", 16], ["ted", 12]]) {
+  for (const [key, total] of [["all", 36], ["academic", 30], ["general", 6], ["deep", 18], ["ted", 12]]) {
     const filter = page.locator(`[data-filter="${key}"]`);
     await filter.click();
     assert.equal(await filter.locator("[data-count]").textContent(), String(total));
@@ -84,7 +84,7 @@ async function verifyReading(page, base) {
   assert.match(await cards.first().innerText(), /10\s*\/\s*13/);
   assert.match(await cards.first().innerText(), /714 词/);
   assert.match(await cards.first().innerText(), /17 分钟 · 13 题/);
-  assert.match(await page.locator("[data-reading-completed]").innerText(), /[1-9]\d* \/ 32 篇/);
+  assert.match(await page.locator("[data-reading-completed]").innerText(), /[1-9]\d* \/ 36 篇/);
   await page.evaluate(async () => {
     delete (await import("/sync.js")).getState().attempts["test-remote-reading"];
     window.dispatchEvent(new Event("remotesync"));

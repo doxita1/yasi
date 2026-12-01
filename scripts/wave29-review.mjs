@@ -39,7 +39,7 @@ await runBrowserVerification(async (browser, base) => {
     });
     await page.goto(base + "/#/reading");
     await page.locator(".readingCard").first().waitFor();
-    assert.equal(await page.locator(".readingCard").count(), 32);
+    assert.equal(await page.locator(".readingCard").count(), 36);
     assert.match(await page.locator(".readingProgress").innerText(), /平均正确率 77%/);
     await capture("reading-calibrated-paper.png", "paper");
 

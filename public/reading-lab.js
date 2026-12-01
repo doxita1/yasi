@@ -12,6 +12,9 @@ import { soundscapes } from "./reading-soundscapes.js";
 import { allotment, equipment } from "./reading-general-wave2.js";
 import { tedReadingSets } from "./reading-ted-collection.js";
 import { deepWave28 } from "./reading-deep-wave28.js";
+import { tidalSiltHarbours } from "./reading-tidal-silt-harbours.js";
+import { archivalPigments } from "./reading-archival-pigments.js";
+import { coworking, apprenticeship } from "./reading-general-wave39.js";
 
 export const readingSets = [
   counter,
@@ -30,6 +33,10 @@ export const readingSets = [
   equipment,
   ...deepWave28,
   ...tedReadingSets,
+  tidalSiltHarbours,
+  archivalPigments,
+  coworking,
+  apprenticeship,
 ];
 
 export function readingsForTrack(track) {
@@ -45,6 +52,7 @@ const formatLabels = {
   "Matching headings": "标题匹配",
   "Matching information": "段落定位",
   "Sentence completion": "填空",
+  "Summary completion": "摘要填空",
   "Multiple choice": "单选",
 };
 

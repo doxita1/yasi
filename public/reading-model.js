@@ -1,6 +1,7 @@
 // Source texts, questions, translations and examples are original teaching materials.
 const secondsPerQuestion = {
   "Sentence completion": 38,
+  "Summary completion": 38,
   "Identifying information": 44,
   "Matching information": 47,
   "Matching headings": 57,

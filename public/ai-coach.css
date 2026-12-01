@@ -145,6 +145,69 @@
   overflow-wrap: anywhere;
 }
 .coach-quick-status:empty { display: none; }
+.coach-presets h2 {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin: 0 0 .65rem;
+  font: 650 1.18rem/1.4 var(--serif);
+}
+.coach-presets h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-strong);
+}
+.coach-preset-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+}
+.coach-preset-list button {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-width: 0;
+  padding: .7rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+}
+.coach-preset-list button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+.coach-preset-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: .55rem;
+  background: var(--green-soft);
+  color: var(--green);
+}
+.coach-preset-list button:nth-child(3n + 2) .coach-preset-icon {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.coach-preset-list button:nth-child(3n) .coach-preset-icon {
+  color: var(--blue-ink);
+  background: var(--blue-soft);
+}
+.coach-preset-list button[aria-pressed="true"] .coach-preset-icon {
+  color: var(--on-green);
+  background: var(--green);
+}
+.coach-preset-list strong, .coach-preset-list small { display: block; }
+.coach-preset-list strong { font: 650 .95rem/1.45 var(--letter); }
+.coach-preset-list small { margin-top: .18rem; color: var(--muted); font-size: .77rem; line-height: 1.5; }
+.coach-preset-tools { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.coach-preset-tools .coach-input-label { margin: 0; }
+.coach-preset-tools .coach-link { font-size: .82rem; }
+.coach-preset-tools + textarea { font: .98rem/1.65 var(--letter); }
 .coach-modes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -457,11 +520,15 @@
   padding-top: 0.65rem;
 }
 @media (max-width: 1050px) {
+  .coach-preset-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .coach-grid {
     grid-template-columns: 1fr;
   }
 }
 @media (max-width: 650px) {
+  .coach-preset-list button { align-items: start; padding: .62rem .65rem; }
+  .coach-preset-list strong { font-size: .87rem; }
+  .coach-preset-icon { display: none; }
   .coach-quick-controls {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

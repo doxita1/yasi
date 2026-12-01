@@ -679,6 +679,29 @@ test("workshop requests reach the configured provider with their mode, model and
     assert.equal(sent.input.at(-1).content, input);
     assert.equal(sent.store, false);
   }
+  for (const [preset, task, expected] of [
+    ["task2-plan", "polish", "反驳角度"],
+    ["task1-trends", "polish", "三组最值得比较的特征"],
+    ["reading-syntax", "sentence", "同义替换"],
+    ["speaking-story", "conversation", "约两分钟"],
+    ["writing-upgrade", "polish", "逐句对照"],
+    ["mistake-review", "diagnose", "逐字引用给定原文的证据"],
+  ]) {
+    const input = "This is my own material for " + preset;
+    const response = await call("ai", "POST", { task, preset, input });
+    assert.equal(response.status, 200);
+    assert.equal(sent.input[0].role, "system");
+    assert.ok(sent.input[0].content.includes(expected));
+    assert.ok(sent.input[0].content.includes('"sections"'));
+    assert.equal(sent.input.at(-1).content, input);
+  }
+  for (const [task, preset] of [
+    ["polish", "unlisted-preset"], ["polish", "speaking-story"], ["sentence", null],
+  ]) {
+    const response = await call("ai", "POST", { task, preset, input: "My own material." });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, "unknown_preset");
+  }
 });
 
 test("invalid input, missing vault and upstream errors are actionable and contain no credentials", async (t) => {

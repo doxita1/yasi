@@ -12,7 +12,14 @@ const flatten = (set) =>
     group.questions.map((question) => ({ ...question, group })),
   );
 
-test("The original fourteen routes retain their content and order and filters cover all 416 questions", () => {
+const wave39 = new Map([
+  ["ac-17-tidal-silt-harbours", [720, 760]],
+  ["ac-18-archival-pigments", [720, 760]],
+  ["gt-05-co-working-membership", [530, 590]],
+  ["gt-06-apprenticeship-handbook", [540, 600]],
+]);
+
+test("The original 32 passages retain their content and order and filters cover all 468 questions", () => {
   assert.deepEqual(readingSets.slice(0, 8).map((s) => s.id), [
     "ac-01-beyond-the-counter", "ac-02-bell-and-clock", "ac-03-what-a-pot-remembers",
     "ac-04-the-life-of-a-sail", "ac-05-queue-that-disappeared", "ac-06-the-earliest-quotation",
@@ -24,9 +31,12 @@ test("The original fourteen routes retain their content and order and filters co
   assert.equal(createHash("sha256").update(JSON.stringify(content)).digest("hex"),
     "ef3287bd32bc8d927822dad49fd0e9a25de357ef131682936782ad976064098f");
   assert.equal(readingSets.slice(0, 14).flatMap(flatten).length, 182);
-  assert.equal(readingSets.length, 32);
-  assert.equal(new Set(readingSets.map((s) => s.id)).size, 32);
-  assert.equal(readingSets.flatMap(flatten).length, 416);
+  assert.equal(createHash("sha256").update(JSON.stringify(readingSets.slice(0, 32))).digest("hex"),
+    "6fb8282a781a7e54393d5edbb174fbf570e132b165a1da0b28723fa2b4fe33bd");
+  assert.deepEqual(readingSets.slice(32).map(s => s.id), [...wave39.keys()]);
+  assert.equal(readingSets.length, 36);
+  assert.equal(new Set(readingSets.map((s) => s.id)).size, 36);
+  assert.equal(readingSets.flatMap(flatten).length, 468);
   const ted = readingSets.filter(s => s.collection === "ted");
   assert.equal(ted.length, 12);
   assert.deepEqual(readingsForTrack("ted"), ted);
@@ -34,11 +44,11 @@ test("The original fourteen routes retain their content and order and filters co
   assert.equal(createHash("sha256").update(JSON.stringify(tedContent)).digest("hex"),
     "b029276eedb31c760cd05626ea7c95cbe6ad3e58c64383e996aa19e111fd6f1c");
   const deep = readingSets.filter(s => s.track === "academic" && !s.ted);
-  assert.equal(deep.length, 16);
+  assert.equal(deep.length, 18);
   assert.deepEqual(readingsForTrack("deep"), deep);
-  assert.deepEqual(readingSets.slice(14), [...deep.slice(10), ...ted]);
+  assert.deepEqual(readingSets.slice(14, 32), [...deep.slice(10, 16), ...ted]);
   assert.deepEqual(readingsForTrack("all"), readingSets);
-  for (const [track, count] of [["academic", 28], ["general", 4]]) {
+  for (const [track, count] of [["academic", 30], ["general", 6]]) {
     const filtered = readingsForTrack(track);
     assert.equal(filtered.length, count);
     assert.deepEqual(filtered, readingSets.filter((s) => s.track === track));
@@ -59,6 +69,8 @@ test("The original fourteen routes retain their content and order and filters co
     ["ac-14-glacial-ice-cores", ["标题匹配", "观点判断题", "单选", "填空"]],
     ["ac-15-bilingual-executive-control", ["判断题", "段落定位", "填空"]],
     ["ac-16-urban-cooling-corridors", ["段落定位", "观点判断题", "单选", "填空"]],
+    ["ac-17-tidal-silt-harbours", ["标题匹配", "观点判断题", "单选", "摘要填空"]],
+    ["ac-18-archival-pigments", ["段落定位", "判断题", "单选", "填空"]],
   ]) {
     const set = readingSets.find((s) => s.id === id);
     assert.equal(set?.track, "academic", id);
@@ -88,7 +100,14 @@ test("Practice passages meet their word limits and neither prose nor questions r
     // General notices start with a section heading in capitals.
     const body = s.paragraphs.map((p) => p.text.replace(/^[A-Z][A-Z ,'’-]+\.\s+/, ""));
     const length = words(body.join(" ")).length;
-    if (/^(ac-1[1-6]-|ted-r(?:[7-9]|1[0-2])-)/.test(s.id)) {
+    if (wave39.has(s.id)) {
+      const [min, max] = wave39.get(s.id);
+      assert.ok(length >= min && s.wordCount <= max, s.id + " prose/total: " + length + "/" + s.wordCount);
+      assert.deepEqual(s.paragraphs.map(p => p.label), [..."ABCDEF"]);
+      assert.ok(s.groups.length >= 3 && s.groups.length <= 4);
+      if (s.track === "general") assert.deepEqual(new Set(readingFormatTags(s)), new Set(["判断题", "段落定位", "填空"]));
+      for (const q of flatten(s)) assert.match(q.paraphrase, /\p{Script=Han}/u, q.id);
+    } else if (/^(ac-1[1-6]-|ted-r(?:[7-9]|1[0-2])-)/.test(s.id)) {
       assert.ok(length >= 690 && length <= 810, s.id + ": " + length + " words");
       assert.deepEqual(s.paragraphs.map(p => p.label), [..."ABCDEFG"]);
       assert.ok(s.groups.length >= 3 && s.groups.length <= 4);
@@ -156,6 +175,16 @@ test("Each reading response has complete feedback and an exact highlight in its 
     passages = new Set(),
     formats = new Set();
   for (const set of readingSets) {
+    for (const g of set.groups) {
+      if (g.title === "Matching headings") {
+        assert.equal(new Set(g.questions.map(q => q.answer)).size, g.questions.length, set.id);
+        assert.ok(g.choices.length > g.questions.length, set.id);
+      }
+      if (g.title === "Matching information") {
+        assert.deepEqual(g.choices, set.paragraphs.map(p => p.label), set.id);
+        assert.ok(g.questions.every(q => q.answer === q.paragraph), set.id);
+      }
+    }
     for (const paragraph of set.paragraphs) {
       assert.ok(!passages.has(paragraph.text));
       passages.add(paragraph.text);
@@ -178,10 +207,17 @@ test("Each reading response has complete feedback and an exact highlight in its 
       for (const alternative of q.alternatives || [])
         assert.equal(evaluateReading(q, alternative).correct, true, q.id);
       if (q.group.type === "text") {
-        assert.ok(
-          paragraph.text.toLowerCase().includes(q.answer.toLowerCase()),
-        );
-        assert.ok(words(q.answer).length <= q.group.maxWords);
+        // Earlier passages allow an initial capital to differ. New keys are exact,
+        // whole words in the highlighted quotation shown to the learner.
+        const escaped = q.answer.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+        const sourcePhrase = "\\b" + escaped + "\\b";
+        assert.match(paragraph.text, new RegExp(sourcePhrase, "i"), q.id);
+        if (wave39.has(set.id)) assert.match(q.evidence, new RegExp(sourcePhrase), q.id);
+        for (const accepted of [q.answer, ...(q.alternatives || [])]) {
+          const tokens = words(accepted);
+          const numbers = q.group.allowNumber ? tokens.filter(t => /^\d+$/.test(t)).length : 0;
+          assert.ok(numbers <= 1 && tokens.length - numbers <= q.group.maxWords, q.id + ": " + accepted);
+        }
         const tooLong = [...Array(q.group.maxWords + 1)]
           .map(() => "additional")
           .join(" ");
@@ -192,7 +228,7 @@ test("Each reading response has complete feedback and an exact highlight in its 
       } else {
         const options = q.choices || q.group.choices;
         assert.ok(options.includes(q.answer));
-        assert.equal(options.length, new Set(options).size);
+        assert.equal(options.length, new Set(options.map(normalized)).size, q.id);
         for (const wrong of options.filter((o) => o !== q.answer))
           assert.equal(evaluateReading(q, wrong).correct, false);
       }
@@ -205,6 +241,7 @@ test("Each reading response has complete feedback and an exact highlight in its 
     "Matching information",
     "Matching headings",
     "Sentence completion",
+    "Summary completion",
     "Multiple choice",
   ])
     assert.ok(formats.has(format), format);
@@ -220,4 +257,21 @@ test("Text entry accepts case and listed spelling variants; excessive words and 
     "超过题目限定词数",
   );
   assert.equal(evaluateReading(first[0], "NOT GIVEN").correct, false);
+});
+
+test("Wave 39 completions enforce the word and number allowances stated to the learner", () => {
+  const question = id => flatten(readingSets.find(s => s.id === id)).find(q => q.group.type === "text");
+  const summary = question("ac-17-tidal-silt-harbours");
+  assert.equal(summary.group.maxWords, 2);
+  assert.match(summary.group.instruction, /NO MORE THAN TWO WORDS/);
+
+  const workspace = question("gt-05-co-working-membership");
+  assert.equal(workspace.group.maxWords, 1);
+  assert.match(workspace.group.instruction, /ONE WORD AND\/OR A NUMBER/);
+  assert.equal(evaluateReading(workspace, "room 4").reason, "选词或拼写需要复查");
+  for (const response of ["two rooms", "4 5", "room 4 upstairs"])
+    assert.equal(evaluateReading(workspace, response).reason, "超过题目限定词数");
+  const handbook = question("gt-06-apprenticeship-handbook");
+  assert.match(handbook.group.instruction, /ONE WORD ONLY/);
+  assert.equal(evaluateReading(handbook, "room 4").reason, "超过题目限定词数");
 });

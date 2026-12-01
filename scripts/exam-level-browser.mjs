@@ -116,7 +116,7 @@ async function testContexts(browser, mobileBrowser, base) {
     const nthText = (page, i) => page.locator(".numberGrid [data-jump]").nth(i);
     await p.goto(base + "/#/reading");
     await p.locator('[data-filter="all"][aria-pressed="true"]').waitFor();
-    assert.equal(await p.locator(".paperCard").count(), 32);
+    assert.equal(await p.locator(".paperCard").count(), readingSets.length);
     const setCard = p.locator('.paperCard[href="#/reading/' + set.id + '"]');
     assert.equal(await setCard.locator(".practiceStatus").innerText(), "未开始");
     assert.deepEqual(await setCard.locator(".readingTypes span").allTextContents(),
@@ -127,7 +127,7 @@ async function testContexts(browser, mobileBrowser, base) {
       readingSets.filter((s) => s.track === "general").length,
     );
     await p.locator('[data-filter="academic"]').click();
-    assert.equal(await p.locator(".paperCard").count(), 28);
+    assert.equal(await p.locator(".paperCard").count(), readingSets.filter(set => set.track === "academic").length);
     await p.locator('a[href="#/reading/' + set.id + '"]').click();
     await pg(p).waitFor();
     assert.equal(await pg(p).locator("h3").innerText(), questions[0].prompt);

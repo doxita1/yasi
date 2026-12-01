@@ -3,6 +3,7 @@ import { getAccountInfo, getState, saveReview } from "./sync.js";
 import { accountFetch } from "./account-request.js";
 import { AI_MODEL_OPTIONS, AI_PROVIDER_ORDER } from "./ai-model-options.js";
 import { takeStudioCoachInput } from "./studio-tools.js";
+import { coachPresets, presetMaterial, presetTemplate } from "./coach-presets.js";
 import {
   aiErrorText,
   aiResponse,
@@ -113,7 +114,9 @@ export function mountCoach(container) {
   };
   if (handoff) drafts[mode] = handoff.text;
   let sourceContext = handoff?.context || "";
-  const singleSentenceDraft = () => mode === "polish" && handoff?.mode === mode && !handoff.genre && Boolean(sourceContext);
+  let presetId = "", freeMode = mode;
+  const draftKey = () => presetId || mode;
+  const singleSentenceDraft = () => !presetId && mode === "polish" && handoff?.mode === mode && !handoff.genre && Boolean(sourceContext);
   const chats = scenes.map(() => []);
   const reports = { sentence: { local: analyzeSentence(drafts.sentence) } };
   let provider, preferences, configError = "", configLoaded = false;
@@ -159,7 +162,7 @@ export function mountCoach(container) {
   }
   function currentDepth() {
     if (chosenDepth) return chosenDepth;
-    const readingHandoff = mode === "sentence" && handoff?.mode === mode && sourceContext;
+    const readingHandoff = !presetId && mode === "sentence" && handoff?.mode === mode && sourceContext;
     return mode === "polish" || readingHandoff ? "deep" : "daily";
   }
   function quickBar() {
@@ -257,18 +260,30 @@ export function mountCoach(container) {
       "</button>"
     );
   }
+  function presetStrip() {
+    return `<section class="coach-presets" aria-labelledby="coach-presets-title">
+      <h2 id="coach-presets-title">高频备考快捷场景</h2>
+      <div class="coach-preset-list">${Object.entries(coachPresets).map(([id, preset]) =>
+        `<button type="button" data-coach-preset="${id}" aria-pressed="${presetId === id}">
+          <span class="coach-preset-icon">${icon(preset.icon, 19)}</span>
+          <span><strong>${esc(preset.title)}</strong><small>${esc(preset.brief)}</small></span>
+        </button>`).join("")}</div></section>`;
+  }
   function engineLine(note) {
     return (
       '<div class="coach-source">' +
       icon(note?.cloud ? "spark" : "leaf", 15) +
       esc(
-        note?.cloud ? cloudSource(note.cloud) : "智能学习手记",
+        note?.cloud ? cloudSource(note.cloud) : presetId ? "内置练习指导" : "智能学习手记",
       ) +
       "</div>"
     );
   }
   function reportHTML() {
-    const note = reports[mode];
+    const note = reports[draftKey()];
+    if (!note && presetId)
+      return '<div class="coach-source">' + icon("book", 15) + '练习步骤</div>' +
+        renderFeedback({ sections: coachPresets[presetId].steps.map(([title, text]) => ({ title, text })) });
     if (!note)
       return (
         '<div class="coach-blank">' +
@@ -343,6 +358,14 @@ export function mountCoach(container) {
     );
   }
   function editor() {
+    const maxLength = { sentence: 3000, conversation: 2000 }[mode] || 30000;
+    if (presetId) {
+      const preset = coachPresets[presetId];
+      return `<div class="coach-preset-tools"><label class="coach-input-label" for="coach-input">练习材料与要求</label>
+        <button type="button" class="coach-link" data-coach-preset-back>返回原练习</button></div>
+        <textarea id="coach-input" data-coach-input lang="zh-CN" required ${busy ? "readonly" : ""}
+          rows="9" maxlength="${maxLength}" placeholder="${esc(preset.fields[0][1])}">${esc(drafts[presetId])}</textarea>`;
+    }
     if (mode === "diagnose") {
       const stats = reports.diagnose.local.summary;
       return (
@@ -399,7 +422,7 @@ export function mountCoach(container) {
       '</label><textarea id="coach-input" data-coach-input lang="en" required ' +
       (busy ? "readonly " : "") +
       'maxlength="' +
-      (mode === "conversation" ? 2000 : mode === "sentence" ? 3000 : 30000) +
+      maxLength +
       '" rows="' +
       (mode === "polish" ? 9 : 5) +
       '" placeholder="' +
@@ -414,10 +437,15 @@ export function mountCoach(container) {
     );
   }
   function draw() {
+    const preset = coachPresets[presetId];
+    const title = singleSentenceDraft()
+      ? ({ grammar: "修改我的语法练习句", materials: "精批我的迁移表达" }[handoff.source] || "打磨这句译文")
+      : modes[mode].title;
+    const action = preset ? "开始这项练习" : modes[mode].action;
     container.innerHTML =
       '<div class="coach-room"><header class="coach-head"><div><span class="eyebrow">PRIVATE TUTOR</span><h1>拾阶 AI 私教工坊</h1>' +
       '<p>读透一个句子，练好一次表达，找到今天最值得做的练习。</p></div></header>' +
-      quickBar() + '<nav class="coach-modes" aria-label="私教模式">' +
+      presetStrip() + quickBar() + '<nav class="coach-modes" aria-label="私教模式">' +
       Object.entries(modes)
         .map(
           ([id, m]) =>
@@ -433,29 +461,47 @@ export function mountCoach(container) {
         )
         .join("") +
       '</nav><div class="coach-grid"><form class="coach-editor" data-coach-form><h2>' +
-      (singleSentenceDraft() ? ({ grammar: "修改我的语法练习句", materials: "精批我的迁移表达" }[handoff.source] || "打磨这句译文") : modes[mode].title) +
+      esc(preset?.title || title) +
       "</h2>" +
       editor() +
       '<button class="btn green coach-submit" type="submit" data-coach-submit' +
       (busy ? " disabled" : "") +
       ">" +
       icon("spark", 17) +
-      (busy ? "正在获取私教反馈…" : modes[mode].action) +
+      (busy ? "正在获取私教反馈…" : action) +
       '</button><span class="coach-status" data-coach-status role="status"></span>' +
       "</form>" +
       '<div class="coach-result" data-coach-result aria-label="私教手记">' +
-      (mode === "conversation" ? dialogueHTML() : reportHTML()) +
+      (mode === "conversation" && !presetId ? dialogueHTML() : reportHTML()) +
       "</div></div></div>";
     updateQuickBar();
   }
 
+  function presetFeedback(preset, material) {
+    const original = material.find(part => !part.label || part.label === preset.fields[0][0])?.text;
+    if (original && /[A-Za-z]/.test(original)) {
+      if (presetId === "reading-syntax") return analyzeSentence(original);
+      if (presetId === "writing-upgrade") return analyzeWriting(original, "essay");
+    }
+    const sections = preset.steps.map(([title, text], i) => {
+      // Pair the error-review prompts directly with the answer and evidence supplied.
+      const label = preset.fields[presetId === "mistake-review" ? i + 1 : i]?.[0];
+      const source = material.find(part => part.label === label)?.text || (i === 0 && !material[0].label ? original : "");
+      const quote = source?.length > 350 ? source.slice(0, 350) + "…" : source;
+      return { title, text, quote };
+    });
+    return { sections };
+  }
+
   async function run() {
     if (busy) return;
-    const current = mode,
-      input = drafts[mode]?.trim() || "";
-    if (current !== "diagnose" && !/[A-Za-z]/.test(input)) {
+    const current = mode, key = draftKey(), preset = coachPresets[presetId];
+    const draft = drafts[key]?.trim() || "";
+    const material = preset ? presetMaterial(preset, draft) : null;
+    const input = material ? material.map(part => [part.label, part.text].filter(Boolean).join("\n")).join("\n\n") : draft;
+    if (preset ? !material.length : current !== "diagnose" && !/[A-Za-z]/.test(input)) {
       const out = container.querySelector("[data-coach-status]");
-      out.textContent = "先写下一句英文，再继续。";
+      out.textContent = preset ? "请先把方括号里的提示换成自己的练习材料。" : "先写下一句英文，再继续。";
       container.querySelector("textarea")?.focus();
       return;
     }
@@ -466,14 +512,15 @@ export function mountCoach(container) {
       turns = chats[scene];
     let local,
       context = "";
-    if (mode === "sentence") local = analyzeSentence(input);
-    if (mode === "polish") {
+    if (preset) local = presetFeedback(preset, material);
+    else if (mode === "sentence") {
+      local = analyzeSentence(input);
+      if (handoff?.mode === mode) context = sourceContext;
+    } else if (mode === "polish") {
       local = singleSentenceDraft() ? analyzeSentence(input) : analyzeWriting(input, genre);
       context = (handoff?.mode === mode && sourceContext) || "写作文体：" + genres[genre];
-    }
-    if (mode === "sentence" && handoff?.mode === "sentence") context = sourceContext;
-    if (mode === "diagnose") local = diagnoseLearning(getState());
-    if (mode === "conversation") {
+    } else if (mode === "diagnose") local = diagnoseLearning(getState());
+    else if (mode === "conversation") {
       local = conversationTurn(scene, input, turns);
       context =
         "角色：" +
@@ -488,7 +535,9 @@ export function mountCoach(container) {
           .map((r) => "Learner: " + r.input + "\nTutor: " + r.reply)
           .join("\n")
           .slice(-12000);
-    } else reports[mode] = { local };
+    }
+    const dialogue = !preset && mode === "conversation";
+    if (!dialogue) reports[key] = { local };
     draw();
     await configReady;
     if (!active || id !== turnId) return;
@@ -508,9 +557,10 @@ export function mountCoach(container) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             task: mode,
+            ...(preset && { preset: presetId }),
             provider,
             ...options,
-            input: mode === "diagnose" ? JSON.stringify(local.summary) : input,
+            input: !preset && mode === "diagnose" ? JSON.stringify(local.summary) : input,
             context,
           }),
         }).then(aiResponse);
@@ -522,7 +572,7 @@ export function mountCoach(container) {
       warning = aiErrorText(error) + " 已显示内置诊断反馈。";
     }
     if (!active || id !== turnId) return;
-    if (current === "conversation") {
+    if (dialogue) {
       const answer = cloud ? readDialogue(cloud.text, local) : local;
       chats[sceneId].push({
         input,
@@ -533,7 +583,7 @@ export function mountCoach(container) {
       drafts.conversation = "";
     } else {
       const parsed = cloud ? parseCoachResponse(cloud.text) : null;
-      reports[mode] = {
+      reports[key] = {
         local,
         parsed,
         raw: cloud && !parsed ? cloud.text : "",
@@ -543,18 +593,46 @@ export function mountCoach(container) {
     }
     busy = false;
     draw();
-    if (mode === "conversation")
+    if (dialogue)
       container.querySelector("textarea")?.focus({ preventScroll: true });
     container.querySelector("[data-coach-status]").textContent =
-      mode === "conversation" ? "收到新回应。" : "手记已更新。";
+      dialogue ? "收到新回应。" : "手记已更新。";
   }
 
   function click(e) {
     const button = e.target.closest("button");
     if (!button || !container.contains(button)) return;
-    if (button.hasAttribute("data-coach-mode")) {
-      if (mode === button.dataset.coachMode) return;
+    if (button.hasAttribute("data-coach-preset")) {
+      const next = button.dataset.coachPreset;
+      if (!Object.hasOwn(coachPresets, next)) return;
+      if (presetId !== next) {
+        cancel();
+        if (!presetId) freeMode = mode;
+        presetId = next;
+        mode = coachPresets[next].mode;
+        drafts[next] ??= presetTemplate(coachPresets[next]);
+        draw();
+      }
+      const field = container.querySelector("[data-coach-input]");
+      field.focus();
+      for (const [, hint] of coachPresets[next].fields) {
+        const slot = "【" + hint + "】";
+        const start = field.value.indexOf(slot);
+        if (start < 0) continue;
+        field.setSelectionRange(start, start + slot.length);
+        break;
+      }
+    } else if (button.hasAttribute("data-coach-preset-back")) {
+      const previous = presetId;
       cancel();
+      presetId = "";
+      mode = freeMode;
+      draw();
+      container.querySelector('[data-coach-preset="' + previous + '"]').focus();
+    } else if (button.hasAttribute("data-coach-mode")) {
+      if (mode === button.dataset.coachMode && !presetId) return;
+      cancel();
+      presetId = "";
       mode = button.dataset.coachMode;
       if (mode === "diagnose") {
         reports.diagnose = { local: diagnoseLearning(getState()) };
@@ -580,7 +658,7 @@ export function mountCoach(container) {
       container.querySelector("textarea")?.focus();
     } else if (button.hasAttribute("data-coach-save")) {
       const phrase =
-        reports[mode]?.shown?.phrases?.[Number(button.dataset.coachSave)];
+        reports[draftKey()]?.shown?.phrases?.[Number(button.dataset.coachSave)];
       if (!phrase) return;
       const key = reviewKey(phrase);
       if (!Object.hasOwn(getState().review, key))
@@ -601,8 +679,8 @@ export function mountCoach(container) {
   }
   function input(e) {
     if (!e.target.matches("[data-coach-input]")) return;
-    drafts[mode] = e.target.value;
-    if (mode === "sentence")
+    drafts[draftKey()] = e.target.value;
+    if (mode === "sentence" && !presetId)
       container
         .querySelectorAll("[data-coach-example]")
         .forEach((button) =>
