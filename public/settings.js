@@ -2,28 +2,23 @@ import { getAccountInfo, getState, updateProfile } from "./sync.js";
 import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance, THEME_LABELS } from "./theme.js";
-import { mountNotifications } from "./settings-notifications.js";
+import { guestEmailGuide, mountNotifications } from "./settings-notifications.js";
 import { chatGPTLoginLink, mountAccountSettings } from "./account-switcher.js";
-import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
+import {
+  AI_MODEL_OPTIONS as providers, AI_PROVIDER_GROUPS, AI_PROVIDER_ORDER,
+  detectKeyProvider, providerEndpoint,
+} from "./ai-model-options.js";
 import {
   aiResponse,
   aiErrorText,
   isLocalPreview,
   keyInputError,
 } from "./ai-response.js";
-const providers = {
-  ark: {
-    name: "火山方舟 · 豆包",
-    url: "https://ark.cn-beijing.volces.com/api/v3/responses",
-    pricing: "https://docs.volcengine.com/docs/ark/model-pricing?lang=zh",
-    guide: "https://console.volcengine.com/ark/region:cn-beijing/apiKey",
-  },
-  openai: {
-    name: "OpenAI 官方 GPT",
-    url: "https://api.openai.com/v1/responses",
-    pricing: "https://developers.openai.com/api/docs/pricing",
-    guide: "https://platform.openai.com/api-keys",
-  },
+const protocolLabels = {
+  "openai-responses": "OpenAI Responses",
+  "openai-chat": "OpenAI Chat Completions",
+  "anthropic-messages": "Anthropic Messages",
+  "gemini-generate": "Google Gemini",
 };
 const effortLabels = {
   auto: "自动（由模型默认决定）",
@@ -63,12 +58,46 @@ function testResult(result, requestedEffort) {
   const adjusted = effort && effort !== requestedEffort ? `（所选 ${requestedEffort}）` : "";
   let fast = "服务商未回报通道";
   if (result.serviceTier === "priority") fast = "已命中 Fast 极速通道（Priority）";
-  else if (result.provider === "ark") fast = "Fast 未启用（速度由豆包模型决定）";
+  else if (!providers[result.provider]?.supportsFastMode) fast = "Fast 未启用（速度由模型决定）";
   else if (result.fastMode === false) fast = "Fast 已关闭";
   else if (result.serviceTier) fast = `未命中 Fast 通道（${result.serviceTier}）`;
   else if (result.fastMode === true) fast = "已请求 Fast，服务商未回报通道";
   const model = result.servedModel ? `${result.servedModel}（所选 ${result.model}）` : result.model;
   return `纠错测试成功 · ${model} · 推理强度 ${effort || "未回报"}${adjusted} · ${fast}\n${result.text}`;
+}
+
+function providerSelector(provider, states = {}) {
+  const configured = AI_PROVIDER_ORDER.filter((id) => states[id]?.configured);
+  const pills = configured.map((id) =>
+    `<button type="button" data-configured-provider="${id}" aria-pressed="${id === provider}">${esc(providers[id].shortName)}</button>`
+  );
+  const groups = Object.entries(AI_PROVIDER_GROUPS).map(([group, label]) => {
+    const members = AI_PROVIDER_ORDER.filter((id) => providers[id].group === group);
+    return `<optgroup label="${esc(label)}">${members.map((id) => opt(id, providers[id].name, provider)).join("")}</optgroup>`;
+  });
+  return `<div class="aiProviderPills" aria-label="已配置服务商"><span>${configured.length ? "已配置" : "选择服务商并保存第一把密钥，即可在教练页切换使用。"}</span>${pills.join("")}</div>
+    <label>服务商<select name="provider">${groups.join("")}</select></label>`;
+}
+
+function urlField(info, saved) {
+  const custom = info.requireCustomUrl;
+  const input = `<label>接口 Base URL（公网 HTTPS）<input type="url" name="baseUrl" spellcheck="false"
+      autocomplete="off" autocapitalize="none" value="${esc(saved || "")}" ${custom ? "required" : ""}
+      placeholder="${custom ? "https://your-gateway.example.com/v1" : esc(info.defaultUrl)}"></label>
+    <small class="aiFieldHelp">${custom
+      ? "填写网关的 /v1 地址会自动补全 /chat/completions，也可填写完整的 /chat/completions 或 /responses。"
+      : "留空使用官方接口。使用区域、工作区或代理端点时，请填写受信任的公网 HTTPS 地址。"
+    }</small>`;
+  return custom ? `<div class="aiRequiredUrl">${input}</div>`
+    : `<details class="aiAdvancedUrl"><summary>自定义接口地址 / 区域端点（可选）</summary>${input}</details>`;
+}
+
+function providerGuide() {
+  return `<details class="aiProviderGuide"><summary>如何选择服务商？</summary>
+    <dl><dt>国内免代理 · 日常练习</dt><dd>高性价比选择有 DeepSeek、火山方舟豆包、阿里云百炼通义千问、智谱 GLM、Kimi 和硅基流动。</dd>
+    <dt>国际旗舰 · 深度批改</dt><dd>用 OpenAI GPT、Anthropic Claude、Google Gemini 或 xAI Grok 精批作文与长难句。</dd>
+    <dt>一站聚合与极速体验</dt><dd>OpenRouter 提供多家模型和 :free 免费通道，Groq 主打极速推理。使用 OneAPI / NewAPI 等中转时，选择自定义接口。</dd></dl>
+  </details>`;
 }
 
 async function request(path, method = "GET", data) {
@@ -150,7 +179,7 @@ export function mountSettings(container, { section } = {}) {
   }
   if (section === "notifications") {
     if (!signedIn) {
-      container.innerHTML = heading + '<section class="panel panelBody"><h2 class="cardTitle">定时邮件推送</h2>' + loginPrompt + '</section>';
+      container.innerHTML = heading + '<section class="panel panelBody"><h2 class="cardTitle">定时邮件推送</h2>' + loginPrompt + guestEmailGuide() + '</section>';
       return;
     }
     container.innerHTML = heading + '<div id="notificationsPanel"></div>';
@@ -158,7 +187,7 @@ export function mountSettings(container, { section } = {}) {
   }
   let active = true,
     cfg = null,
-    provider = requested || getState().profile.provider || "ark";
+    provider = requested || (Object.hasOwn(providers, getState().profile.provider) ? getState().profile.provider : "ark");
   const p = getState().profile,
     bands = Array.from({ length: 13 }, (_, i) => 3 + i / 2),
     presets = [15, 20, 30, 45, 60],
@@ -241,7 +270,9 @@ export function mountSettings(container, { section } = {}) {
     if (!active) return;
     const v = providers[provider],
       stored = cfg?.providers?.[provider];
-    const presets = stored?.presets ?? AI_MODEL_OPTIONS[provider].presets;
+    const presets = stored?.presets ?? v.presets;
+    // Existing Ark profiles can request xhigh/max; the Responses engine caps both at high.
+    const efforts = provider === "ark" ? providers.openai.reasoningEfforts : v.reasoningEfforts;
     const local = isLocalPreview();
     const host = local ? "本机预览" : "云端学习室";
     const keyStatus = loading ? "读取配置中…" : stored?.configured ? "已保存密钥" : "尚未保存密钥";
@@ -249,41 +280,45 @@ export function mountSettings(container, { section } = {}) {
       <fieldset aria-label="AI 教练配置"${loading ? " disabled" : ""}>
         <div class="aiProviderStatus"><span>${host}</span>
           <strong class="${stored?.configured ? "configured" : ""}">${keyStatus}</strong></div>
-        <label>服务商<select name="provider">
-          ${Object.entries(providers).map(([id, v]) => opt(id, v.name, provider)).join("")}
-        </select></label>
+        <div class="aiSetupColumns"><div class="aiSetupFields">
+        ${providerSelector(provider, cfg?.providers)}
+        ${urlField(v, stored?.baseUrl)}
         <div class="aiModelGroup">
           ${modelField("model", "日常模型", presets.daily, stored?.model)}
           ${modelField("deep", "深度批改模型", presets.deep, stored?.deepModel)}
         </div>
         <label>模型推理强度（Reasoning Effort）<select name="reasoningEffort">
-          ${Object.entries(effortLabels).map(([id, label]) =>
-            opt(id, label + " · " + id, stored?.reasoningEffort ?? "auto")).join("")}
+          ${efforts.map((id) => opt(id, effortLabels[id] + " · " + id, stored?.reasoningEffort ?? "auto")).join("")}
         </select>
-          ${provider === "ark" ? '<small class="aiFieldHelp">方舟支持到 high。选择 xhigh 或 max 时，实际使用 high。</small>' : ""}
+          <small class="aiFieldHelp">${provider === "ark" ? "方舟支持到 high。选择 xhigh 或 max 时，实际使用 high。"
+            : efforts.length === 1 ? "推理强度由所选模型决定。"
+            : "选择自动可使用模型默认设置。可用强度随模型而定。"}</small>
         </label>
-        <label class="aiFastCard">
-          <span><strong>优先启用 Fast 极速通道</strong><small>OpenAI Priority Tier</small></span>
+        ${v.supportsFastMode || provider === "ark" ? `<label class="aiFastCard">
+          <span><strong>优先启用 Fast 极速通道</strong>${v.supportsFastMode ? "<small>OpenAI Priority Tier</small>" : ""}</span>
           <input type="checkbox" role="switch" name="fastMode" aria-label="优先启用 Fast 极速通道"
             aria-describedby="aiFastHelp"${stored?.fastMode ? " checked" : ""}>
-          <small id="aiFastHelp">可降低等待延迟，按服务商极速通道计费。火山方舟由模型控制速度，会忽略此选项。日常练习可选豆包 Lite。</small>
-        </label>
+          <small id="aiFastHelp">${v.supportsFastMode ? "可降低等待延迟，按服务商极速通道计费。" : "豆包会忽略 Fast 开关。需要更快响应时可选用 Lite 模型。"}</small>
+        </label>` : '<small class="aiFieldHelp">此服务商的响应速度由模型决定，Fast 通道不适用。</small>'}
         <label>个人 API 密钥<input type="password" name="key" autocomplete="new-password"
           placeholder="${stored?.configured ? "已配置 · 留空可保留原密钥" : "输入密钥，服务端加密保存"}"></label>
-        <div hidden><button type="button" class="btn" data-action="switch-openai">改用 OpenAI 官方接口</button></div>
+        <div hidden><button type="button" class="btn" data-action="switch-openai" data-key-switch>改用 OpenAI 官方接口</button></div>
+        </div><aside class="aiProviderAside">
         <div class="aiConnection pageNote">
-          <span>官方接口　<code>${esc(v.url)}</code></span>
-          <span>${local
-            ? "本机预览配置保存在这台电脑的本地学习账号。云端学习室使用独立配置。"
-            : "配置保存在当前登录账号，可跨设备使用。"}</span>
-          <div class="aiResourceLinks"><a target="_blank" rel="noreferrer" href="${v.guide}">管理官方密钥 ↗</a>
-            <a target="_blank" rel="noreferrer" href="${v.pricing}">查看价格 ↗</a>
-            ${provider === "openai" ? '<a target="_blank" rel="noreferrer" href="https://platform.openai.com/settings/organization/billing/overview">API 账单 ↗</a>' : ""}
+          <h3>${esc(v.requireCustomUrl ? v.shortName : v.shortName + " 接口信息")}</h3>
+          <div><small>协议</small><strong data-ai-protocol></strong></div>
+          <div><small>请求地址（日常模型）</small><code data-ai-endpoint></code></div>
+          <span>${esc(v.note)}</span>
+          ${v.keyPrefixHint ? `<span>常见密钥前缀　<code>${esc(v.keyPrefixHint)}</code></span>` : ""}
+          <div class="aiResourceLinks">
+            ${[[v.guide, "管理官方密钥"], [v.pricing, "查看价格"], [v.billing, "API 账单"]].filter(([url]) => url)
+              .map(([url, title]) => `<a target="_blank" rel="noreferrer" href="${esc(url)}">${title} ↗</a>`).join("")}
           </div>
-          ${provider === "openai" ? `<div><button type="button" class="btn" data-action="network">检查网络（免密钥）</button>
-            ${host}会匿名访问 <code>POST /v1/responses</code>，不产生模型费用。</div>` : ""}
+          ${v.defaultUrl ? `<div class="aiProbe"><button type="button" class="btn" data-action="network">检查网络（免密钥）</button>
+            <small>检查${host}到官方接口的连接，无需模型费用。</small></div>` : ""}
         </div>
-        <p class="pageNote">测试会先保存当前配置，再向所选模型发送一条纠错示例。测试和练习按 API 用量计费，ChatGPT 订阅单独计费。</p>
+        ${providerGuide()}</aside></div>
+        <p class="pageNote">测试会先保存到${local ? "本机学习账号" : "当前登录账号"}，再向所选模型发送一条纠错示例。测试和练习按 API 用量计费。</p>
         <div class="inlineBtns"><button class="btn green" type="submit">保存 AI 配置</button>
           <button class="btn" type="button" data-action="test">测试日常模型</button>
           <button class="btn" type="button" data-action="test-deep">测试深度模型</button>
@@ -292,30 +327,52 @@ export function mountSettings(container, { section } = {}) {
       </fieldset><output class="formStatus" aria-live="polite">${esc(note)}</output></form>`;
     const f = node.querySelector("form"),
       out = f.querySelector("output");
+    function showEndpoint() {
+      let protocol = v.protocol, url = "";
+      const base = f.elements.baseUrl.value.trim();
+      try {
+        const endpoint = providerEndpoint(provider, base, f.elements.model.value.trim());
+        protocol = endpoint.protocol;
+        url = endpoint.url;
+      } catch { /* Display guidance while the learner is typing an incomplete URL. */ }
+      f.querySelector("[data-ai-protocol]").textContent = protocolLabels[protocol];
+      f.querySelector("[data-ai-endpoint]").textContent = url || (base ? "请输入完整的公网 HTTPS 地址。" : "填写网关地址后显示。");
+    }
+    showEndpoint();
+    f.elements.baseUrl.oninput = showEndpoint;
     for (const name of ["model", "deep"]) {
       const preset = f.elements[name + "Preset"], input = f.elements[name];
       let customId = preset.value === "custom" ? input.value : "";
-      input.oninput = () => { customId = input.value; };
+      input.oninput = () => { customId = input.value; showEndpoint(); };
       preset.onchange = () => {
         const custom = preset.value === "custom";
         input.value = custom ? customId : preset.value;
         input.closest(".aiCustomModel").hidden = !custom;
+        showEndpoint();
         if (custom) input.focus();
       };
     }
-    f.elements.provider.onchange = () => {
-      provider = f.elements.provider.value;
+    function switchProvider(id) {
+      provider = id;
       paint();
-    };
+      node.querySelector("[name=provider]").focus({ preventScroll: true });
+    }
+    f.elements.provider.onchange = () => switchProvider(f.elements.provider.value);
+    for (const pill of f.querySelectorAll("[data-configured-provider]"))
+      pill.onclick = () => switchProvider(pill.dataset.configuredProvider);
     const field = f.elements.key,
       switcher = f.querySelector("[data-action=switch-openai]");
     field.oninput = () => {
       const error = keyInputError(provider, field.value);
       field.setCustomValidity(error);
-      switcher.parentElement.hidden = !(
-        provider === "ark" && /^sk-(?:proj|svcacct)-/.test(field.value)
-      );
-      out.textContent = error;
+      const suggested = detectKeyProvider(field.value);
+      const mismatch = suggested && suggested !== provider;
+      switcher.parentElement.hidden = !mismatch;
+      if (mismatch) {
+        switcher.dataset.action = "switch-" + suggested;
+        switcher.textContent = "改用 " + providers[suggested].shortName + " 官方接口";
+      }
+      out.textContent = error || (mismatch ? "密钥前缀与 " + providers[suggested].shortName + " 匹配，请核对所选服务商。" : "");
     };
     field.onpaste = (e) => {
       const pasted = e.clipboardData?.getData("text");
@@ -330,7 +387,9 @@ export function mountSettings(container, { section } = {}) {
     };
     switcher.onclick = () => {
       const entered = field.value;
-      provider = "openai";
+      const suggested = detectKeyProvider(entered);
+      if (!suggested) return;
+      provider = suggested;
       paint();
       const next = node.querySelector("[name=key]");
       next.value = entered;
@@ -345,8 +404,9 @@ export function mountSettings(container, { section } = {}) {
         provider,
         model: f.elements.model.value.trim(),
         deepModel: f.elements.deep.value.trim(),
+        baseUrl: f.elements.baseUrl.value.trim(),
         reasoningEffort: f.elements.reasoningEffort.value,
-        fastMode: f.elements.fastMode.checked,
+        fastMode: Boolean(f.elements.fastMode?.checked),
       };
     }
     async function save(data = formSettings()) {
@@ -389,6 +449,7 @@ export function mountSettings(container, { section } = {}) {
           cfg?.provider !== provider ||
           options.model !== stored?.model ||
           options.deepModel !== stored?.deepModel ||
+          options.baseUrl !== (stored?.baseUrl || "") ||
           options.reasoningEffort !== (stored?.reasoningEffort ?? "auto") ||
           options.fastMode !== (stored?.fastMode ?? false)
         )
@@ -412,16 +473,15 @@ export function mountSettings(container, { section } = {}) {
     if (probe)
       probe.onclick = async () => {
         busy(true);
-        out.textContent = "正在检查" + host + "到 OpenAI 纠错接口的连接…";
+        out.textContent = "正在检查" + host + "到 " + v.shortName + " 官方接口的连接…";
         try {
-          const r = await request("ai/network", "POST");
+          const r = await request("ai/network", "POST", provider === "openai" ? undefined : { provider });
           if (r.reachable !== true || !Number.isInteger(r.providerStatus)) {
             out.textContent = "本次检查未能确认网络可达，请稍后再试。";
             return;
           }
-          const route = Number.isInteger(r.attempts)
-            ? "OpenAI POST /v1/responses"
-            : "OpenAI API";
+          const route = provider === "openai" && Number.isInteger(r.attempts)
+            ? "OpenAI POST /v1/responses" : v.shortName + " API";
           const retry = r.attempts === 2 ? "，第二次尝试接通" : "";
           const auth =
             r.providerStatus === 401 ? "这是匿名请求的预期响应。" : "";
@@ -464,7 +524,7 @@ export function mountSettings(container, { section } = {}) {
     request("ai/settings")
       .then((r) => {
         cfg = r;
-        provider = requested || r.provider || provider;
+        provider = requested || (Object.hasOwn(providers, r.provider) ? r.provider : provider);
         paint();
       })
       .catch((e) => paint(aiErrorText(e)));

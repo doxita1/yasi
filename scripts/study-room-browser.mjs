@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { reviewShot } from "./wave22-review-shots.mjs";
 
 async function verifyCoach(page, base) {
   const settings = { provider: "openai", providers: { openai: {
     configured: false, model: "gpt-6-luna", deepModel: "my-deep-model",
     reasoningEffort: "medium", fastMode: true,
+  }, deepseek: {
+    configured: false, model: "deepseek-chat", deepModel: "deepseek-reasoner",
+    reasoningEffort: "auto", fastMode: false,
   } } };
   const savedSettings = [];
   const requests = [];
@@ -11,6 +15,7 @@ async function verifyCoach(page, base) {
     if (route.request().method() === "PUT") {
       const data = route.request().postDataJSON();
       savedSettings.push(data);
+      settings.provider = data.provider;
       settings.depth = data.depth;
       Object.assign(settings.providers[data.provider], {
         reasoningEffort: data.reasoningEffort, fastMode: data.fastMode,
@@ -20,12 +25,13 @@ async function verifyCoach(page, base) {
   });
   await page.route("**/api/ai", (route) => {
     const data = route.request().postDataJSON();
+    const config = settings.providers[data.provider];
     requests.push(data);
     return route.fulfill({ json: {
       text: data.task === "conversation"
         ? JSON.stringify({ reply: "How did you do that?", hint: "We cut the wait in half." })
         : JSON.stringify({ sections: [{ title: "主句", quote: "The survey found a change.", text: "found 是主句谓语。" }] }),
-      provider: data.provider, model: data.depth === "deep" ? "my-deep-model" : "gpt-6-luna",
+      provider: data.provider, model: data.depth === "deep" ? config.deepModel : config.model,
       reasoningEffort: data.reasoningEffort, fastMode: data.fastMode, serviceTier: data.fastMode ? "priority" : null,
     } });
   });
@@ -36,6 +42,7 @@ async function verifyCoach(page, base) {
     const input = page.locator("[data-coach-input]");
     const bar = page.locator("[data-coach-quick]");
     const depth = bar.getByLabel("模型档位");
+    const provider = bar.locator("[data-coach-provider]");
     const effort = bar.getByLabel("推理强度");
     const fast = bar.getByRole("switch", { name: "Fast 极速" });
     const sync = bar.getByLabel("存为默认");
@@ -43,6 +50,7 @@ async function verifyCoach(page, base) {
     const localLink = bar.getByRole("link", { name: /OpenAI 未配置.*本地分析可用/ });
     await localLink.waitFor();
     assert.equal(await localLink.getAttribute("href"), "#/settings/ai");
+    assert.deepEqual(await provider.locator("option").evaluateAll(nodes => nodes.map(node => node.value)), ["openai"]);
     assert.equal(await depth.inputValue(), "daily");
     assert.equal(await effort.inputValue(), "medium");
     assert.ok(await fast.isChecked());
@@ -74,6 +82,7 @@ async function verifyCoach(page, base) {
     await page.locator("[data-coach-result] a").first().waitFor();
     assert.equal(requests.length, 0);
     settings.providers.openai.configured = true;
+    settings.providers.deepseek.configured = true;
     await page.reload();
     await bar.getByRole("link", { name: /OpenAI 已配置/ }).waitFor();
     await depth.selectOption("deep");
@@ -123,12 +132,34 @@ async function verifyCoach(page, base) {
     await run.click();
     await page.locator("[data-coach-result]").getByText(/my-deep-model.*high.*Fast 优先通道/).waitFor();
 
+    assert.deepEqual(await provider.locator("option").evaluateAll(nodes => nodes.map(node => node.value)), ["openai", "deepseek"]);
+    await provider.selectOption("deepseek");
+    assert.equal(await bar.locator("[data-coach-model]").innerText(), "deepseek-reasoner");
+    assert.equal(await effort.inputValue(), "auto");
+    assert.deepEqual(await effort.locator("option").evaluateAll(nodes => nodes.map(node => node.value)), ["auto"]);
+    assert.equal(await fast.isChecked(), false);
+    await run.click();
+    await page.locator("[data-coach-result]").getByText(/DeepSeek 私教反馈/).waitFor();
+    assert.equal(requests.at(-1).provider, "deepseek");
+    assert.equal(savedSettings.length, 1);
+    await sync.check();
+    await bar.getByRole("button", { name: "应用" }).click();
+    await bar.getByRole("status").filter({ hasText: "已保存默认偏好" }).waitFor();
+    assert.deepEqual(savedSettings.at(-1), {provider: "deepseek", depth: "deep", reasoningEffort: "auto", fastMode: false});
+    await page.reload();
+    await bar.getByRole("link", { name: /DeepSeek 已配置/ }).waitFor();
+    assert.equal(await provider.inputValue(), "deepseek");
+    await page.evaluate(async () => (await import("/theme.js")).setAppearance({ theme: "paper", density: "normal" }));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await reviewShot(page, "coach-multi-provider-paper.png");
+
     await page.setViewportSize({ width: 390, height: 844 });
     for (const theme of ["paper", "mint", "night"]) {
       await page.evaluate(async theme => (await import("/theme.js")).setAppearance({ theme }), theme);
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), theme + " 工坊页面溢出");
-      for (const control of [depth, effort, fast, sync, bar.getByRole("button", { name: "应用" })]) {
+      for (const control of [provider, depth, effort, fast, sync, bar.getByRole("button", { name: "应用" })]) {
         const rect = await control.boundingBox();
         assert.ok(rect && rect.width > 0 && rect.x >= 0 && rect.x + rect.width <= 390, theme + " 工坊控件超出屏幕");
       }

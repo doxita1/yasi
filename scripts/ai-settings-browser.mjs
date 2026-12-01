@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { AI_MODEL_OPTIONS, AI_PROVIDER_GROUPS, AI_PROVIDER_ORDER } from "../public/ai-model-options.js";
+import { reviewShot } from "./wave22-review-shots.mjs";
 
 // The main smoke suite supplies its isolated local preview and browser context.
 export async function verifyAiSettings(page, base) {
@@ -8,6 +10,10 @@ export async function verifyAiSettings(page, base) {
   const settings = {
     provider: "ark",
     providers: {
+      ...Object.fromEntries(AI_PROVIDER_ORDER.map(id => [id, {
+        configured: false, model: AI_MODEL_OPTIONS[id].presets.daily[0],
+        deepModel: AI_MODEL_OPTIONS[id].presets.deep[0], baseUrl: "",
+      }])),
       ark: {
         configured: false,
         model: "ark-fixture",
@@ -51,8 +57,12 @@ export async function verifyAiSettings(page, base) {
       body = settings;
     if (path === "/api/ai/network") {
       assert.equal(req.method(), "POST");
-      assert.equal(req.postData(), null);
-      body = probeResults.shift();
+      if (req.postData() === null) {
+        body = probeResults.shift();
+      } else {
+        assert.deepEqual(req.postDataJSON(), { provider: "gemini" });
+        body = { reachable: true, provider: "gemini", providerStatus: 403, attempts: 1 };
+      }
       assert.ok(body, "unexpected extra network probe");
       status = body.error ? 502 : 200;
     } else if (req.method() !== "GET") {
@@ -62,6 +72,7 @@ export async function verifyAiSettings(page, base) {
       if (path === "/api/ai/settings") {
         settings.provider = provider;
         settings.providers[provider] = {
+          baseUrl: data.baseUrl || "",
           model: data.model,
           deepModel: data.deepModel,
           reasoningEffort: data.reasoningEffort,
@@ -232,6 +243,80 @@ export async function verifyAiSettings(page, base) {
     await aiForm.locator("[data-action=test]").click();
     await output.filter({ hasText: "纠错测试成功" }).waitFor();
     assert.match(await output.innerText(), /doubao-seed-2-0-lite.*推理强度 high（所选 max）.*Fast 未启用/);
+
+    const providerSelect = aiForm.locator("[name=provider]");
+    const baseUrl = aiForm.locator("[name=baseUrl]");
+    const groups = await providerSelect.locator("optgroup").evaluateAll(nodes => nodes.map(node => node.label));
+    assert.deepEqual(groups, Object.values(AI_PROVIDER_GROUPS));
+    assert.deepEqual(await providerSelect.locator("option").evaluateAll(nodes => nodes.map(node => node.value)), AI_PROVIDER_ORDER);
+    for (const id of AI_PROVIDER_ORDER) {
+      await providerSelect.selectOption(id);
+      const catalog = AI_MODEL_OPTIONS[id];
+      for (const [selector, presets] of [[modelPreset, catalog.presets.daily], [deepPreset, catalog.presets.deep]]) {
+        assert.deepEqual(await selector.locator("option").evaluateAll(nodes => nodes.map(node => node.value)), [...presets, "custom"]);
+      }
+      assert.equal(await baseUrl.isVisible(), id === "custom");
+      assert.equal(await aiForm.locator("[data-action=network]").isVisible(), id !== "custom");
+      if (catalog.guide) assert.ok(await aiForm.locator('a[href="' + catalog.guide + '"]').isVisible());
+    }
+    for (const [prefix, target] of [
+      ["sk-ant-", "anthropic"], ["AIza", "gemini"], ["xai-", "xai"], ["gsk_", "groq"], ["sk-or-v1-", "openrouter"],
+    ]) {
+      await providerSelect.selectOption("ark");
+      const key = prefix + "fictional-paste";
+      await field.fill(key);
+      await aiForm.locator("[data-key-switch]").click();
+      assert.equal(await providerSelect.inputValue(), target);
+      assert.equal(await field.inputValue(), key);
+      await aiForm.getByRole("button", { name: "保存 AI 配置" }).click();
+      await output.filter({ hasText: "已保存" }).waitFor();
+      assert.ok(await aiForm.locator('[data-configured-provider="' + target + '"]').isVisible());
+    }
+    await providerSelect.selectOption("gemini");
+    await aiForm.locator("[data-action=network]").click();
+    await output.filter({ hasText: "网络可达" }).waitFor();
+    await aiForm.locator(".aiAdvancedUrl summary").click();
+    await baseUrl.fill("https://region.example/v1beta");
+    assert.match(await aiForm.locator("[data-ai-endpoint]").innerText(), /region\.example\/v1beta\/models\/gemini-4-neon:generateContent/);
+    await aiForm.locator('[data-configured-provider="openai"]').click();
+    assert.equal(await providerSelect.inputValue(), "openai");
+    await modelPreset.selectOption("gpt-6-luna");
+    await deepPreset.selectOption("gpt-6.2-sol");
+    await effort.selectOption("auto");
+    await aiForm.locator(".aiProviderGuide summary").click();
+    assert.match(await aiForm.locator(".aiProviderGuide").innerText(), /:free/);
+    await page.evaluate(async () => (await import("/theme.js")).setAppearance({theme: "paper"}));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await reviewShot(page, "settings-ai-providers-paper.png", { fullPage: true });
+    await providerSelect.selectOption("custom");
+    assert.ok(await baseUrl.evaluate(node => node.required));
+    const gateway = "https://your-gateway.example.com/v1";
+    await baseUrl.fill(gateway + "/responses");
+    assert.match(await aiForm.locator("[data-ai-protocol]").innerText(), /OpenAI Responses/);
+    await baseUrl.fill(gateway);
+    assert.equal(await aiForm.locator("[data-ai-endpoint]").innerText(), gateway + "/chat/completions");
+    await modelPreset.selectOption("custom");
+    await aiForm.locator("[name=model]").fill("meta-llama/llama-3.3-70b-instruct:free");
+    await field.fill("fictional-custom-key");
+    await aiForm.getByRole("button", { name: "保存 AI 配置" }).click();
+    await output.filter({ hasText: "已保存" }).waitFor();
+    await page.reload();
+    await aiForm.locator('fieldset:not(:disabled)').waitFor();
+    assert.equal(await providerSelect.inputValue(), "custom");
+    assert.equal(await baseUrl.inputValue(), gateway);
+    assert.equal(await field.inputValue(), "");
+    assert.equal(await aiForm.locator("[name=model]").inputValue(), "meta-llama/llama-3.3-70b-instruct:free");
+    await page.evaluate(async () => (await import("/theme.js")).setAppearance({theme: "night"}));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await reviewShot(page, "settings-ai-custom-night.png", { fullPage: true });
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const theme of ["paper", "mint", "night"]) {
+      await page.evaluate(async theme => (await import("/theme.js")).setAppearance({theme}), theme);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), theme + " custom endpoint overflow");
+    }
+    await page.evaluate(async theme => (await import("/theme.js")).setAppearance({theme}), previousTheme);
+    if (previousViewport) await page.setViewportSize(previousViewport);
   } finally {
     await page.unroute(pattern);
   }

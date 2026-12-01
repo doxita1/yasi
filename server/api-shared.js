@@ -43,14 +43,17 @@ async function bytesLimited(request, max) {
   }
   return bytes;
 }
-async function body(request) {
+async function body(request, { allowEmpty = false } = {}) {
+  // A POST can have a zero-byte stream even when request.body is present.
+  const optionalBytes = allowEmpty ? await bytesLimited(request, 128 * 1024) : null;
+  if (allowEmpty && optionalBytes.length === 0) return {};
   if (
     request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
     "application/json"
   )
     fail(415, "json_required");
   let data;
-  const bytes = await bytesLimited(request, 128 * 1024);
+  const bytes = optionalBytes ?? await bytesLimited(request, 128 * 1024);
   try {
     data = JSON.parse(new TextDecoder().decode(bytes));
   } catch {

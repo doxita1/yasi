@@ -49,6 +49,7 @@ CREATE TABLE ai_config (
   secret TEXT,
   reasoning_effort TEXT NOT NULL DEFAULT 'auto',
   fast_mode INTEGER NOT NULL DEFAULT 0,
+  base_url TEXT,
   PRIMARY KEY (owner, provider),
   CONSTRAINT ai_config_reasoning_effort_check CHECK (reasoning_effort IN ('auto', 'low', 'medium', 'high', 'xhigh', 'max')),
   CONSTRAINT ai_config_fast_mode_check CHECK (fast_mode IN (0, 1))

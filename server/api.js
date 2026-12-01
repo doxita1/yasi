@@ -2,19 +2,7 @@ import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, req
 import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
 import { accountResponse, handleAccountApi, resolveAccountContext } from "./accounts.js";
 import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
-
-// The hosted Sites gateway establishes the identity header. Never forward client-supplied
-// identity headers to this worker from a public proxy or an unauthenticated local preview.
-const providerConfig = {
-  ark: {
-    ...AI_MODEL_OPTIONS.ark,
-    url: "https://ark.cn-beijing.volces.com/api/v3/responses",
-  },
-  openai: {
-    ...AI_MODEL_OPTIONS.openai,
-    url: "https://api.openai.com/v1/responses",
-  },
-};
+import { callAIProvider, checkProviderNetwork, validateBaseUrl, validateModelId, validateProviderKey } from "./ai-providers.js";
 
 const instructions = {
   reading:
@@ -56,12 +44,11 @@ function verifyOrigin(request, url) {
     fail(403, "cross_origin");
 }
 function selectProvider(name) {
-  if (typeof name !== "string" || !Object.hasOwn(providerConfig, name))
+  if (typeof name !== "string" || !Object.hasOwn(AI_MODEL_OPTIONS, name))
     fail(400, "unknown_provider");
   return name;
 }
 const modelDepths = ["daily", "deep"];
-const modelIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/;
 function validateDepth(depth) {
   if (depth !== undefined && !modelDepths.includes(depth)) fail(400, "invalid_depth");
 }
@@ -86,16 +73,17 @@ async function settings(db, user) {
   const [preferences, selected] = await Promise.all([
     rows(
       db,
-      "SELECT provider, model, deep_model, reasoning_effort, fast_mode, (secret IS NOT NULL) AS configured FROM ai_config WHERE owner = ?",
+      "SELECT provider, model, deep_model, reasoning_effort, fast_mode, base_url, (secret IS NOT NULL) AS configured FROM ai_config WHERE owner = ?",
       user,
     ),
     accountModelSelection(db, user),
   ]);
   const providers = Object.fromEntries(
-    Object.entries(providerConfig).map(([name, defaults]) => [
+    Object.entries(AI_MODEL_OPTIONS).map(([name, defaults]) => [
       name,
       {
         configured: false,
+        baseUrl: "",
         model: defaults.presets.daily[0],
         deepModel: defaults.presets.deep[0],
         reasoningEffort: "auto",
@@ -115,6 +103,7 @@ async function settings(db, user) {
         reasoningEffort: pref.reasoning_effort,
         fastMode: !!pref.fast_mode,
         configured: !!pref.configured,
+        baseUrl: pref.base_url || "",
       };
   }
   return { ...selected, providers };
@@ -367,10 +356,11 @@ function validateProfile(value) {
       fail(400, "invalid_focus_skills");
   }
 }
-function profileUpdate(db, user, value, patch = value) {
+function profileUpdate(db, user, value, patch = value, afterWrite = false) {
   // Older clients write smaller profiles. Merge only the fields edited on this device.
+  const source = afterWrite ? "SELECT ?,'profile',? WHERE changes() > 0" : "VALUES(?,'profile',?)";
   return stmt(db,
-    "INSERT INTO progress(owner,k,value) VALUES(?,'profile',?) ON CONFLICT(owner,k) DO UPDATE SET value=json_patch(progress.value,?)",
+    `INSERT INTO progress(owner,k,value) ${source} ON CONFLICT(owner,k) DO UPDATE SET value=json_patch(progress.value,?)`,
     user, JSON.stringify(value), JSON.stringify(patch),
   );
 }
@@ -490,242 +480,72 @@ async function updateSettings(request, env, user) {
   const provider = selectProvider(data.provider);
   validateModelOptions(data);
   for (const model of [data.model, data.deepModel]) {
-    if (
-      model !== undefined &&
-      (typeof model !== "string" ||
-        !modelIdPattern.test(model))
-    )
-      fail(400, "invalid_model");
+    if (model !== undefined) validateModelId(provider, model);
   }
   const updateKey =
     data.clearKey === true || (data.apiKey !== undefined && data.apiKey !== "");
   let secret = null;
+  let baseUrl = data.baseUrl;
+  let expectedBaseUrl = null;
   if (updateKey && data.clearKey !== true) {
     validateProviderKey(provider, data.apiKey);
-    secret = await seal(env, user, provider, data.apiKey);
+    if (provider === "custom" && baseUrl === undefined) {
+      const saved = await one(env.DB, "SELECT base_url FROM ai_config WHERE owner=? AND provider=?", user, provider);
+      baseUrl = saved?.base_url ?? "";
+      expectedBaseUrl = baseUrl;
+    }
   }
+  if (baseUrl !== undefined) {
+    baseUrl = await validateBaseUrl(env, baseUrl, provider);
+    if (provider === "custom" && !baseUrl && data.clearKey !== true) fail(400, "invalid_base_url");
+  }
+  if (updateKey && data.clearKey !== true) secret = await seal(env, user, provider, data.apiKey);
   const fastMode = data.fastMode === undefined ? null : Number(data.fastMode);
   const changes = [
     stmt(
       env.DB,
-      `INSERT INTO ai_config(owner,provider,model,deep_model,secret,reasoning_effort,fast_mode)
-       VALUES(?1,?2,COALESCE(?3,?4),?5,?6,COALESCE(?7,'auto'),COALESCE(?8,0))
+      `INSERT INTO ai_config(owner,provider,model,deep_model,secret,reasoning_effort,fast_mode,base_url)
+       SELECT ?1,?2,COALESCE(?3,?4),?5,?6,COALESCE(?7,'auto'),COALESCE(?8,0),?10
+       WHERE ?12 IS NULL OR EXISTS (SELECT 1 FROM ai_config WHERE owner=?1 AND provider=?2 AND base_url=?12)
        ON CONFLICT(owner,provider) DO UPDATE SET
          model=COALESCE(?3,ai_config.model),
          deep_model=COALESCE(?5,ai_config.deep_model),
          secret=CASE WHEN ?9 THEN excluded.secret ELSE ai_config.secret END,
          reasoning_effort=COALESCE(?7,ai_config.reasoning_effort),
-         fast_mode=COALESCE(?8,ai_config.fast_mode)`,
+         fast_mode=COALESCE(?8,ai_config.fast_mode),
+         base_url=CASE WHEN ?11 THEN excluded.base_url ELSE ai_config.base_url END`,
       user,
       provider,
       data.model ?? null,
-      providerConfig[provider].presets.daily[0],
+      AI_MODEL_OPTIONS[provider].presets.daily[0],
       data.deepModel || null,
       secret,
       data.reasoningEffort ?? null,
       fastMode,
       Number(updateKey),
+      baseUrl || null,
+      Number(data.baseUrl !== undefined),
+      expectedBaseUrl,
     ),
     stmt(
       env.DB,
-      "INSERT INTO ai_selection(owner,provider) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET provider=excluded.provider",
+      // A concurrent edit to the custom URL invalidates the key rotation. Skip
+      // its provider and depth changes as well, within the same SQLite batch.
+      "INSERT INTO ai_selection(owner,provider) SELECT ?,? WHERE changes() > 0 ON CONFLICT(owner) DO UPDATE SET provider=excluded.provider",
       user,
       provider,
     ),
   ];
-  if (data.depth !== undefined)
-    changes.push(profileUpdate(env.DB, user, { coachDepth: data.depth }));
-  await env.DB.batch(changes);
+  if (data.depth !== undefined) {
+    const patch = { coachDepth: data.depth };
+    changes.push(profileUpdate(env.DB, user, patch, patch, true));
+  }
+  const [write] = await env.DB.batch(changes);
+  if ((write.meta?.changes ?? write.changes) === 0) fail(409, "provider_settings_changed");
   return json(await settings(env.DB, user));
 }
-function validateProviderKey(provider, key) {
-  if (
-    typeof key !== "string" ||
-    !/^[!-~]{5,4096}$/.test(key) ||
-    /[\\'"`]/.test(key)
-  )
-    fail(400, "invalid_api_key");
-  if (provider === "ark" && /^sk-(?:proj|svcacct)-/.test(key))
-    fail(400, "provider_key_mismatch");
-}
-
-function rejectProvider(status, error, provider, model, details = {}) {
-  // Upstream errors can echo credentials. Only use them to select our own diagnostics.
-  const signature = [error?.code, error?.type]
-    .filter((part) => typeof part === "string")
-    .join(" ")
-    .toLowerCase();
-  if (status === 400) {
-    const parameters = [error?.param, signature, error?.message, error]
-      .filter((part) => typeof part === "string").join(" ");
-    const info = { providerStatus: status, provider, model, ...details };
-    if (error?.param === "reasoning" || /reasoning[\W_]*effort|['"]reasoning['"]/i.test(parameters))
-      fail(502, "upstream_reasoning_effort", {
-        ...info, message: "当前模型拒绝了推理强度参数。请将推理强度切回自动（auto）后重试。",
-      });
-    if (/service[\s_-]*tier/i.test(parameters))
-      fail(502, "upstream_service_tier", {
-        ...info, message: "当前模型或账号不支持此服务档位。请关闭 Fast 极速通道后重试。",
-      });
-  }
-  let code;
-  if (
-    /unsupported_country|country.*not_supported|region.*not_supported/.test(
-      signature,
-    )
-  )
-    code = "upstream_region";
-  else if (
-    /insufficient_quota|billing_hard_limit|insufficient_balance|accountoverdue/.test(
-      signature,
-    )
-  )
-    code = "upstream_quota";
-  else if (
-    /model_not_found|modelnotopen|invalidendpointormodel|modelnotfound|endpointnotfound|model.*(access|permission|not_available)/.test(
-      signature,
-    ) ||
-    status === 404
-  )
-    code = "upstream_model";
-  else if (
-    status === 401 ||
-    /invalid_api_key|authenticationerror/.test(signature)
-  )
-    code = "upstream_auth";
-  else if (status === 403) code = "upstream_permission";
-  else if (status === 429) code = "upstream_limit";
-  else if ([400, 422].includes(status)) code = "upstream_request";
-  else if (status === 408 || status === 504) code = "upstream_timeout";
-  else if (status >= 500) code = "upstream_service";
-  else code = "provider_rejected";
-  fail(502, code, { providerStatus: status, provider, model, ...details });
-}
-function transportFailure(error, stage, details) {
-  const codes = [
-    error,
-    error?.cause,
-    ...(Array.isArray(error?.cause?.errors) ? error.cause.errors : []),
-  ]
-    .filter(Boolean)
-    .flatMap((item) => [item.name, item.code])
-    .filter((item) => typeof item === "string");
-  let reason = "network";
-  if (
-    codes.some((code) =>
-      /^(TimeoutError|AbortError|ETIMEDOUT|UND_ERR_(CONNECT|HEADERS|BODY)_TIMEOUT)$/.test(
-        code,
-      ),
-    )
-  )
-    reason = "timeout";
-  else if (
-    codes.some((code) => /^(ECONNRESET|EPIPE|UND_ERR_SOCKET)$/.test(code))
-  )
-    reason = "connection_reset";
-  else if (codes.some((code) => /^(ENOTFOUND|EAI_AGAIN)$/.test(code)))
-    reason = "dns";
-  else if (
-    codes.some((code) =>
-      /^(ERR_TLS_|ERR_SSL_|CERT_|UNABLE_TO_VERIFY_|UNABLE_TO_GET_ISSUER|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT)/.test(
-        code,
-      ),
-    )
-  )
-    reason = "tls";
-  return new RequestError(
-    502,
-    reason === "timeout" ? "upstream_timeout" : "provider_unreachable",
-    { ...details, stage, reason },
-  );
-}
-async function postToProvider(url, headers, payload, timeoutMs, details) {
-  let request;
-  try {
-    request = new Request(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      redirect: "manual",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    throw transportFailure(error, "request_setup", details);
-  }
-  let response;
-  try {
-    response = await fetch(request);
-  } catch (error) {
-    throw transportFailure(error, "response_headers", details);
-  }
-  if (response.status >= 300 && response.status < 400) {
-    response.body?.cancel().catch(() => {});
-    fail(502, "upstream_redirect", {
-      ...details,
-      providerStatus: response.status,
-      stage: "response_headers",
-      reason: "redirect",
-    });
-  }
-  let text;
-  try {
-    text = await response.text();
-  } catch (error) {
-    throw transportFailure(error, "response_body", {
-      ...details,
-      providerStatus: response.status,
-    });
-  }
-  let content = null;
-  try {
-    content = JSON.parse(text);
-  } catch {
-    // Non-JSON gateway responses are classified by the caller using the HTTP status.
-  }
-  return { response, content, plainError: response.status === 400 && !content ? text : undefined };
-}
-export async function checkOpenAINetwork() {
-  const provider = "openai";
-  for (let attempts = 1; attempts <= 2; attempts++) {
-    let result;
-    try {
-      result = await postToProvider(
-        providerConfig.openai.url,
-        { Accept: "application/json", "Content-Type": "application/json" },
-        {},
-        6000,
-        { provider, attempts },
-      );
-    } catch (error) {
-      if (
-        attempts === 1 &&
-        error.details?.stage !== "request_setup" &&
-        ["upstream_timeout", "provider_unreachable"].includes(error.message)
-      )
-        continue;
-      throw error;
-    }
-    const { response, content } = result;
-    const details = { provider, providerStatus: response.status, attempts };
-    if (
-      /unsupported_country|country.*not_supported|region.*not_supported/i.test(
-        content?.error?.code || "",
-      )
-    )
-      fail(502, "upstream_region", details);
-    if (
-      response.status === 401 &&
-      content?.error &&
-      typeof content.error === "object"
-    )
-      return json({ reachable: true, ...details });
-    if (!content?.error || response.status === 403 || response.ok)
-      fail(502, "probe_gateway", details);
-    rejectProvider(response.status, content.error, provider, undefined, {
-      attempts,
-    });
-  }
-}
+// Kept for the local preview's credential-free diagnostic command.
+export const checkOpenAINetwork = () => checkProviderNetwork();
 async function coach(request, env, user, path) {
   const testing = path === "/api/ai/test";
   const data = await body(request);
@@ -751,21 +571,18 @@ async function coach(request, env, user, path) {
   const depth = data.depth ?? selected?.depth ?? "daily";
   const stored = await one(
     env.DB,
-    "SELECT model,deep_model,secret,reasoning_effort,fast_mode FROM ai_config WHERE owner=? AND provider=?",
+    "SELECT model,deep_model,secret,reasoning_effort,fast_mode,base_url FROM ai_config WHERE owner=? AND provider=?",
     user,
     provider,
   );
+  if (provider === "custom" && !stored?.base_url) fail(409, "base_url_required");
   if (!stored?.secret) fail(409, "provider_not_configured");
   const apiKey = await unseal(env, user, provider, stored.secret);
-  validateProviderKey(provider, apiKey);
-  const config = providerConfig[provider];
+  const config = AI_MODEL_OPTIONS[provider];
   const model =
     depth === "deep"
       ? stored.deep_model || config.presets.deep[0]
       : stored.model;
-  const requestedEffort = data.reasoningEffort ?? stored.reasoning_effort;
-  const reasoningEffort = config.reasoningEfforts.includes(requestedEffort) ? requestedEffort : "high";
-  const fastMode = data.fastMode ?? Boolean(stored.fast_mode);
   const instruction = path === "/api/ai" && task === "conversation"
     ? "按练习背景给出的场景和角色陪练。延续此前对话，根据学习者最新一句的具体内容，用简短自然的英文回应并追问。只返回 JSON 对象，reply 是这一轮角色的英文回应，hint 是保留学习者本意的地道英文改说。"
     : instructions[task];
@@ -783,62 +600,12 @@ async function coach(request, env, user, path) {
       content: "练习背景或此前对话：\n" + context,
     });
   messages.push({ role: "user", content: input });
-  const { response, content: result, plainError } = await postToProvider(
-    config.url,
-    {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + apiKey,
-    },
-    {
-      model,
-      input: messages,
-      store: false,
-      max_output_tokens: testing ? 1800 : 3500,
-      ...(reasoningEffort === "auto" ? {} : { reasoning: { effort: reasoningEffort } }),
-      ...(config.supportsFastMode && fastMode ? { service_tier: "priority" } : {}),
-    },
-    55000,
-    { provider, model },
-  );
-  if (!response.ok)
-    rejectProvider(response.status, result?.error ?? result ?? plainError, provider, model);
-  if (!result || typeof result !== "object")
-    fail(502, "invalid_provider_response", {
-      provider,
-      model,
-      providerStatus: response.status,
-      stage: "response_body",
-    });
-  const text =
-    result?.output_text?.trim?.() ||
-    (Array.isArray(result?.output) ? result.output : [])
-      .filter((item) => item.type === "message" && item.role === "assistant")
-      .flatMap((item) => (Array.isArray(item.content) ? item.content : []))
-      .filter(
-        (part) => part.type === "output_text" && typeof part.text === "string",
-      )
-      .map((part) => part.text)
-      .join("\n")
-      .trim();
-  if (result?.status === "failed")
-    rejectProvider(response.status, result.error, provider, model);
-  if (!text) fail(502, "empty_provider_response", { provider, model });
-  if (
-    testing &&
-    !(
-      /\bshe\s+goes\s+to\s+work\b/i.test(text.replace(/[*_`]/g, "")) &&
-      /[\u3400-\u9fff]/u.test(text)
-    )
-  )
-    fail(502, "unexpected_test_response", { provider, model });
-  const serviceTier = config.supportsFastMode &&
-    ["auto", "default", "priority", "flex", "scale", "ultrafast"].includes(result.service_tier)
-    ? result.service_tier : null;
-  // Keep the requested model ID for existing clients. A provider may resolve
-  // an alias or an Ark endpoint to a more specific model version.
-  const servedModel = typeof result.model === "string" && result.model !== model &&
-    modelIdPattern.test(result.model) && !result.model.includes(apiKey) ? result.model : undefined;
-  return json({ text, provider, model, servedModel, reasoningEffort, fastMode, serviceTier });
+  return json(await callAIProvider(env, {
+    provider, model, apiKey, baseUrl: stored.base_url, messages, testing,
+    reasoningEffort: data.reasoningEffort ?? stored.reasoning_effort,
+    fastMode: data.fastMode ?? Boolean(stored.fast_mode),
+    origin: request.headers.get("origin") || undefined,
+  }));
 }
 async function recording(request, env, user, id) {
   if (!env.BUCKET) fail(503, "audio_storage_unavailable");
@@ -912,13 +679,14 @@ export async function handleApi(request, env) {
     const url = new URL(request.url);
     const path = url.pathname,
       method = request.method;
+    // The Sites gateway supplies identity. Public proxies and previews must strip client-supplied identity headers.
     const hostUser = request.headers.get("oai-authenticated-user-id");
     if (path === "/api/health") {
       requireMethod(method, ["GET"]);
       if (!env.DB || !env.BUCKET || !env.AI_VAULT_KEY)
         fail(503, "service_unavailable");
       await Promise.all([
-        rows(env.DB, "SELECT model,deep_model,reasoning_effort,fast_mode FROM ai_config LIMIT 0"),
+        rows(env.DB, "SELECT model,deep_model,reasoning_effort,fast_mode,base_url FROM ai_config LIMIT 0"),
         rows(env.DB, "SELECT account_id FROM local_accounts LIMIT 0"),
         rows(env.DB, "SELECT token_hash FROM account_sessions LIMIT 0"),
         rows(env.DB, "SELECT owner FROM account_profiles LIMIT 0"),
@@ -954,7 +722,9 @@ export async function handleApi(request, env) {
     }
     if (path === "/api/ai/network") {
       requireMethod(method, ["POST"]);
-      return await checkOpenAINetwork();
+      const data = await body(request, { allowEmpty: true });
+      const provider = selectProvider(data.provider === undefined ? "openai" : data.provider);
+      return await checkProviderNetwork(env, provider);
     }
     if (path === "/api/ai/settings") {
       requireMethod(method, ["GET", "PUT"]);

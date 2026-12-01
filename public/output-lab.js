@@ -1,5 +1,6 @@
 import { renderStudyLinks } from "./study-links.js";
 import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
+import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
 import { esc } from "./icons.js";
 import {
   getState,
@@ -550,7 +551,7 @@ export function mountOutputLab(
           "</div><small>" +
           (data.local
             ? '按本次文本的语言特征估算练习指标。<a class="miniAction" href="#/settings">配置 AI 教练 →</a>'
-            : esc(data.provider || "") + " · " + esc(data.model || "")) +
+            : esc(AI_MODEL_OPTIONS[data.provider]?.shortName || data.provider || "") + " · " + esc(data.model || "")) +
           "</small></section>"
       : "";
   }

@@ -1,7 +1,11 @@
 import { esc } from "./icons.js";
+import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
 
 const messages = {
   invalid_model: "请使用该服务商控制台给出的完整模型 ID。",
+  invalid_base_url: "请输入可从公网访问的 HTTPS 接口地址，并检查域名。",
+  base_url_required: "请先在 AI 设置中填写并保存此网关的公网 HTTPS 接口地址。",
+  provider_settings_changed: "另一台设备刚刚修改了接口地址。请刷新并核对当前地址，再保存密钥。",
   invalid_depth: "请选择日常或深度模型。",
   invalid_reasoning_effort: "请选择列表中的推理强度。",
   invalid_fast_mode: "Fast 极速通道需设为开启或关闭。",
@@ -20,7 +24,7 @@ const messages = {
   upstream_auth:
     "服务商拒绝了该密钥。请在相应项目内检查密钥是否有效、是否已撤销，然后重新保存。",
   upstream_permission:
-    "服务商拒绝当前项目执行此请求。请检查该密钥的 Responses 写入权限和项目的模型权限。",
+    "服务商拒绝当前项目执行此请求。请检查该密钥的接口调用权限和项目的模型权限。",
   upstream_region:
     "服务商不支持本次请求所在的服务地区，请核对服务商的地区可用性。",
   upstream_quota:
@@ -29,14 +33,14 @@ const messages = {
     "服务商返回 429 频率或用量限制。请稍后重试，并检查项目的速率限制及用量。",
   upstream_model:
     "该模型 ID 不存在或当前项目未获访问权。请填写项目可用的模型 ID 后测试该档模型。",
-  upstream_request: "服务商拒绝了请求参数。请确认所选模型支持 Responses 接口。",
+  upstream_request: "服务商拒绝了请求参数。请确认模型、接口协议与所选推理强度兼容。",
   upstream_reasoning_effort: "此模型不支持所选推理强度。请切回自动（auto）后重试，或选择其他模型。",
   upstream_service_tier: "此模型或账号不支持所选服务通道。请关闭 Fast 极速通道后重试。",
   upstream_service: "服务商暂时无法处理请求，请稍后重试。",
   provider_unreachable: "学习室服务端与服务商的连接中断。",
   upstream_redirect: "服务商接口返回了跳转，学习室已停止请求。",
   probe_gateway:
-    "收到网关或非 API 响应，尚未确认学习室服务端能访问 OpenAI API。",
+    "收到网关或非 API 响应，尚未确认学习室服务端能访问官方接口。",
   upstream_timeout: "等待服务商响应超时。可稍后重试。",
   provider_rejected: "服务商未接受请求，请检查所选模型、项目权限及账单。",
   invalid_provider_response: "服务商返回的内容无法解析，请稍后重试。",
@@ -115,12 +119,7 @@ export function keyInputError(provider, key) {
 export async function aiResponse(response) {
   const body = await response.json().catch(() => null);
   if (response.ok && body) return body;
-  const label =
-    body?.provider === "openai"
-      ? "OpenAI"
-      : body?.provider === "ark"
-        ? "火山方舟"
-        : "";
+  const label = AI_MODEL_OPTIONS[body?.provider]?.shortName || "";
   const context = [
     label,
     body?.model,

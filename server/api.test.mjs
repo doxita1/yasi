@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { fixture } from "./test-fixture.mjs";
 import { seal, unseal } from "./api-shared.js";
+import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
 
 test("anonymous session, protected data, same-origin writes, account separation", async () => {
   const { call } = fixture();
@@ -269,12 +270,48 @@ test("0003 preserves legacy ciphertext, custom models and preferences on partial
   }
 });
 
+test("0005 rebuilds a populated 0004 database and preserves ciphertext and endpoints on reapplication", async () => {
+  const db = new DatabaseSync(":memory:");
+  const migrate = (name) => db.exec("BEGIN;\n" +
+    readFileSync(new URL("../drizzle/" + name + ".sql", import.meta.url), "utf8") + "\nCOMMIT;");
+  const vault = { AI_VAULT_KEY: Buffer.alloc(32, 7).toString("base64") };
+  const secret = await seal(vault, "alice", "openai", "wave22-fixture-key");
+  try {
+    for (const name of ["0000_learning", "0001_deep_model", "0002_notifications", "0003_ai_model_options", "0004_multi_accounts"])
+      migrate(name);
+    db.prepare("INSERT INTO ai_config(owner,provider,model,deep_model,secret,reasoning_effort,fast_mode) VALUES(?,?,?,?,?,?,?)")
+      .run("alice", "openai", "daily-id", "deep-id", secret, "xhigh", 1);
+    db.exec("INSERT INTO ai_config(owner,provider,model) VALUES ('alice','ark','ep-legacy'),('bob','openai','other-model')");
+    db.exec("INSERT INTO ai_selection VALUES ('alice','openai')");
+    const before = db.prepare("SELECT * FROM ai_config ORDER BY owner,provider").all();
+    for (const endpoint of [null, "https://gateway.example/v1"]) {
+      migrate("0005_ai_provider_base_url");
+      const after = db.prepare("SELECT * FROM ai_config ORDER BY owner,provider").all();
+      assert.deepEqual(after.map((row) => ({ ...row })), before.map((row) => ({
+        ...row, base_url: row.secret ? endpoint : null,
+      })));
+      assert.equal(await unseal(vault, "alice", "openai", after[1].secret), "wave22-fixture-key");
+      assert.equal(db.prepare("SELECT provider FROM ai_selection WHERE owner='alice'").get().provider, "openai");
+      db.exec("UPDATE ai_config SET base_url='https://gateway.example/v1' WHERE secret IS NOT NULL");
+    }
+    assert.throws(() => db.exec("UPDATE ai_config SET fast_mode=2"), /CHECK/);
+    assert.throws(() => db.exec("UPDATE ai_config SET reasoning_effort='invalid'"), /CHECK/);
+  } finally {
+    db.close();
+  }
+});
+
 test("settings list provider capabilities and preserve ciphertext and both old and new client preferences", async () => {
   const { call, sql } = fixture();
   const settings = await (await call("ai/settings")).json();
   assert.equal(settings.depth, null);
   const initial = settings.providers;
+  assert.deepEqual(Object.keys(initial), [
+    "openai", "anthropic", "gemini", "xai", "ark", "deepseek", "qwen",
+    "zhipu", "moonshot", "minimax", "siliconflow", "openrouter", "groq", "custom",
+  ]);
   for (const pref of Object.values(initial)) {
+    assert.equal(pref.baseUrl, "");
     assert.equal(pref.reasoningEffort, "auto");
     assert.equal(pref.fastMode, false);
     assert.equal(pref.model, pref.presets.daily[0]);
@@ -302,6 +339,129 @@ test("settings list provider capabilities and preserve ciphertext and both old a
   assert.equal(reset.reasoningEffort, "auto");
   assert.equal(reset.fastMode, false);
   assert.equal(getSecret(), ciphertext);
+});
+
+test("settings validate, retain and clear provider URLs independently for each account and model", async () => {
+  const { call, sql, env } = fixture();
+  env.AI_TRANSPORT = { resolve: async () => ["8.8.8.8"] };
+  const put = (provider, fields) => call("ai/settings", "PUT", { provider, ...fields });
+  const secret = () => sql.prepare("SELECT secret FROM ai_config WHERE provider='openrouter'").get().secret;
+  const baseUrl = "https://gateway.example/v1";
+  const response = await put("openrouter", { baseUrl, model: "openrouter/free", apiKey: "sk-or-v1-test-key" });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).providers.openrouter.baseUrl, baseUrl);
+  const encrypted = secret();
+  assert.equal((await (await put("openrouter", { deepModel: "meta-llama/model:free" })).json()).providers.openrouter.baseUrl, baseUrl);
+  assert.equal((await (await call("ai/settings", "GET", undefined, "bob")).json()).providers.openrouter.baseUrl, "");
+  for (const empty of [null, ""]) {
+    await put("openrouter", { baseUrl });
+    assert.equal((await (await put("openrouter", { baseUrl: empty })).json()).providers.openrouter.baseUrl, "");
+    assert.equal(secret(), encrypted);
+  }
+  for (const provider of ["openrouter", "siliconflow", "groq", "custom"]) {
+    assert.equal((await put(provider, { baseUrl, model: "deepseek-ai/DeepSeek-V4-Flash", deepModel: "openrouter/free" })).status, 200);
+    assert.deepEqual(await (await put(provider, { model: "model/../v2" })).json(), { error: "invalid_model" });
+  }
+  assert.deepEqual(await (await put("gemini", { deepModel: "namespace/model" })).json(), { error: "invalid_model" });
+  assert.equal((await put("custom", { baseUrl: null, clearKey: true })).status, 200);
+  const missing = await put("custom", { apiKey: "custom-test-credential" });
+  assert.equal(missing.status, 400);
+  assert.equal((await missing.json()).error, "invalid_base_url");
+  const unavailable = await call("ai/test", "POST", { provider: "custom" });
+  assert.equal(unavailable.status, 409);
+  assert.equal((await unavailable.json()).error, "base_url_required");
+  await put("custom", { baseUrl });
+  assert.equal((await (await put("custom", { apiKey: "custom-test-credential" })).json()).providers.custom.configured, true);
+  const invalid = await put("custom", { baseUrl: "http://localhost" });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error, "invalid_base_url");
+  assert.equal((await (await call("ai/settings")).json()).providers.custom.baseUrl, baseUrl);
+});
+
+test("rotating a custom key cannot overwrite another device's endpoint, selection or depth", async () => {
+  const { call, env, sql } = fixture();
+  const gateway = "https://old.example/v1", replacement = "https://new.example/v1";
+  env.AI_TRANSPORT = { resolve: async () => ["8.8.8.8"] };
+  await call("ai/settings", "PUT", { provider: "custom", baseUrl: gateway, apiKey: "existing-key" });
+  const readSecret = () => sql.prepare("SELECT secret FROM ai_config WHERE provider='custom'").get().secret;
+  const before = readSecret();
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  env.AI_TRANSPORT.resolve = async host => {
+    if (host === "old.example") {
+      started.resolve();
+      await resume.promise;
+    }
+    return ["8.8.8.8"];
+  };
+  const rotating = call("ai/settings", "PUT", { provider: "custom", apiKey: "replacement-key", depth: "deep" });
+  await started.promise;
+  try {
+    await call("ai/settings", "PUT", { provider: "custom", baseUrl: replacement });
+    await call("ai/settings", "PUT", { provider: "openai", depth: "daily" });
+  } finally {
+    resume.resolve();
+  }
+  const result = await rotating;
+  assert.equal(result.status, 409);
+  assert.deepEqual(await result.json(), { error: "provider_settings_changed" });
+  const settings = await (await call("ai/settings")).json();
+  assert.deepEqual([settings.provider, settings.depth, settings.providers.custom.baseUrl], ["openai", "daily", replacement]);
+  assert.equal(readSecret(), before);
+});
+
+test("the account-selected provider and deep model reach the native endpoint for all fourteen operators", async () => {
+  const { env, call } = fixture();
+  const text = "Useful feedback.";
+  const calls = [];
+  env.AI_TRANSPORT = {
+    resolve: async () => ["1.1.1.1"],
+    async fetch(request) {
+      calls.push(request);
+      if (request.headers.has("x-goog-api-key"))
+        return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+      if (request.headers.has("x-api-key"))
+        return Response.json({ content: [{ type: "text", text }] });
+      return Response.json(new URL(request.url).pathname.endsWith("/responses") ? { output_text: text } :
+        { choices: [{ message: { content: text } }] });
+    },
+  };
+  for (const [provider, info] of Object.entries(AI_MODEL_OPTIONS)) {
+    const apiKey = "fixture-account-key-" + provider;
+    const override = provider === "custom" ? { baseUrl: "https://gateway.example/v1" } : {};
+    const settings = await call("ai/settings", "PUT", { provider, depth: "deep", apiKey, ...override });
+    assert.equal(settings.status, 200, provider);
+    const result = await call("coach", "POST", { task: "writing", input: "Please review my draft." });
+    assert.equal(result.status, 200);
+    const model = info.presets.deep[0];
+    assert.deepEqual(await result.json(), { text, model, provider, reasoningEffort: "auto", fastMode: false, serviceTier: null });
+    const endpoint = provider === "gemini" ? info.defaultUrl + "/models/" + model + ":generateContent" :
+      provider === "custom" ? override.baseUrl + "/chat/completions" : info.defaultUrl;
+    assert.equal(calls.at(-1).url, endpoint);
+    assert.equal(calls.at(-1).headers.get("authorization") ??
+      calls.at(-1).headers.get("x-api-key") ?? calls.at(-1).headers.get("x-goog-api-key"),
+      ["gemini", "anthropic"].includes(provider) ? apiKey : "Bearer " + apiKey);
+  }
+  assert.equal(calls.length, 14);
+});
+
+test("network probes accept an empty stream or an explicit built-in provider without account credentials", async () => {
+  const { env, call } = fixture();
+  const urls = [];
+  env.AI_TRANSPORT = {
+    async fetch(request) {
+      urls.push(request.url);
+      for (const header of ["authorization", "x-api-key", "x-goog-api-key"]) assert.equal(request.headers.get(header), null);
+      return Response.json({ error: { type: "authentication_error" } }, { status: 401 });
+    },
+  };
+  for (const [payload, provider] of [[new Blob([]), "openai"], [{}, "openai"], [{ provider: "anthropic" }, "anthropic"]]) {
+    const response = await call("ai/network", "POST", payload);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { reachable: true, provider, providerStatus: 401, attempts: 1 });
+    assert.equal(urls.at(-1), AI_MODEL_OPTIONS[provider].defaultUrl);
+  }
+  for (const id of ["missing", null, "custom"]) assert.equal((await call("ai/network", "POST", { provider: id })).status, 400);
+  assert.equal(urls.length, 3);
 });
 
 test("settings and all coach entry points reject invalid options before saving or calling the provider", async (t) => {

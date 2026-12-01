@@ -135,9 +135,83 @@ function choices(items, config, field, style) {
   ).join("");
 }
 
+function resendLink(path, label) {
+  return `<a href="https://resend.com/${path}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+}
+
+const emailSteps = [
+  {
+    title: "免费注册 Resend 并创建密钥", field: "secret", action: "填写 Resend API Key",
+    text: `<p>免费额度每月 3,000 封、每日 100 封，足够每天接收一封学习日报。</p>
+      <p>在左侧 <b>API Keys → Create API Key</b>，Name 可填 IELTS，Permission 选 <b>Sending access</b>。复制 <code>re_</code> 开头的密钥，粘贴到下方的 Resend API Key。</p>
+      <div class="emailGuideLinks">${resendLink("signup", "前往 Resend 注册")}${resendLink("api-keys", "打开 API Keys 控制台")}</div>`,
+  },
+  {
+    title: "填写收件邮箱", field: "email", action: "填写收件邮箱",
+    text: `<div class="emailGuideTip"><strong>没有域名也能免费试用</strong>
+      <p><b>发件人地址留空</b>，学习室会使用 <code>onboarding@resend.dev</code>。在「收件邮箱」填写<b>注册 Resend 时用的同一个邮箱</b>。此时填其他地址会收到 HTTP 403。</p></div>`,
+  },
+  {
+    title: "保存设置、预览并发送测试邮件", field: "test", action: "前往测试邮件按钮",
+    text: `<p>填好收件邮箱和 Resend API Key，点击绿色的<b>「保存推送设置」</b>。点「预览今日日报邮件」确认排版，再点<b>「立即发送测试邮件」</b>。</p>
+      <p>页面底部「最近推送记录」会显示结果。首次收信请也看看垃圾邮件箱，并将发件人加入联系人或白名单。</p>`,
+  },
+  {
+    title: "开启定时推送", field: "enabled", action: "前往启用定时推送开关",
+    text: `<p>打开表单顶部的<b>「启用定时推送」</b>，选择时间（如 08:30）、时区（默认 Asia/Shanghai）、推送星期和日报内容，再保存。</p>
+      <p>云端学习室已开启定时调度。若想自行控制或备份触发时间，可在「自动化定时触发」中设置 GitHub Actions 或 Windows 计划任务。</p>`,
+  },
+];
+
+export function guestEmailGuide() {
+  return `<section class="emailGuestGuide" data-email-tutorial aria-label="免费 Resend 配置指南">
+    <h3>邮箱推送 3 分钟上手教程</h3>
+    <ol><li>免费注册 Resend，在 API Keys 中创建具有 Sending access 权限的密钥。</li>
+      <li>登录学习室，填入密钥和 Resend 注册邮箱。发件人地址可留空，无需购买域名。</li>
+      <li>保存推送设置，预览今日日报，再发送一封测试邮件。</li>
+      <li>启用定时推送，选好时间、时区、星期和日报内容，保存后由云端自动投递。</li></ol>
+    <div class="emailGuideLinks">${resendLink("signup", "前往 Resend 注册")}</div>
+  </section>`;
+}
+
+function emailTutorial() {
+  return `<section class="panel panelBody emailGuide" data-email-tutorial aria-labelledby="emailGuideTitle">
+    <header class="emailGuideHead"><h2 id="emailGuideTitle">邮箱推送 3 分钟上手教程<span>（免费 Resend 配置指南）</span></h2>
+      <span class="emailGuideProgress" role="status" data-email-progress></span></header>
+    <ol class="emailGuideSteps">${emailSteps.map((step, i) => `<li data-email-step>
+      <header><h3><small>步骤 ${i + 1}</small>${step.title}</h3>
+        <button type="button" class="emailStepStatus" data-email-field="${step.field}" title="${step.action}" aria-controls="notificationForm">
+          <span data-email-state></span>${icon("down", 12)}</button></header>
+      ${step.text}</li>`).join("")}</ol>
+    <div class="emailGuideReferences">
+      <details><summary>进阶：绑定自己的域名（发给 QQ / 163 / 任意邮箱）</summary>
+        <ol><li>在 Resend Domains 点击 Add Domain，填写自己拥有的域名。${resendLink("domains", "打开 Resend Domains")}</li>
+          <li>在域名服务商的 DNS 管理中，按 Resend 给出的名称和值添加 SPF、DKIM 所需的 TXT / MX 记录。</li>
+          <li>回到 Domains 点击验证，等待状态变为 <b>Verified</b>。</li>
+          <li>在本页「发件人地址」填写已验证域名下的地址，如 <code>ielts@你的域名</code>。保存后即可向任意收件邮箱发送日报。</li></ol>
+      </details>
+      <details><summary>免邮箱替代方案：推送到飞书 / 企业微信 / 钉钉 / iOS Bark</summary>
+        <p>在表单中将「投递通道」切为<b>通用 Webhook</b>。从以下服务任选一个获取地址，粘贴进「Webhook URL（公网 HTTPS）」，保存后点击「立即发送测试邮件」测试该通道。</p>
+        <dl><dt>飞书群机器人</dt><dd>在目标群打开「设置 → 群机器人 → 添加机器人 → 自定义机器人」，添加后复制 Webhook 地址。若使用自定义关键词，可填「学习日报」。</dd>
+          <dt>企业微信群机器人</dt><dd>在群聊右上角打开群设置，通过「群机器人」添加机器人，在机器人资料里复制包含 <code>key=</code> 的完整 Webhook 地址。</dd>
+          <dt>钉钉自定义机器人</dt><dd>在支持此功能的群中打开「群设置 → 智能群助手 → 自定义机器人」，安全设置选自定义关键词「学习日报」。复制包含 <code>access_token=</code> 的完整 Webhook。</dd>
+          <dt>iOS Bark</dt><dd>在 iPhone 上打开 Bark 并允许通知。从首页复制推送示例地址，仅保留服务器和设备密钥，如 <code>https://api.day.app/你的设备密钥</code>。</dd></dl>
+      </details>
+      <details><summary>常见问题与报错速查（FAQ）</summary>
+        <dl><dt>HTTP 403</dt><dd>使用默认发件人时，收件人须为 Resend 注册邮箱。使用自有域名时，请在 Domains 确认 DNS 已验证，且发件人域名完全一致。</dd>
+          <dt>HTTP 401</dt><dd>核对 API Key 是否完整、是否已被撤销，并确认密钥有 Sending access 权限。必要时重新创建密钥，粘贴后保存。</dd>
+          <dt>提示「请先保存推送设置」</dt><dd>修改字段后，先点「保存推送设置」，再点「立即发送测试邮件」。</dd>
+          <dt>邮件进入垃圾箱</dt><dd>将发件地址加入联系人或白名单，也可绑定已配置 SPF / DKIM 的自有域名。</dd>
+          <dt>到点没收到邮件</dt><dd>检查「启用定时推送」已开启、推送星期包含今天、时区正确，再到「最近推送记录」查看具体报错。</dd></dl>
+      </details>
+    </div>
+  </section>`;
+}
+
 function panel(config, dispatchUrl) {
   const c = config;
   return `<div class="notificationLayout">
+    ${emailTutorial()}
     <section class="panel panelBody"><h2 class="cardTitle">${icon("mail", 19)} 定时邮件推送</h2>
       <form id="notificationForm" class="goalForm notificationForm">
         <label class="notifySwitch"><input type="checkbox" name="enabled" role="switch" ${c.enabled ? "checked" : ""}> 启用定时推送</label>
@@ -190,8 +264,22 @@ export function mountNotifications(root) {
   const q = selector => root.querySelector(selector);
   const all = selector => [...root.querySelectorAll(selector)];
 
-  function paintLogs(data) {
-    q("[data-notification-logs]").innerHTML = logMarkup(data.logs, data.config.timezone);
+  function refreshDeliveryState({ config, logs }) {
+    q("[data-notification-logs]").innerHTML = logMarkup(logs, config.timezone);
+    const emailChannel = config.channel === "resend";
+    const done = [
+      emailChannel && config.hasSecret,
+      Boolean(config.email),
+      logs.some(log => log.channel === "resend" && log.status === "sent" && log.subject.startsWith("[测试]")),
+      emailChannel && config.enabled,
+    ];
+    all("[data-email-step]").forEach((row, i) => {
+      const status = done[i] ? "已完成" : "待配置";
+      row.dataset.complete = String(done[i]);
+      row.querySelector("[data-email-state]").textContent = status;
+      row.querySelector("button").setAttribute("aria-label", `步骤 ${i + 1}，${status}。${emailSteps[i].action}`);
+    });
+    q("[data-email-progress]").textContent = `已完成 ${done.filter(Boolean).length} / 4 步`;
   }
   function refreshAutomation() {
     q('[data-copy-field="github"]').value = githubWorkflow(config);
@@ -210,7 +298,7 @@ export function mountNotifications(root) {
       if (!active) return;
       config = data.config;
       root.innerHTML = panel(config, url);
-      paintLogs(data);
+      refreshDeliveryState(data);
       refreshAutomation();
       bind();
     } catch (e) {
@@ -275,6 +363,16 @@ export function mountNotifications(root) {
       }
     }
     channelFields();
+    all("[data-email-field]").forEach(button => {
+      button.onclick = () => {
+        const field = button.dataset.emailField;
+        const control = f.channel.value !== "resend" ? f.channel
+          : field === "test" ? q('[data-notify="test"]') : f[field];
+        const target = control.disabled ? f.channel : control;
+        target.scrollIntoView({ block: "center" });
+        target.focus({ preventScroll: true });
+      };
+    });
     savedForm = JSON.stringify(formValues());
     f.channel.onchange = () => { f.secret.value = ""; f.clearSecret.checked = false; channelFields(); };
     f.enabled.onchange = () => { if (f.enabled.checked) f.clearSecret.checked = false; channelFields(); };
@@ -296,7 +394,7 @@ export function mountNotifications(root) {
         f.clearSecret.checked = false;
         channelFields();
         savedForm = JSON.stringify(formValues());
-        paintLogs(result);
+        refreshDeliveryState(result);
         refreshAutomation();
         out.textContent = "推送设置已保存。";
       });
@@ -328,7 +426,7 @@ export function mountNotifications(root) {
       out.textContent = feedback;
       try {
         const data = await request();
-        if (active) paintLogs(data);
+        if (active) refreshDeliveryState(data);
       } catch { if (active) out.textContent = feedback + " 最近推送记录暂时无法刷新。"; }
     });
     tokenButton.onclick = async () => {

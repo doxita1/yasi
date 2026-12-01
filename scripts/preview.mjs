@@ -60,7 +60,11 @@ for (const entry of journal.entries) {
       if (entry.tag === "0001_deep_model" &&
           sql.prepare("SELECT 1 FROM pragma_table_info('ai_config') WHERE name='deep_model'").get())
         migration = "";
-      // 0003 handles existing option columns itself, just as it does on D1.
+      // A current database imported without its local journal already contains
+      // 0003. Replaying that older rebuild would drop its newer base_url column.
+      if (entry.tag === "0003_ai_model_options" &&
+          sql.prepare("SELECT count(*) AS n FROM pragma_table_info('ai_config') WHERE name IN ('reasoning_effort','fast_mode','base_url')").get().n === 3)
+        migration = "";
       if (migration) sql.exec(migration);
       sql.prepare("INSERT INTO local_migrations VALUES (?)").run(entry.tag);
     }

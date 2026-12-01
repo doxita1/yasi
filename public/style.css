@@ -1143,6 +1143,45 @@ input:focus-visible {
 .aiSettingsForm .formStatus, .aiConnection { overflow-wrap: anywhere; }
 .aiSettingsForm .pageNote { margin: 0; }
 .aiResourceLinks a { color: var(--green); text-decoration: underline; text-underline-offset: .15em; }
+#aiForm { container-type: inline-size; }
+#aiForm .aiSettingsForm { max-width: none; }
+.aiSetupColumns, .aiSetupFields, .aiProviderAside {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 14px;
+}
+@container (min-width: 48rem) {
+  .aiSetupColumns { grid-template-columns: minmax(0, 1.7fr) minmax(15rem, 1fr); gap: 24px; }
+}
+.aiProviderPills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.aiProviderPills span { color: var(--muted); font-size: .77rem; }
+.aiProviderPills button {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid var(--line); border-radius: 2rem; padding: .35rem .7rem;
+  color: var(--green); background: var(--surface); font-size: .79rem;
+}
+.aiProviderPills button::before { content: ""; width: .44rem; height: .44rem; border-radius: 50%; background: var(--green); }
+.aiProviderPills button:is(:hover, [aria-pressed="true"]) { border-color: var(--green); background: var(--green-soft); }
+.aiAdvancedUrl, .aiRequiredUrl, .aiProviderGuide, .aiConnection {
+  min-width: 0; padding: .85rem 1rem; border-radius: 10px; border: 1px solid var(--line);
+}
+.aiAdvancedUrl, .aiProviderGuide { background: var(--paper); }
+.aiAdvancedUrl summary, .aiProviderGuide summary { cursor: pointer; font-weight: 650; font-size: .84rem; }
+.aiAdvancedUrl[open] summary { margin-bottom: .7rem; }
+.aiRequiredUrl { background: var(--green-soft); border-inline-start: 3px solid var(--green); }
+.aiRequiredUrl small, .aiAdvancedUrl small { display: block; margin-top: .45rem; }
+.aiProviderGuide dl { margin: 0; font-size: .82rem; }
+.aiProviderGuide dt { margin-top: .8rem; font-weight: 650; color: var(--ink); }
+.aiProviderGuide dd { margin: .2rem 0 0; color: var(--muted); line-height: 1.7; }
+.aiConnection { background: var(--paper); gap: .75rem; }
+.aiConnection h3 { font: 650 1.1rem/1.4 var(--serif); color: var(--ink); margin: 0; }
+.aiConnection small { display: block; font-size: .76rem; color: var(--muted); }
+.aiConnection strong, .aiConnection code { color: var(--ink); }
+.aiConnection [data-ai-endpoint] { display: block; font-size: .8rem; }
+.aiConnection .aiProbe { padding-top: .65rem; border-top: 1px solid var(--line); }
+.aiProbe small { margin-top: .45rem; }
+.aiResourceLinks:not(:has(a)) { display: none; }
 .appearanceCard {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(204px, .85fr);
@@ -1301,8 +1340,8 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
 .settingsNav a:hover { background: var(--green-soft); }
 .settingsNav a[aria-current] { color: var(--on-green); background: var(--green); }
 .settingsSingle { grid-template-columns: minmax(0, 1fr); }
-.appearanceCard[hidden], .settingGrid[hidden], .settingGrid > .panel[hidden],
-.notificationLayout [hidden] { display: none; }
+.appearanceCard[hidden], .settingGrid[hidden], .settingGrid > .panel[hidden] { display: none; }
+.notificationLayout [hidden] { display: none !important; }
 .notificationLayout {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(255px, .85fr);
@@ -1311,6 +1350,60 @@ button:active:not(:disabled), .btn:active { transform: translateY(1px); }
 }
 .notificationLayout > section { min-width: 0; }
 .notificationLayout .cardTitle { display: flex; gap: 9px; align-items: center; }
+.emailGuide { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.emailGuideHead, .emailGuideSteps header {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px;
+}
+.emailGuideHead h2 {
+  margin: 0; color: var(--ink); font: 700 clamp(1.15rem, 2vw, 1.48rem)/1.4 var(--serif);
+}
+.emailGuideHead h2 span { display: inline-block; color: var(--muted); font: 500 .83rem/1.5 var(--letter); }
+.emailGuideProgress { color: var(--green); font-weight: 650; font-size: .8rem; }
+.emailGuideSteps {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px;
+  margin: 14px 0 8px; padding: 0; list-style: none;
+}
+.emailGuideSteps > li { min-width: 0; padding: 14px 0; border-top: 1px solid var(--line); }
+.emailGuideSteps h3, .emailGuestGuide h3 { margin: 0; color: var(--ink); font-size: .99rem; }
+.emailGuideSteps h3 small { color: var(--green); font-size: .78rem; white-space: nowrap; margin-right: 8px; }
+.emailStepStatus {
+  display: inline-flex; gap: 4px; align-items: center; cursor: pointer; padding: 3px 8px;
+  border-radius: 16px; border: 1px solid var(--line); color: var(--muted); background: var(--paper); font-size: .74rem;
+}
+.emailGuideSteps [data-complete="true"] .emailStepStatus {
+  color: var(--green); border-color: var(--desk-rule); background: var(--green-soft);
+}
+.emailStepStatus:hover, .emailStepStatus:focus-visible { border-color: var(--green); }
+.emailGuide p, .emailGuideReferences ol, .emailGuideReferences dl, .emailGuestGuide ol {
+  color: var(--muted); font-size: .85rem; line-height: 1.65;
+}
+.emailGuide p { margin: 7px 0 0; }
+.emailGuide :is(b, strong) { color: var(--ink); }
+.emailGuideTip {
+  padding: 9px 12px; margin-top: 9px; background: var(--accent-soft);
+  border-left: 3px solid var(--accent); border-radius: 0 7px 7px 0; font-size: .85rem;
+}
+.emailGuideTip > strong { color: var(--accent-ink); }
+.emailGuideTip p { margin-top: 3px; color: var(--ink); }
+.emailGuideLinks { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+.emailGuide a, .emailGuideLinks a {
+  color: var(--green); font-size: .82rem; font-weight: 650; text-decoration: underline; text-underline-offset: 3px;
+}
+.emailGuideReferences { border-top: 1px solid var(--line); }
+.emailGuideReferences details { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.emailGuideReferences details:last-child { border-bottom: 0; padding-bottom: 0; }
+.emailGuideReferences summary { cursor: pointer; color: var(--ink); font-weight: 650; font-size: .85rem; }
+.emailGuideReferences summary::marker { color: var(--green); }
+.emailGuideReferences ol, .emailGuestGuide ol { padding-left: 1.5em; margin: 8px 0; }
+.emailGuideReferences li + li, .emailGuestGuide li + li { margin-top: 3px; }
+.emailGuideReferences dl { margin: 8px 0; }
+.emailGuideReferences dt { margin-top: 8px; color: var(--ink); font-weight: 650; }
+.emailGuideReferences dd { margin: 2px 0 0; }
+.emailGuestGuide { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .emailGuideSteps { grid-template-columns: minmax(0, 1fr); }
+  .emailGuideHead h2 span { display: block; margin-top: 3px; }
+}
 .notificationForm { margin-top: 18px; }
 .notificationForm fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
 .notificationForm legend { padding: 0 0 7px; font-weight: 600; font-size: .82rem; }

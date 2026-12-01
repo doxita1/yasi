@@ -1,7 +1,7 @@
 import { esc, icon } from "./icons.js";
 import { getAccountInfo, getState, saveReview } from "./sync.js";
 import { accountFetch } from "./account-request.js";
-import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
+import { AI_MODEL_OPTIONS, AI_PROVIDER_ORDER } from "./ai-model-options.js";
 import { takeStudioCoachInput } from "./studio-tools.js";
 import {
   aiErrorText,
@@ -66,14 +66,14 @@ const option = (value, label, current) =>
   "</option>";
 const reviewKey = (p) =>
   "coach-phrase:" + p.term.trim().toLowerCase().replace(/\s+/g, " ");
-const engineName = (p) => (p === "openai" ? "OpenAI" : "豆包");
+const engineName = (p) => AI_MODEL_OPTIONS[p]?.shortName || "AI";
 const snippet = (value) => (typeof value === "string" ? value.trim() : "");
 function cloudSource(result) {
   const details = [engineName(result.provider) + " 私教反馈", result.servedModel || result.model];
   if (result.reasoningEffort)
     details.push(result.reasoningEffort === "auto" ? "自动推理" : "推理 " + result.reasoningEffort);
   if (result.serviceTier === "priority") details.push("Fast 优先通道");
-  else if (result.fastMode && result.provider === "openai")
+  else if (result.fastMode && AI_MODEL_OPTIONS[result.provider]?.supportsFastMode)
     details.push(result.serviceTier ? "实际通道 " + result.serviceTier : "Fast 通道未获确认");
   return details.filter(Boolean).join(" · ");
 }
@@ -117,8 +117,18 @@ export function mountCoach(container) {
   const chats = scenes.map(() => []);
   const reports = { sentence: { local: analyzeSentence(drafts.sentence) } };
   let provider, preferences, configError = "", configLoaded = false;
+  let providerStates = {}, availableProviders = [];
   let chosenDepth = null, reasoningEffort = "auto", fastMode = false, syncDefaults = false;
   let savingDefaults = false, preferenceStatus = "";
+  function selectProvider(id) {
+    provider = id;
+    preferences = providerStates[id] || {};
+    const info = AI_MODEL_OPTIONS[id];
+    const savedEffort = preferences.reasoningEffort;
+    reasoningEffort = info.reasoningEfforts.includes(savedEffort) ? savedEffort
+      : id === "ark" && ["max", "xhigh"].includes(savedEffort) ? "high" : "auto";
+    fastMode = info.supportsFastMode && preferences.fastMode === true;
+  }
   const configRequest = getAccountInfo().authenticated ? accountFetch("/api/ai/settings", {
     credentials: "same-origin",
     cache: "no-store",
@@ -127,15 +137,12 @@ export function mountCoach(container) {
   const configReady = configRequest
     .then((cfg) => {
       if (!cfg) return;
-      const candidates = [cfg.provider, "ark", "openai"].filter((p) =>
-        Object.hasOwn(AI_MODEL_OPTIONS, p),
-      );
-      provider = candidates.find((p) => cfg.providers?.[p]?.configured) || candidates[0];
-      preferences = cfg.providers?.[provider] || {};
+      providerStates = cfg.providers || {};
+      availableProviders = AI_PROVIDER_ORDER.filter((id) => providerStates[id]?.configured);
+      const preferred = Object.hasOwn(AI_MODEL_OPTIONS, cfg.provider) ? cfg.provider : "ark";
+      if (!availableProviders.length) availableProviders = [preferred];
+      selectProvider(availableProviders.includes(preferred) ? preferred : availableProviders[0]);
       if (["daily", "deep"].includes(cfg.depth)) chosenDepth = cfg.depth;
-      if (AI_MODEL_OPTIONS.openai.reasoningEfforts.includes(preferences.reasoningEffort))
-        reasoningEffort = preferences.reasoningEffort;
-      fastMode = preferences.fastMode === true;
     })
     .catch((error) => {
       if (error.code !== "sign_in_required") configError = aiErrorText(error);
@@ -161,10 +168,9 @@ export function mountCoach(container) {
         <a class="coach-engine" href="#/settings/ai"><span data-coach-engine></span>${icon("right", 13)}</a>
         <span class="coach-model-id" data-coach-model></span></div>
       <fieldset class="coach-quick-controls" aria-label="本次模型选项">
+        <label class="coach-option">服务商<select data-coach-provider></select></label>
         <label class="coach-option">模型档位<select data-coach-depth>${option("daily", "日常", "")}${option("deep", "深度", "")}</select></label>
-        <label class="coach-option">推理强度<select data-coach-effort>${AI_MODEL_OPTIONS.openai.reasoningEfforts.map(
-          (effort) => option(effort, effort === "auto" ? "自动" : effort, "")
-        ).join("")}</select></label>
+        <label class="coach-option">推理强度<select data-coach-effort></select></label>
         <label class="coach-fast"><input data-coach-fast type="checkbox" role="switch"/><span>Fast 极速</span></label>
         <div class="coach-quick-actions"><label><input type="checkbox" data-coach-sync/>存为默认</label>
           <button type="submit" class="btn" data-coach-apply>应用</button></div>
@@ -176,9 +182,18 @@ export function mountCoach(container) {
     const bar = container.querySelector("[data-coach-quick]");
     if (!bar) return;
     const depth = currentDepth();
+    const info = AI_MODEL_OPTIONS[provider];
+    bar.querySelector("[data-coach-provider]").innerHTML = availableProviders.length
+      ? availableProviders.map((id) => option(id, engineName(id), provider)).join("")
+      : option("", "本地分析", "");
     bar.querySelector("[data-coach-depth]").value = depth;
-    bar.querySelector("[data-coach-effort]").value = reasoningEffort;
-    bar.querySelector("[data-coach-fast]").checked = fastMode;
+    const effort = bar.querySelector("[data-coach-effort]");
+    const efforts = info?.reasoningEfforts || ["auto"];
+    effort.innerHTML = efforts.map((id) => option(id, id === "auto" ? "自动" : id, reasoningEffort)).join("");
+    effort.disabled = efforts.length === 1;
+    const fast = bar.querySelector("[data-coach-fast]");
+    fast.checked = fastMode;
+    fast.disabled = !info?.supportsFastMode;
     bar.querySelector("[data-coach-sync]").checked = syncDefaults;
     bar.querySelector("fieldset").disabled = !provider || busy || savingDefaults;
     let status = "正在读取账号配置…";
@@ -191,10 +206,8 @@ export function mountCoach(container) {
       ? preferences[depth === "deep" ? "deepModel" : "model"] || AI_MODEL_OPTIONS[provider].presets[depth][0]
       : "";
     const notes = [preferenceStatus];
-    if (provider === "ark") {
-      if (fastMode) notes.push("豆包的响应速度由模型档位决定。");
-      if (["xhigh", "max"].includes(reasoningEffort)) notes.push("当前推理强度将按 high 执行。");
-    }
+    if (info && !info.supportsFastMode) notes.push(engineName(provider) + " 的响应速度由模型决定，Fast 通道不适用。");
+    if (info?.reasoningEfforts.length === 1) notes.push("推理强度随模型自动设置。");
     bar.querySelector("[data-coach-preference-status]").textContent = notes.filter(Boolean).join(" ");
   }
   async function applyOptions(depth = currentDepth()) {
@@ -209,13 +222,17 @@ export function mountCoach(container) {
     preferenceStatus = "正在保存默认偏好…";
     updateQuickBar();
     try {
-      await accountFetch("/api/ai/settings", {
+      const saved = await accountFetch("/api/ai/settings", {
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider, depth, reasoningEffort, fastMode }),
         signal: AbortSignal.timeout(10000),
       }).then(aiResponse);
+      if (saved.providers) {
+        providerStates = saved.providers;
+        preferences = providerStates[provider];
+      }
       syncDefaults = false;
       preferenceStatus = "已保存默认偏好。";
     } catch (error) {
@@ -600,6 +617,7 @@ export function mountCoach(container) {
   }
   function change(e) {
     if (e.target.closest("[data-coach-quick]")) {
+      if (e.target.matches("[data-coach-provider]")) selectProvider(e.target.value);
       if (e.target.matches("[data-coach-depth]")) chosenDepth = e.target.value;
       if (e.target.matches("[data-coach-effort]")) reasoningEffort = e.target.value;
       if (e.target.matches("[data-coach-fast]")) fastMode = e.target.checked;
