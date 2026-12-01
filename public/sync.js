@@ -231,7 +231,7 @@ function mergeRemote(remote) {
 }
 async function openSession(session) {
   authenticated = Boolean(session?.authenticated && session.userId);
-  accountInfo = authenticated ? session : { authenticated: false, accounts: [] };
+  accountInfo = authenticated || session?.accessRestricted ? session : { authenticated: false, accounts: [] };
   setPageOwner(authenticated ? session.userId : null);
   scope = authenticated ? "account:" + session.userId : "guest";
   store = readScope(scope);
@@ -271,7 +271,7 @@ export function initSync() {
       if (event.key === vaultChangedKey) void reconnect();
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && scope !== "guest")
+      if (document.visibilityState === "visible")
         void reconnect();
     });
     return getState();
@@ -279,7 +279,6 @@ export function initSync() {
   return initPromise;
 }
 export async function refreshSync() {
-  if (!authenticated) return;
   return reconnect();
 }
 async function reconnect() {
@@ -297,11 +296,11 @@ async function reconnect() {
         ? "account:" + session.userId
         : "guest";
     if (next !== scope) {
-      if (!session?.authenticated) await switchAccountInPlace(session);
+      if (!session?.authenticated || accountInfo.accessRestricted) await switchAccountInPlace(session);
       else notifyAccountStale();
       return;
     }
-    if (JSON.stringify(session) !== JSON.stringify(accountInfo)) {
+    if ((session.authenticated || session.accessRestricted || accountInfo.accessRestricted) && JSON.stringify(session) !== JSON.stringify(accountInfo)) {
       accountInfo = session;
       window.dispatchEvent(new CustomEvent("accountchange", { detail: session }));
     }

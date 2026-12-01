@@ -1,0 +1,325 @@
+.adminStudio,
+.accessGate {
+  --rule: var(--line);
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.adminStudio *,
+.accessGate * {
+  box-sizing: border-box;
+}
+.admHead {
+  border-top: 3px solid var(--ink);
+  padding: 22px 0 15px;
+}
+.admHead small,
+.accessGate small,
+.admPanel > small {
+  color: var(--green);
+  font: 700 11px/1.5 system-ui;
+  letter-spacing: 0.17em;
+}
+.admHead h1,
+.accessGate h1 {
+  font-family: Georgia, "Songti SC", serif;
+  font-size: clamp(32px, 4vw, 54px);
+  margin: 7px 0;
+}
+.admHead p,
+.admPanel p,
+.accessGate p {
+  color: var(--muted);
+}
+.admTools,
+.admTabs,
+.admLine,
+.admFilters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admTools span,
+.adTag {
+  display: inline-block;
+  background: var(--green-soft);
+  color: var(--green);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.admTabs {
+  border-block: 1px solid var(--rule);
+  margin: 12px 0 22px;
+  padding: 5px 0;
+}
+.admTabs a,
+.adminStudio button,
+.adminStudio select,
+.adminStudio input,
+.adminStudio textarea,
+.admDialog button {
+  font: inherit;
+  color: var(--ink);
+  max-width: 100%;
+}
+.admTabs a,
+.adminStudio button,
+.admDialog button {
+  cursor: pointer;
+  text-decoration: none;
+  padding: 7px 12px;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+}
+.admTabs a {
+  border: 0;
+}
+.admTabs a[aria-current],
+.adminStudio button[aria-pressed="true"],
+.adminStudio .admPrimary {
+  background: var(--ink);
+  color: var(--surface);
+}
+.admGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+.admPanel,
+.admMetric,
+.admDialog {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 18px;
+}
+.admPanel {
+  margin: 12px 0;
+}
+.admPanel h2,
+.admDialog h2 {
+  font-family: Georgia, "Songti SC", serif;
+  margin: 4px 0 10px;
+}
+.admMetric span,
+.admRow small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.admMetric strong {
+  display: block;
+  font:
+    600 29px Georgia,
+    serif;
+  margin-top: 8px;
+}
+.admBars {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 5px;
+  align-items: end;
+}
+.admBars div {
+  display: grid;
+  align-content: end;
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted);
+}
+.admBars i {
+  display: block;
+  background: var(--green);
+  border-radius: 4px 4px 0 0;
+  margin: 4px auto;
+  width: 65%;
+}
+.admRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--rule);
+  padding: 13px 0;
+}
+.admRow > div:first-child {
+  flex: 1 1 200px;
+}
+.admFilters,
+.admLine {
+  margin: 9px 0;
+}
+.adminStudio label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.adminStudio input,
+.adminStudio select,
+.adminStudio textarea {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 8px;
+  min-width: 0;
+}
+.adminStudio textarea {
+  width: 100%;
+  resize: vertical;
+}
+.admDialog {
+  position: fixed;
+  width: min(700px, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-color: var(--line);
+  z-index: 100;
+}
+.admDialog::backdrop {
+  background: #14241cb0;
+}
+.admDialog dl {
+  display: grid;
+  grid-template-columns: minmax(75px, 1fr) 2fr;
+  gap: 4px;
+}
+.admDialog dd {
+  margin: 0;
+}
+.admDialog summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.admNotice {
+  color: var(--green);
+  min-height: 1em;
+}
+.accessGate {
+  max-width: 580px;
+  margin: 12vh auto;
+  padding: 32px;
+  border-block: 2px solid var(--ink);
+}
+.accessGate > svg {
+  display: block;
+  margin-top: 30px;
+  color: var(--green);
+}
+.accessGate div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.restricted .sidebar,
+.restricted .topbar > :not(.timebar),
+.restricted .timebar > :not([data-account-switcher]),
+.restricted .acctTrigger {
+  display: none;
+}
+.restricted .shell {
+  display: block;
+}
+.restricted .mainarea {
+  margin: 0;
+  width: 100%;
+}
+.restricted .topbar {
+  height: 0;
+  border: 0;
+}
+.restricted .content {
+  margin: auto;
+}
+.admSplit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+.admSplit .admPanel {
+  margin: 0;
+}
+.adminStudio form {
+  display: grid;
+  gap: 10px;
+}
+.adminStudio form button {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .admTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .admHead {
+    padding: 14px 0 6px;
+  }
+  .admGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .admPanel,
+  .admMetric {
+    padding: 13px;
+  }
+  .admBars {
+    gap: 2px;
+  }
+  .admRow small {
+    overflow-wrap: anywhere;
+  }
+  .accessGate {
+    padding: 20px;
+  }
+  .admTabs a {
+    text-align: center;
+  }
+}
+
+.restricted [data-account-switcher] > button.acctTrigger {
+  display: none;
+}
+.restricted .topbar {
+  padding: 0;
+  min-height: 0;
+}
+
+.admDialog .admHead button {
+  float: right;
+}
+.admDialog .admHead p {
+  margin: 6px 0;
+}
+.admDialog dl {
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.admDialog dt {
+  color: var(--muted);
+}
+.admDialog details + details {
+  border-top: 1px solid var(--line);
+}
+
+.admPrimaryMetrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.admPrimaryMetrics strong {
+  font-size: 36px;
+}
+.admPrimaryMetrics .admMetric:first-child {
+  background: var(--green-soft);
+}
+.admNotice:empty {
+  display: none;
+}
+@media (max-width: 600px) {
+  .admPrimaryMetrics {
+    grid-template-columns: 1fr 1fr;
+  }
+}

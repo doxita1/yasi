@@ -162,7 +162,8 @@ const server = http
         url.pathname === "/signout-with-chatgpt" ||
         url.pathname === "/signin-with-chatgpt"
       ) {
-        const name = url.pathname.endsWith("/b")
+        const selected = url.pathname.split('/').at(-1);
+        const name = ['admin','admin2'].includes(selected) ? selected : url.pathname.endsWith("/b")
           ? "b"
           : url.pathname === "/signout-with-chatgpt" || url.pathname === "/__preview/account/signedout"
             ? "signedout"
@@ -192,10 +193,13 @@ const server = http
             headers.set(name, req.headers[name]);
         const cookie =
           ("; " + (req.headers.cookie || "")).match(
-            /; yasi-preview=(a|b|signedout)(?:;|$)/,
+            /; yasi-preview=(a|b|admin|admin2|signedout)(?:;|$)/,
           )?.[1] || "a";
-        if (cookie !== "signedout")
-          headers.set("oai-authenticated-user-id", "preview-" + cookie);
+        if (cookie !== 'signedout') {
+          const [id,email] = ({admin:['admin-doxita','doxita55@gmail.com'],admin2:['admin-qiqiao','qiqiaoshuang@gmail.com']})[cookie] || [cookie,'preview-'+cookie+'@example.test'];
+          headers.set('oai-authenticated-user-id','preview-'+id);
+          headers.set('oai-authenticated-user-email',email);
+        }
         const r = await handleApi(
           new Request(url, {
             method: req.method,

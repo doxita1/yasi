@@ -6,6 +6,7 @@ const colors = { forest: "森林绿", sage: "鼠尾草", blue: "雾蓝", plum: "
 const primary = { id: "primary", displayName: "主账号", avatarColor: "forest", username: null };
 const syncLabels = { synced: "进度已同步", pending: "等待同步", offline: "待联网同步", local: "已存于本机", "storage-error": "存储异常" };
 const errors = {
+  whitelist_required: "此账号暂未加入白名单，请联系管理员。",
   username_taken: "这个用户名已经有人使用，请换一个。",
   invalid_credentials: "用户名或密码不正确，请重新输入。",
   invalid_password: "请检查密码，密码长度应为 6–128 位。",
@@ -21,7 +22,7 @@ const errors = {
   service_unavailable: "暂时无法连接学习室，请稍后再试。",
 };
 export function chatGPTLoginLink() {
-  const hasHost = !!getAccountInfo()?.hostUserId;
+  const hasHost = !!(getAccountInfo()?.hostUserId || getAccountInfo()?.hostEmail);
   const url = hasHost ? "/signout-with-chatgpt" : "/signin-with-chatgpt";
   return `<a class="acctGateway" href="${url}?return_to=/" target="_top">${icon("globe", 15)}${hasHost ? "切换 ChatGPT 登录" : "使用 ChatGPT 登录"} <span aria-hidden="true">↗</span></a>`;
 }
@@ -41,7 +42,7 @@ function avatar(account) {
 
 function identity(account) {
   return `<span class="acctIdentity"><strong>${esc(account.displayName)}</strong>
-    <small>${account.id === "primary" ? "ChatGPT 主账号" : "@" + esc(account.username)}</small></span>`;
+    <small>${account.id === "primary" ? esc(getAccountInfo()?.hostEmail || "ChatGPT 主账号") : "@" + esc(account.username)}</small></span>`;
 }
 
 function currentHeader(account) {
@@ -109,7 +110,7 @@ function popoverHtml() {
   return `${currentHeader(current)}<div class="acctSection">
     <div class="acctSectionHead"><h2>本机已登录</h2><small>${accounts.length} 个账号</small></div>
     ${accountList(accounts, current)}${addButtons}</div>
-    <footer class="acctFooter"><a href="#/settings/accounts">${icon("settings", 15)}账号管理</a>${chatGPTLoginLink()}</footer>`;
+    <footer class="acctFooter">${getAccountInfo().isSuperAdmin ? '<span class="acctAdminBadge">超级管理员</span><a href="#/admin">管理后台</a>' : ""}<a href="#/settings/accounts">${icon("settings", 15)}账号管理</a>${chatGPTLoginLink()}</footer>`;
 }
 
 export function mountAccountSettings(root) {
@@ -191,6 +192,7 @@ export function mountAccountSwitcher(root) {
     dialog.querySelector("input").focus();
   }
 
+  window.addEventListener('accountlogin', () => openDialog('login', document.activeElement), options);
   async function run(action, data, source) {
     if (busy) return;
     if (!stale.hidden && action !== "reconcile") {

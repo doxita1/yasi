@@ -1,3 +1,4 @@
+import { fixture } from '../server/test-fixture.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -199,7 +200,7 @@ test("AI cards escape quoted, structured and Markdown text and handle absent fie
 });
 
 test("the /api/ai alias recognizes only supported modes with the same account, origin and input checks", async () => {
-  const db = { prepare: () => ({ bind: () => ({ first: async () => null }) }) };
+  const db = fixture().env.DB;
   async function request(task, input = "demo", headers = {}) {
     const response = await handleApi(
       new Request("https://studio.example/api/ai", {

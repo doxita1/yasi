@@ -1,3 +1,4 @@
+import { audit, enforce, allowed, restrictedSession } from './admin.js';
 import { body, digest, fail, json, now, one, requireMethod, rows, stmt } from "./api-shared.js";
 
 const vaultName = "yasi_acct_vault";
@@ -92,7 +93,20 @@ export async function resolveAccountContext(request, env, hostUser, includeProfi
 
 export function accountResponse(context, status = 200, url) {
   const { activeAccountId, activeOwner, hostUserId, accounts, sessions } = context;
-  const response = json({ authenticated: !!activeOwner, userId: activeOwner || null, hostUserId, activeAccountId, accounts }, status);
+  const response = json(
+    {
+      authenticated: !!activeOwner,
+      userId: activeOwner || null,
+      hostUserId,
+      activeAccountId,
+      accounts,
+      ...(context.hostEmail ? { hostEmail: context.hostEmail } : {}),
+      ...(context.isSuperAdmin
+        ? { isSuperAdmin: true, ...(context.hostFullName ? { hostFullName: context.hostFullName } : {}) }
+        : {}),
+    },
+    status,
+  );
   if (url) {
     const vault = sessions.length ? [activeAccountId, ...sessions.map(entry => entry.token)].join(".") : "";
     response.headers.append("Set-Cookie", vaultName + "=" + vault +
@@ -112,9 +126,13 @@ async function authenticate(db, context, data, register, url) {
     if (!validPassword(data.password)) fail(400, "invalid_password");
     account = { id: "acct_" + crypto.randomUUID(), username, ...profileFields(data, "forest") };
   } else {
-    if (!validPassword(data.password)) fail(401, "invalid_credentials");
+    const valid = validPassword(data.password);
     const record = await one(db, "SELECT " + accountColumns + ", password_hash FROM local_accounts WHERE username=?", username);
-    if (!(await passwordMatches(data.password, record?.password_hash))) fail(401, "invalid_credentials");
+    if (!(await passwordMatches(valid ? data.password : '', record?.password_hash)) || !valid) {
+      await audit(db,context,'local_login_failed',usernamePattern.test(username)?username:null);
+      fail(401,'invalid_credentials');
+    }
+    await enforce(db,context,username);
     ({ password_hash: passwordHash, ...account } = record);
   }
   const previous = context.sessions.find(entry => entry.account.id === account.id);
@@ -144,13 +162,15 @@ async function authenticate(db, context, data, register, url) {
     if (register) fail(409, "username_taken");
     fail(401, "invalid_credentials");
   }
+  await audit(db,context,register?'local_register':'local_login',username,'local:'+account.id);
   const entry = { account, token, hash };
   const sessions = previous ? context.sessions.map(other => other === previous ? entry : other) : [...context.sessions, entry];
-  return accountResponse(makeContext(context.hostUserId, context.accounts[0], sessions, account.id), register ? 201 : 200, url);
+  return accountResponse({...context,...makeContext(context.hostUserId, context.accounts[0], sessions, account.id)}, register ? 201 : 200, url);
 }
 
 async function switchTo(db, context, accountId, url) {
   if (accountId === "primary" && !context.hostUserId) fail(401, "sign_in_required");
+  await enforce(db,context,context.sessions.find(entry=>entry.account.id===accountId)?.account.username);
   if (accountId !== "primary") {
     const entry = context.sessions.find(item => item.account.id === accountId);
     if (!entry) fail(401, "session_required");
@@ -159,7 +179,8 @@ async function switchTo(db, context, accountId, url) {
       timestamp, expiry(timestamp), entry.hash, timestamp).run();
     if (!changed(result)) fail(401, "session_required");
   }
-  return accountResponse(makeContext(context.hostUserId, context.accounts[0], context.sessions, accountId), 200, url);
+
+  return accountResponse({...context,...makeContext(context.hostUserId, context.accounts[0], context.sessions, accountId)}, 200, url);
 }
 
 async function logout(db, context, data, url) {
@@ -169,10 +190,16 @@ async function logout(db, context, data, url) {
     const hashes = removed.map(entry => entry.hash);
     await stmt(db, `DELETE FROM account_sessions WHERE token_hash IN (${hashes.map(() => "?").join(",")})`, ...hashes).run();
   }
+  for(const entry of removed) await audit(db,context,'local_logout',entry.account.username,'local:'+entry.account.id);
   const sessions = context.sessions.filter(entry => !removed.includes(entry));
   const active = removed.some(entry => entry.account.id === context.activeAccountId)
     ? sessions[0]?.account.id || "primary" : context.activeAccountId;
-  return accountResponse(makeContext(context.hostUserId, context.accounts[0], sessions, active), 200, url);
+  const next = {...context,...makeContext(context.hostUserId,context.accounts[0],sessions,active)};
+  const response = accountResponse(next,200,url);
+  if (await allowed(db,next,next.accounts.find(item=>item.id===active)?.username)) return response;
+  const restricted=json(restrictedSession(next));
+  restricted.headers.set('Set-Cookie', response.headers.get('Set-Cookie'));
+  return restricted;
 }
 
 async function updateProfile(db, context, data) {
@@ -225,7 +252,7 @@ export async function handleAccountApi(request, env, context, url) {
   }
   requireMethod(request.method, ["POST"]);
   const data = await body(request);
-  if (!context.activeOwner && !data.username && !data.password) fail(401, "sign_in_required");
+  if (!context.activeOwner && !data.username && !data.password && !(context.settings.whitelistEnabled && path==='/api/accounts/logout')) fail(401, "sign_in_required");
   switch (path) {
     case "/api/accounts/register": return authenticate(env.DB, context, data, true, url);
     case "/api/accounts/login": return authenticate(env.DB, context, data, false, url);

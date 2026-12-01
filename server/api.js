@@ -1,3 +1,4 @@
+import { adminApi, allowed, audit, enforce, hostIdentity, policy, restrictedSession, visit } from './admin.js';
 import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, requireMethod, digest, seal, unseal } from "./api-shared.js";
 import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
 import { accountResponse, handleAccountApi, resolveAccountContext } from "./accounts.js";
@@ -680,7 +681,7 @@ export async function handleApi(request, env) {
     const path = url.pathname,
       method = request.method;
     // The Sites gateway supplies identity. Public proxies and previews must strip client-supplied identity headers.
-    const hostUser = request.headers.get("oai-authenticated-user-id");
+    const hostUser = request.headers.get("oai-authenticated-user-id")?.trim() || null;
     if (path === "/api/health") {
       requireMethod(method, ["GET"]);
       if (!env.DB || !env.BUCKET || !env.AI_VAULT_KEY)
@@ -689,6 +690,7 @@ export async function handleApi(request, env) {
         rows(env.DB, "SELECT model,deep_model,reasoning_effort,fast_mode,base_url FROM ai_config LIMIT 0"),
         rows(env.DB, "SELECT account_id FROM local_accounts LIMIT 0"),
         rows(env.DB, "SELECT token_hash FROM account_sessions LIMIT 0"),
+        ...['host_users','auth_events','site_access_settings','site_whitelist'].map(table => rows(env.DB,'SELECT 1 FROM '+table+' LIMIT 0')),
         rows(env.DB, "SELECT owner FROM account_profiles LIMIT 0"),
       ]);
       await env.BUCKET.head("_health/empty");
@@ -700,14 +702,38 @@ export async function handleApi(request, env) {
     if (hostUser?.startsWith("local:")) fail(401, "sign_in_required");
     const accountRoute = path === "/api/accounts" || path.startsWith("/api/accounts/");
     const context = await resolveAccountContext(request, env, hostUser, path === "/api/session" || accountRoute);
-    if (path === "/api/session") return context.activeOwner ? accountResponse(context) : json({ authenticated: false });
+    Object.assign(context, hostIdentity(request, hostUser));
+    if (!env.DB) fail(503, "database_unavailable");
+    if (path.startsWith("/api/admin/")) {
+      if (!context.activeOwner) fail(401, "sign_in_required");
+      if (!context.isSuperAdmin) fail(403, "forbidden");
+      if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
+      await visit(env.DB, context);
+      return await adminApi(request, url, env.DB, context);
+    }
+    context.settings = await policy(env.DB);
+    await visit(env.DB, context);
+    const username = context.accounts.find((item) => item.id === context.activeAccountId)?.username;
+    if (
+      context.settings.whitelistEnabled &&
+      !["/api/accounts/login", "/api/accounts/logout"].includes(path)
+    ) {
+      if (path === "/api/session" && !(await allowed(env.DB, context, username))) {
+        await audit(env.DB, context, "whitelist_blocked", username);
+        return json(restrictedSession(context));
+      }
+      if (path !== "/api/session")
+        await enforce(env.DB, context, path === "/api/accounts/register" ? null : username);
+    }
+    if (path === "/api/session")
+      return context.activeOwner ? accountResponse(context) : json({ authenticated: false });
     const user = context.activeOwner;
     const credentialRoute = method === "POST" && (path === "/api/accounts/register" || path === "/api/accounts/login");
-    if (!user && !credentialRoute) fail(401, "sign_in_required");
+    if (!user && !credentialRoute && !(context.settings.whitelistEnabled && path==='/api/accounts/logout')) fail(401, "sign_in_required");
     if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
-    if (!env.DB) fail(503, "database_unavailable");
     const expectedOwner = request.headers.get("X-Yasi-Account");
-    if (path !== "/api/accounts" && expectedOwner !== null && expectedOwner !== user)
+    const restrictedCredential = expectedOwner === '' && (credentialRoute || path==='/api/accounts/logout') && !await allowed(env.DB,context,username);
+    if (path !== "/api/accounts" && !restrictedCredential && expectedOwner !== null && expectedOwner !== user)
       fail(409, "account_changed");
     if (accountRoute) return await handleAccountApi(request, env, context, url);
     if (path === "/api/notifications" || path.startsWith("/api/notifications/"))

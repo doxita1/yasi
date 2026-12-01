@@ -1,7 +1,8 @@
+import { fixture } from '../server/test-fixture.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { existsSync } from "node:fs";
+
 import { buildSmartPlan, dailyQuote, isOpenMistake, planTimeline } from "../public/smart-planner.js";
 import { bank, seenLegacy } from "../public/core-word-bank.js";
 import { grammarUnits } from "../public/advanced-grammar.js";
@@ -247,13 +248,8 @@ test("daily expressions alternate original Wave 6 entries, matching the exact au
 });
 
 function progressFixture(t) {
-  const sql = new DatabaseSync(":memory:");
+  const { sql, env } = fixture();
   t.after(() => sql.close());
-  sql.exec(readFileSync(new URL("../server/schema.sql", import.meta.url), "utf8"));
-  const env = { DB: { prepare: (query) => ({ bind: (...args) => ({
-    run: () => sql.prepare(query).run(...args),
-    first: () => sql.prepare(query).get(...args) ?? null,
-  }) }) } };
   const put = (key, value, fields) => handleApi(new Request("https://study.test/api/progress/" + encodeURIComponent(key), {
     method: "PUT", headers: { "Content-Type": "application/json", Origin: "https://study.test", "oai-authenticated-user-id": "planner-user" },
     body: JSON.stringify({ value, fields }),

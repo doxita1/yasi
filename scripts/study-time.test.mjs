@@ -1,3 +1,4 @@
+import { fixture } from '../server/test-fixture.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleApi } from "../server/api.js";
@@ -31,14 +32,8 @@ test("New and legacy profiles restore a valid daily budget without losing existi
 });
 
 test("The profile endpoint accepts integer budgets from five through 180 and preserves older clients", async () => {
-  const writes = [];
-  const env = {
-    DB: {
-      prepare: () => ({
-        bind: (...args) => ({ run: () => writes.push(args) }),
-      }),
-    },
-  };
+  const {sql,env}=fixture();
+  const writes=()=>sql.prepare("SELECT total_changes() AS count").get().count;
   async function put(value) {
     return handleApi(
       new Request("https://study.test/api/progress/profile", {
@@ -59,11 +54,11 @@ test("The profile endpoint accepts integer budgets from five through 180 and pre
     assert.equal((await response.json()).value.dailyMinutes, dailyMinutes);
   }
   assert.equal((await put({ track: "general" })).status, 200);
-  const validWrites = writes.length;
+  const validWrites = writes();
   for (const dailyMinutes of [4, 181, null, 29.5, "30"]) {
     const response = await put({ dailyMinutes });
     assert.equal(response.status, 400);
     assert.equal((await response.json()).error, "invalid_daily_minutes");
   }
-  assert.equal(writes.length, validWrites);
+  assert.equal(writes(), validWrites);
 });

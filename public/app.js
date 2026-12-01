@@ -1,6 +1,7 @@
 import { icon, esc } from "./icons.js";
 import { getDay, weekTitles } from "./curriculum.js";
 import {
+  getAccountInfo,
   getState,
   initSync,
   refreshSync,
@@ -9,7 +10,7 @@ import {
 } from "./sync.js";
 import { mountPlayer, mountReview, isSharedBlock } from "./player.js";
 import { mountSettings } from "./settings.js";
-import { mountAccountSwitcher } from "./account-switcher.js";
+import { mountAccountSwitcher, chatGPTLoginLink } from "./account-switcher.js";
 import { resourcePanel } from "./resources.js";
 import {
   deskHtml,
@@ -473,6 +474,7 @@ async function render(refresh = true) {
     main = document.querySelector("#main");
   const name =
     {
+      admin: "管理后台",
       home: "学习工作台",
       plan: "智能计划",
       coach: "AI 私教工坊",
@@ -517,6 +519,36 @@ async function render(refresh = true) {
   main.replaceChildren();
   main.dataset.route = route().join("/") || "home";
   try {
+    const info = getAccountInfo();
+    const foot = document.querySelector(".sideFoot");
+    foot.querySelector('[data-nav="admin"]')?.remove();
+    if (info.isSuperAdmin === true)
+      foot.insertAdjacentHTML(
+        "afterbegin",
+        `<a class="navLink ${page === "admin" ? "active" : ""}" data-nav="admin" href="#/admin">${icon("shield", 18)}管理后台</a>`,
+      );
+    document.body.classList.toggle("restricted", !!info.accessRestricted);
+    if (info.accessRestricted) {
+      main.innerHTML = `<section class="accessGate"><small>IELTS STUDIO　 /　 ACCESS</small>${icon("shield", 36)}<h1>白名单访问限制</h1><p>${esc(info.blockedMessage || "学习室目前仅向白名单成员开放。请使用已获准的账号登录。")}</p>${info.hostEmail ? `<p>${esc(info.hostEmail)}</p>` : ""}<div>${chatGPTLoginLink()}<button class="btn" id="gateLogin">登录站内账号</button></div></section>`;
+      main.querySelector("#gateLogin").onclick = () => window.dispatchEvent(new Event("accountlogin"));
+      return;
+    }
+    if (page === "admin") {
+      if (!info.isSuperAdmin) {
+        main.innerHTML = `<section class="accessGate">
+          <small>IELTS STUDIO / ADMIN</small>
+          ${icon("shield", 36)}
+          <h1>仅限超级管理员访问</h1>
+          <p>请使用已获超级管理员授权的 ChatGPT 账号登录管理后台。</p>
+          ${info.hostEmail ? `<p>当前登录的 ChatGPT 账号是 ${esc(info.hostEmail)}。</p>` : ""}
+          <div>${chatGPTLoginLink()}<a class="btn" href="#/home">返回学习工作台</a></div>
+        </section>`;
+        return;
+      }
+      const { mountAdmin } = await import("./admin.js");
+      if (run === version) dispose = mountAdmin(main, a);
+      return;
+    }
     const week = Number(a) || undefined;
     if (page === "transcript") {
       const { mountListeningTranscript } = await import("./listening-transcript.js");
@@ -707,7 +739,10 @@ window.addEventListener("accountwillchange", () => {
   unbindToolbar();
 });
 function resumePage(event) {
-  if (!suspended) return;
+  if (!suspended) {
+    if (event.type === "accountchange") void render(false);
+    return;
+  }
   suspended = false;
   const main = document.querySelector("#main");
   main.inert = false;

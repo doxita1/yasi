@@ -299,3 +299,5 @@
   .acctSettings > .acctCurrent { padding: 14px; }
   .settingsNav a:last-child[href="#/settings/accounts"] { grid-column: 1 / -1; }
 }
+
+.acctAdminBadge { color:var(--green); background:var(--green-soft); border-radius:1rem; padding:.25rem .6rem; font-size:.75rem; }

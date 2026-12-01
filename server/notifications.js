@@ -1,3 +1,4 @@
+import { policy, ownerAllowed } from './admin.js';
 import { RequestError, fail, json, body, bytesLimited, one, rows, stmt, digest, seal, unseal, requireMethod } from "./api-shared.js";
 import { generateNotificationDigest } from "./notification-digest.js";
 import { checkedWebhookTarget, deliverNotification, validateResendKey } from "./notification-transport.js";
@@ -228,6 +229,7 @@ export async function handleNotificationDispatch(request, env) {
       if (!token) fail(401, "invalid_cron_token");
       const row = await one(env.DB, "SELECT * FROM notification_config WHERE cron_token_hash=?", await digest(token));
       if (!row) fail(401, "invalid_cron_token");
+      if (!await ownerAllowed(env.DB,row.owner,await policy(env.DB))) fail(403,'whitelist_required');
       const input = await optionalJson(request);
       if (input.force !== undefined && typeof input.force !== "boolean") fail(400, "invalid_force");
       response = json(await sendDigest(env, row.owner, row, { force: input.force, origin: new URL(request.url).origin }));
@@ -248,8 +250,10 @@ export async function runScheduledNotifications(env, now = new Date()) {
   let after = "";
   while (true) {
     const page = await rows(env.DB, "SELECT * FROM notification_config WHERE enabled=1 AND owner>? ORDER BY owner LIMIT 64", after);
+    const settings = await policy(env.DB);
     for (const row of page) {
       try {
+        if (!await ownerAllowed(env.DB,row.owner,settings)) {totals.skipped++; continue;}
         const result = await sendDigest(env, row.owner, row, { now, scheduled: true });
         totals[result.sent ? "sent" : "skipped"]++;
       } catch { totals.failed++; }
