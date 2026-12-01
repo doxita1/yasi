@@ -319,11 +319,7 @@ export function speakingBank() {
     kind: "speaking",
   }));
 }
-export function countWords(text) {
-  return (
-    String(text || "").match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu) || []
-  ).length;
-}
+export { countWords } from "./writing-words.js";
 export function aiContext(item, stage, first = "", revisionGoal = "") {
   const rubric = criteria[item.kind].map((x) => x.join(" — ")).join("\n");
   const prompt = item.cue || item.prompt;

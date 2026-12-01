@@ -197,6 +197,8 @@ async function benchmark(browser, dist, verify) {
         assert.ok(coldScripts.every(script => !script.includes(question.prompt)), "Placement question on cold home: " + question.id);
       assert.ok(coldScripts.every(script => !script.includes("本轮评分分布") && !script.includes("Unknown flashcard rating")),
         "Flashcard UI and scheduling should load on first use");
+      assert.ok(coldScripts.every(script => !script.includes("data-wd-words") && !script.includes("已达标 · 建议保持精炼")),
+        "Writing diagnostics should load on first use");
       assert.ok(!(await readFile(path.join(site.client, styles[0]), "utf8")).includes(".fc-studio"),
         "Flashcard styling should stay outside the cold stylesheet");
       assert.ok(!files.includes("/placement.css"), "Placement CSS should load on first visit");
@@ -254,13 +256,15 @@ async function benchmark(browser, dist, verify) {
       ...(verify ? [["reading/ac-01-beyond-the-counter", ".readSplit .exam-separator"]] : []),
       ["pastpapers", ".real-exams h1"],
       ...(verify ? [
+        ["pastpapers/cam17-a/1/writing", "[data-wd-progress]"],
         ["pastpapers/cam10-a/1/reading", ".re-spread .exam-separator"],
         ["words/paper/" + encodeURIComponent("pastpapers/cam10-a/1/reading") + "/flashcards", "[data-fc-term]"],
         ["pastpapers", "[data-paper-open]", true],
         ["pastpapers/cam10-a/1/listening", ".re-audio-spread .re-questions"],
       ] : []),
       ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
-      ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes")).map(route => [route, "h1"]),
+      ...remainingNav.filter(route => !individuallyMeasured.has(route) && !(verify && route === "mistakes"))
+        .map(route => [route, verify && route === "writing" ? "[data-wd-progress]" : "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
       const admin = route.startsWith("admin");
@@ -277,6 +281,10 @@ async function benchmark(browser, dist, verify) {
       const label = route + (cached ? " (cached)" : "");
       metrics["Route " + label + " (ms)"] = Number(ms.toFixed(1));
       if (verify) assert.ok(ms < 120, label + " painted in " + ms.toFixed(1) + " ms");
+      if (route === "pastpapers/cam17-a/1/writing") {
+        await page.goBack();
+        await page.locator('[data-paper-open="reading"]').first().waitFor();
+      }
       if (route === "settings") await page.locator("#profileForm").waitFor();
       if (admin) {
         const response = await tabRead;

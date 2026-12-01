@@ -194,6 +194,7 @@
 .re-word-count { justify-content: space-between; margin: 6px 0 12px; }
 .re-editor label { display: block; font-weight: 650; margin-bottom: 10px; }
 .re-editor textarea { min-height: 290px; resize: vertical; line-height: 1.65; }
+.re-writing-column { display: grid; min-width: 0; align-content: start; gap: 14px; }
 .re-source h2, .re-record h2, .re-listen h2 { margin-bottom: 10px; }
 .re-prep { margin: 15px 0; padding: 12px; background: var(--green-soft); border-radius: 7px; }
 .re-prep strong { display: block; margin-bottom: 9px; font-variant-numeric: tabular-nums; }

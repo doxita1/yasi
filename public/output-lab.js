@@ -1,7 +1,7 @@
 import { renderStudyLinks } from "./study-links.js";
 import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { AI_MODEL_OPTIONS } from "./ai-model-options.js";
-import { esc } from "./icons.js";
+import { esc, icon } from "./icons.js";
 import {
   getState,
   saveAttempt,
@@ -24,6 +24,8 @@ import {
 import { workedExamples, writingExamples } from "./output-examples.js";
 import { writingBands } from "./output-writing.js";
 import { speakingBands } from "./output-speaking.js";
+import { annotateModelParagraph, minimumWritingWords } from "./writing-diagnostics.js";
+import { mountWritingDiagnostics } from "./writing-diagnostics-panel.js";
 
 const ids = {
   map: "Academic Task 1 · 地图",
@@ -100,6 +102,50 @@ const fieldLabel = {
   notes: "准备提纲",
   transcript: "我的转述",
 };
+const anatomyLabels = {
+  thesis: "主旨 / 概述句",
+  topic: "段落主题句",
+  cohesion: "衔接信号词",
+  lexical: "高分学术表达",
+};
+
+function modelParagraphs(example, anatomy) {
+  return example.paras.map(([paragraph, note], index) =>
+    `<div class="ol-model-paragraph"><p lang="en">${anatomy ? annotateModelParagraph(example, index) : esc(paragraph)}</p>` +
+    (anatomy ? `<aside class="ol-model-note">${esc(note)}</aside>` : "") + "</div>"
+  ).join("");
+}
+
+function writingModel(example, currentId) {
+  const bodyId = esc("ol-model-" + example.id);
+  const legend = Object.entries(anatomyLabels).map(([role, label]) =>
+    `<span data-anatomy="${role}">${label}</span>`).join("");
+  return `<details class="ol-details ol-model" data-wd-model="${esc(example.id)}">
+    <summary>${example.id === currentId ? "" : "同类范文 · "}${esc(example.title)}</summary>
+    <div class="wd-anatomy-controls">
+      <div class="wd-anatomy-toggle" role="group" aria-label="范文阅读方式">
+        <button type="button" data-wd-view="read" aria-controls="${bodyId}" aria-pressed="true">${icon("book", 16)}纯阅读视图</button>
+        <button type="button" data-wd-view="anatomy" aria-controls="${bodyId}" aria-pressed="false">${icon("layers", 16)}结构拆解视图</button>
+      </div>
+      <div class="wd-anatomy-legend" aria-label="结构图例" hidden>${legend}</div>
+    </div>
+    <div id="${bodyId}" class="wd-anatomy-text" data-wd-mode="read">${modelParagraphs(example, false)}</div>
+  </details>`;
+}
+
+function setModelView(button) {
+  if (button.getAttribute("aria-pressed") === "true") return;
+  const details = button.closest("[data-wd-model]");
+  const example = writingExamples.find(entry => entry.id === details.dataset.wdModel);
+  const mode = button.dataset.wdView;
+  const anatomy = mode === "anatomy";
+  for (const control of details.querySelectorAll("[data-wd-view]"))
+    control.setAttribute("aria-pressed", String(control === button));
+  details.querySelector(".wd-anatomy-legend").hidden = !anatomy;
+  const body = details.querySelector(".wd-anatomy-text");
+  body.dataset.wdMode = mode;
+  body.innerHTML = modelParagraphs(example, anatomy);
+}
 export const labKey = (mode, id, contextWeek = 0) =>
   ["lab", mode, contextWeek, id].join(":");
 export function mountOutputLab(
@@ -168,7 +214,7 @@ export function mountOutputLab(
   const find = (s) => container.querySelector(s);
   const selText = (k) => getDraft(key + ":" + k) || "";
   const draftId = () => (speaking ? "speech-" + stage : draft);
-  const min = () => (item.kind === "essay" ? 250 : 150);
+  const min = () => minimumWritingWords(item.kind);
   function load() {
     key = labKey(mode, item.id, weekNo);
     record = getState().attempts[key] || {};
@@ -326,12 +372,13 @@ export function mountOutputLab(
     );
   }
   function worked() {
-    const examples = speaking ? [workedExamples.speaking] :
-      writingExamples.filter((x) => x.kind === item.kind)
-        .sort((a, b) => Number(b.id === item.id) - Number(a.id === item.id));
-    return examples.map((x) =>
+    if (!speaking) return writingExamples.filter((x) => x.kind === item.kind)
+      .sort((a, b) => Number(b.id === item.id) - Number(a.id === item.id))
+      .map(example => writingModel(example, item.id)).join("");
+    const x = workedExamples.speaking;
+    return (
       '<details class="ol-details"><summary>' +
-      (!speaking && x.id !== item.id ? "同类范文 · " : "") + esc(x.title) +
+      esc(x.title) +
       "</summary>" +
       x.paras
         .map(
@@ -344,7 +391,7 @@ export function mountOutputLab(
         )
         .join("") +
       "</details>"
-    ).join("");
+    );
   }
   function languageSupport() {
     if (speaking) return '<details class="ol-details" data-ol-support><summary>本话题的口语表达</summary>' +
@@ -430,13 +477,13 @@ export function mountOutputLab(
     return (
       '<header class="ol-head"><div><p class="ol-label">' +
       base +
-      (speaking ? "口语专项" : "写作专项") +
+      (speaking ? "口语专项" : "IELTS Writing Studio Pro") +
       "</p><h1>" +
       (speaking ? "雅思口语训练室" : "雅思写作训练室") +
       "</h1><p>" +
       (speaking
         ? "日常访谈、两分钟长回答，再用没有提前展示的问题检验你的理由。"
-        : "在一篇完整作答里练习概括、比较和论证，保留原稿，再根据证据改写。") +
+        : "对照题目起草，查看用词与衔接反馈，再打磨第二稿。") +
       '</p></div><div class="ol-selects">' +
       trackSwitch +
       filter +
@@ -479,7 +526,7 @@ export function mountOutputLab(
         ? "Summarise the information by selecting and reporting the main features, and make comparisons where relevant."
         : "";
     return (
-      '<div class="ol-columns"><div class="ol-stack"><section class="ol-panel"><div class="ol-label">' +
+      '<div class="ol-writing-spread"><div class="ol-stack"><section class="ol-panel ol-writing-prompt"><div class="ol-label">' +
       ids[kind] +
       (item.essayType || item.register ? " · " + esc(item.essayType || item.register) : "") +
       " · " +
@@ -492,27 +539,20 @@ export function mountOutputLab(
       spatial + flow +
       dataTable(item.table, item.tableTitle || "题目数据 · 原创示例") +
       dataTable(item.secondTable, item.secondTableTitle) +
-      "</section>" +
-      languageSupport() +
-      comparison() +
-      worked() +
-      bandChecklist() +
-      rubric() +
-      '</div><div class="ol-stack"><section class="ol-panel"><div class="ol-actions">' +
-      btn("first", "限时初稿", draft === "first") +
-      btn("second", "第二稿", draft === "second") +
-      '</div><div class="ol-clockrow"><span data-ol-clock></span>' +
+      '</section><section class="ol-panel ol-manuscript"><div class="ol-editor-tools"><div class="ol-draft-tabs" role="group" aria-label="选择草稿">' +
+      `<button type="button" data-ol="first" aria-pressed="${draft === "first"}">限时初稿</button>` +
+      `<button type="button" data-ol="second" aria-pressed="${draft === "second"}">修改稿</button>` +
+      '</div><div class="ol-writing-timer">' + icon("clock", 15) + '<span data-ol-clock></span>' +
       btn(
         "timer",
         record.timer && !record.timer.expired
           ? "查看计时"
-          : "开始 " + (kind === "essay" ? 40 : 20) + " 分钟计时",
+          : "开始计时",
       ) +
-      "</div>" +
+      "</div></div>" +
       conflictUI(draft) +
-      '<label for="ol-editor">' +
-      esc(fieldLabel[draft]) +
-      '</label><textarea id="ol-editor" lang="en" rows="12" data-ol-input="' +
+      '<label for="ol-editor" class="ol-editor-label">' + icon("pen", 16) +
+      esc(fieldLabel[draft]) + ' · 正文</label><textarea id="ol-editor" lang="en" rows="9" data-ol-input="' +
       draft +
       '" placeholder="Write your answer in English.">' +
       esc(txt) +
@@ -520,22 +560,26 @@ export function mountOutputLab(
       countWords(txt) +
       " / " +
       min() +
-      ' 词</span><span>自动保存</span></div><label for="ol-goal">二稿主要改进什么</label><textarea id="ol-goal" rows="2" data-ol-aux="goal" placeholder="' +
+      ' 词</span><span>自动保存</span></div><label for="ol-goal">本次修改目标</label><textarea id="ol-goal" rows="2" data-ol-aux="goal" placeholder="' +
       esc(item.revision) +
       '">' +
       esc(goal) +
       '</textarea><div class="ol-actions">' +
-      btn("second", "带入初稿，开始修改") +
+      (draft === "first" ? btn("second", second ? "继续修改稿" : "带入初稿，开始修改", true) : "") +
       btn("ai", "用 AI 按四维点评") +
-      '</div></section><details class="ol-details" ' +
+      '</div></section></div><div data-wd-host></div></div>' +
+      '<section class="ol-model-library" aria-label="范文研读"><h2>' + icon("book", 21) + '范文研读</h2>' +
+      worked() + '</section><div class="ol-columns"><div class="ol-stack">' +
+      languageSupport() + comparison() + bandChecklist() + rubric() +
+      '</div><div class="ol-stack"><details class="ol-details" ' +
       (draft === "second" ? "open" : "") +
-      '><summary>逐稿对照</summary><div class="ol-dual"><article><h4>初稿 · ' +
+      '><summary>逐稿对照</summary><div class="ol-dual"><article><h4>初稿 · <span data-ol-count="first">' +
       countWords(first) +
-      ' 词</h4><div data-ol-first class="ol-copy" lang="en">' +
+      '</span> 词</h4><div data-ol-first class="ol-copy" lang="en">' +
       para(first || "尚未保存") +
-      "</div></article><article><h4>二稿 · " +
+      '</div></article><article><h4>二稿 · <span data-ol-count="second">' +
       countWords(second) +
-      ' 词</h4><div data-ol-second class="ol-copy" lang="en">' +
+      '</span> 词</h4><div data-ol-second class="ol-copy" lang="en">' +
       para(second || "尚未开始") +
       "</div></article></div></details>" +
       feedback() +
@@ -639,7 +683,7 @@ export function mountOutputLab(
   function render() {
     if (disposed) return;
     container.innerHTML =
-      '<div class="ol-root">' +
+      `<div class="ol-root${speaking ? "" : " ol-writing-studio"}">` +
       head() +
       '<p data-ol-status role="status">' +
       esc(notice) +
@@ -651,6 +695,10 @@ export function mountOutputLab(
       source(sourceLinks.bands) +
       " · 本站题目和示例均为原创练习。</footer></div>" +
       renderStudyLinks({ page: mode, text: [item.title, item.topic, item.prompt, item.cue].join(" ") });
+    if (!speaking) mountWritingDiagnostics(find("[data-wd-host]"), find("#ol-editor"), {
+      kind: item.kind, prompt: item.prompt, register: item.register,
+      draft, otherDraft: selText(draft === "first" ? "second" : "first"),
+    });
     paintTimer();
   }
   function listenText() {
@@ -929,6 +977,8 @@ export function mountOutputLab(
     msg("本次练习和复盘已保存。");
   }
   async function click(e) {
+    const view = e.target.closest("[data-wd-view]");
+    if (view) return setModelView(view);
     const b = e.target.closest("[data-ol]");
     if (!b) return;
     const id = b.dataset.ol;
@@ -1043,9 +1093,9 @@ export function mountOutputLab(
     debounce = setTimeout(flushAll, 240);
     const box = e.target;
     if (box.matches("[data-ol-input]") && !speaking) {
-      const word = find("[data-ol-words]");
-      if (word)
-        word.textContent = countWords(box.value) + " / " + min() + " 词";
+      const words = countWords(box.value);
+      find("[data-ol-words]").textContent = words + " / " + min() + " 词";
+      find('[data-ol-count="' + draft + '"]').textContent = words;
       const preview = find(
         draft === "first" ? "[data-ol-first]" : "[data-ol-second]",
       );

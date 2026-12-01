@@ -4,8 +4,9 @@ import { getState, getDraft, saveDraft, saveAttempt, putAudio, getAudio, getAcco
 import { openStudioCoach } from "./studio-tools.js";
 import { back } from "./real-exams.js";
 import { graphic, nativeText, originScan } from "./real-exams-print.js";
+import { countWords } from "./writing-words.js";
+import { mountWritingDiagnostics } from "./writing-diagnostics-panel.js";
 
-const wordCount = text => (text.match(/\b[A-Za-z0-9]+(?:[’'-][A-Za-z0-9]+)*\b/g) || []).length;
 const sourcePage = item => item.sourcePages?.length
   ? `<p class="re-caption">对应原卷第 ${item.sourcePages.map(esc).join("、")} 页</p>` : "";
 const tabs = (items, current, label) => `<div class="re-tabs" role="group" aria-label="${label}">${items.map(item =>
@@ -33,6 +34,7 @@ function speakingCopy(part) {
 }
 export function mountWriting(root, {tasks,title,key,route,category}) {
   let record = getState().attempts[key] || {}, number = record.part || tasks[0].number;
+  let diagnostics;
   const active = () => tasks.find(task => task.number === number) || tasks[0];
   const draftKey = () => `${key}:task${number}`;
   function store(patch) { record = saveAttempt(key,{labRoute:route,labTitle:title,...patch}); }
@@ -47,12 +49,16 @@ export function mountWriting(root, {tasks,title,key,route,category}) {
       ${originScan(task)}
       ${hasSample ? `<details class="re-sample"><summary>${task.comment ? "原书范文与考官评语" : "原书范文"}</summary><div class="re-copy re-sample-text" lang="en">${nativeText(task.sample)}</div>
       ${task.comment ? `<h3>考官评语</h3><div class="re-copy re-comment" lang="en">${nativeText(task.comment)}</div>` : ""}${originScan({figures:task.sampleFigures})}</details>` : ""}
-      ${sourcePage(task)}</section><section class="panel re-editor">
+      ${sourcePage(task)}</section><div class="re-writing-column"><section class="panel re-editor">
         <label for="real-essay-draft">我的作文</label><textarea id="real-essay-draft" data-paper-draft lang="en" placeholder="Write your response here…">${esc(text)}</textarea>
-        <div class="re-word-count"><span data-paper-words>${wordCount(text)} 词</span><span data-paper-draft-status role="status">${text ? "已保存草稿" : ""}</span></div>
+        <div class="re-word-count"><span data-paper-words>${countWords(text)} 词</span><span data-paper-draft-status role="status">${text ? "已保存草稿" : ""}</span></div>
         <div class="re-actions"><button class="btn green" data-paper-coach${text.trim() ? "" : " disabled"}>${icon("spark",16)} 送入 AI 私教精批</button>
         <button class="btn" data-paper-writing-done ${done || !text.trim() ? "disabled" : ""}>${done ? "本题已完成" : "标为已完成"}</button></div>
-      </section></div>` + renderStudyLinks({ page: "writing", text: title + " " + task.prompt });
+      </section><div data-wd-host></div></div></div>` + renderStudyLinks({ page: "writing", text: title + " " + task.prompt });
+    diagnostics = mountWritingDiagnostics(root.querySelector("[data-wd-host]"), root.querySelector("[data-paper-draft]"), {
+      kind: number === 2 ? "essay" : category === "G" ? "letter" : "chart",
+      prompt: task.prompt, register: task.register,
+    });
   }
   root.oninput = event => {
     if (!event.target.matches("[data-paper-draft]")) return;
@@ -66,7 +72,7 @@ export function mountWriting(root, {tasks,title,key,route,category}) {
     const done = root.querySelector("[data-paper-writing-done]");
     const finished = record.finished?.includes(number);
     done.disabled = finished || !text.trim(); done.textContent = finished ? "本题已完成" : "标为已完成";
-    root.querySelector("[data-paper-words]").textContent = `${wordCount(text)} 词`;
+    root.querySelector("[data-paper-words]").textContent = `${countWords(text)} 词`;
     root.querySelector("[data-paper-draft-status]").textContent = text ? "已保存草稿" : "";
   }
   function refreshDraft() {
@@ -76,6 +82,7 @@ export function mountWriting(root, {tasks,title,key,route,category}) {
     record = getState().attempts[key] || record;
     field.value = text;
     updateEditor(text);
+    diagnostics.refresh();
   }
   root.onclick = event => {
     const b = event.target.closest("button");
