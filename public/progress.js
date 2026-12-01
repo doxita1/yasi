@@ -1,5 +1,7 @@
 import { esc, icon } from "./icons.js";
-import { getAudio } from "./sync.js";
+import { getAudio, getState } from "./sync.js";
+import { dateLabel } from "./smart-planner.js";
+import { skillRadar, studyHeatmap } from "./report-analytics.js";
 
 const areas = {
   listening: "听力",
@@ -432,53 +434,145 @@ function abilityChart(abilities) {
       (s.accuracy === null ? "，暂无客观评分" : "，正确率 " + s.accuracy + "%")).join("。"))}</desc>${rows}</svg>`;
 }
 
-function activityChart(plan) {
-  const week = ["日", "一", "二", "三", "四", "五", "六"];
-  const weekday = (date) => week[new Date(date + "T12:00:00").getDay()];
-  const weekLabels = plan.activity.slice(0, 7).map(d => "<span>" + weekday(d.date) + "</span>").join("");
-  const activeDays = plan.activity.filter(d => d.level > 0).length;
-  const cells = plan.activity.map(d => {
-    const details = d.date + " · " + d.minutes + " 分钟 · " + d.tasks + " 项任务";
-    return `<button type="button" class="studyHeat" data-level="${d.level}" data-day-details="${esc(details)}"
-      aria-label="${esc(details)}" title="${esc(details)}"${d.date === plan.today ? ' aria-current="date"' : ''}>
-      <time datetime="${d.date}">${Number(d.date.slice(-2))}</time></button>`;
-  }).join("");
-  const last = plan.activity.at(-1);
-  return `<section class="panel reportCard activityCard" aria-labelledby="activity-title">
-    <header class="reportCardHead"><span class="reportSymbol">${icon("calendar", 21)}</span><h2 id="activity-title">近 14 天学习打卡</h2></header>
-    <div class="activitySummary"><strong>${activeDays}<small> / 14 天</small></strong><span>连续学习 ${plan.streak} 天</span></div>
-    <div class="studyHeatGrid"><div class="heatWeek" aria-hidden="true">${weekLabels}</div>${cells}</div>
-    <p class="heatDetails" data-heat-details role="status">${esc(last.date)} · ${last.minutes} 分钟 · ${last.tasks} 项任务</p>
-    <p class="heatNote">每天按参与的练习计数。练习计时和番茄专注取当日较长的一项。</p>
-    <div class="heatLegend" aria-label="颜色从浅到深表示当日学习量由少到多"><span>少</span>${[0,1,2,3,4].map(level => '<i class="studyHeat" data-level="' + level + '"></i>').join("")}<span>多</span></div>
-  </section>`;
+function radarChart(rows) {
+  const center = { x: 146, y: 126 };
+  function point(i, radius) {
+    const angle = Math.PI * (i / 3 - 0.5);
+    return [center.x + radius * Math.cos(angle), center.y + radius * Math.sin(angle)].map(n => Number(n.toFixed(2)));
+  }
+  const ring = radius => rows.map((_, i) => point(i, radius).join(",")).join(" ");
+  const summary = rows.map(row => row.label + " " + (row.value === null ? "待测评" : row.value + "%")).join("，");
+  return `<svg data-report-radar class="skillRadar" viewBox="0 0 292 252" role="img" aria-labelledby="radar-title radar-desc">
+    <title id="radar-title">六维能力雷达图</title><desc id="radar-desc">${esc(summary)}。无评分的维度停在中心。</desc>
+    ${[88,66,44,22].map(r => `<polygon class="radarRing" points="${ring(r)}"/>`).join("")}
+    ${rows.map((_, i) => {
+      const [x, y] = point(i, 88);
+      return `<line class="radarAxis" x1="146" y1="126" x2="${x}" y2="${y}"/>`;
+    }).join("")}
+    <polygon class="radarShape" points="${rows.map((s,i) => point(i, .88 * (s.value ?? 0)).join(",")).join(" ")}"/>
+    ${rows.map((s, i) => {
+      const [x, y] = point(i, 110), [cx, cy] = point(i, .88 * (s.value ?? 0));
+      const dot = s.value === null ? "" : `<circle class="radarDot" data-source="${s.source}" cx="${cx}" cy="${cy}" r="4"/>`;
+      return `${dot}<text class="radarText" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central">${s.label}</text>`;
+    }).join("")}
+    </svg>`;
 }
 
-export function plannerReportHtml(plan) {
-  return `<div class="reportOverview">
-    <section class="panel reportCard" aria-labelledby="ability-title">
-      <header class="reportCardHead"><span class="reportSymbol">${icon("chart", 21)}</span><h2 id="ability-title">多维英语能力画像</h2></header>
+function radarPanel(rows) {
+  const hasPlacement = rows.some(s => s.source === "placement");
+  return `<section class="panel reportCard radarPanel" aria-labelledby="six-skills-title">
+    <header class="reportCardHead"><span class="reportSymbol">${icon("target", 20)}</span><h2 id="six-skills-title">六维能力雷达</h2></header>
+    <div class="radarLayout">${radarChart(rows)}<ul class="radarReadings">${rows.map(s => {
+      const source = s.source === "module" ? `专项 · ${s.correct}/${s.total} 题` : s.source === "placement"
+        ? `定级 · ${s.correct}/${s.total} 题${s.total < s.sectionSize ? "（部分作答）" : ""}`
+        : s.source === "unscored" ? `已交 ${s.attempts} 次 · 待评分` : "待测评";
+      return `<li data-skill="${s.id}" data-source="${s.source}" data-value="${s.value ?? ""}">
+        <span><b>${s.label}</b><strong>${s.value === null ? "—" : s.value + "%"}</strong></span>
+        ${s.value === null ? `<a href="${s.href}" aria-label="${esc(s.label + "，" + source + "，进入练习")}">${esc(source)} ›</a>` : `<small>${esc(source)}</small>`}
+      </li>`;
+    }).join("")}</ul></div>
+    <p class="chartNote">按已完成练习的客观题计算正确率，含已交重练。写作与口语作品单独留样。${hasPlacement ? "标注「定级」的维度暂用最近一次定级作答。" : "首次定级可补充听力、阅读、词汇和语法的起点。"}</p>
+    </section>`;
+}
+
+function activityChart(heat) {
+  const labels = "日一二三四五六";
+  const today = heat.days.at(-1);
+  const dayLabel = row => row.date + " · 完成 " + row.items + " 项 · 专注 " + row.focusMinutes + " 分钟";
+  return `<section class="panel reportCard activityCard" aria-labelledby="activity-title">
+    <header class="reportCardHead"><span class="reportSymbol">${icon("calendar", 20)}</span><h2 id="activity-title">近 12 周学习活动</h2></header>
+    <dl class="calendarStats"><div><dd>${heat.activeDays}<small> 天</small></dd><dt>活跃天数</dt></div>
+      <div><dd>${heat.streak}<small> 天</small></dd><dt>当前连续学习</dt></div>
+      <div><dd>${heat.totalRecords}<small> 条</small></dd><dt>近 12 周总记录</dt></div></dl>
+    <div class="calendarCaption"><time datetime="${heat.days[0].date}">${heat.days[0].date}</time><span aria-hidden="true"></span><time datetime="${today.date}">${today.date}</time></div>
+    <div class="calendarLayout"><div class="calendarWeek" aria-hidden="true">${heat.days.slice(0, 7).map((d, i) =>
+      `<span>${i % 2 ? "" : labels[new Date(d.date + "T12:00:00").getDay()]}</span>`).join("")}</div>
+      <div data-report-heatmap class="calendarDays" role="group" aria-label="84 天的学习记录，可用方向键查看每天的明细">${heat.days.map(d =>
+        `<button type="button" class="studyHeat" data-level="${d.level}" data-date="${d.date}" data-day-details="${dayLabel(d)}"
+          aria-label="${dayLabel(d)}" title="${dayLabel(d)}" tabindex="${d === today ? 0 : -1}"${d === today ? ' aria-current="date"' : ""}></button>`).join("")}</div></div>
+    <p class="heatDetails" data-heat-details role="status">${dayLabel(today)}</p>
+    <div class="calendarFooter"><small>每次交卷或完成专注各计一条</small><div class="heatLegend" aria-label="无记录及四档学习量"><span>少</span>${[0,1,2,3,4].map(level => `<i class="studyHeat" data-level="${level}"></i>`).join("")}<span>多</span></div></div>
+    </section>`;
+}
+
+function placementCard(store) {
+  const a = store.attempts?.["placement:latest"];
+  const done = a?.completed && Number.isFinite(a.estimatedBand);
+  const measured = done && a.answered > 0;
+  const partial = measured && a.answered < a.total;
+  const date = dateLabel(a?.completedAt || a?.timestamp);
+  const history = done && date ? `<time datetime="${esc(date)}">${esc(date)}</time> · ` : "";
+  const recommendation = a?.recommendation;
+  let text = done ? "本次提交未留下作答，重新定级后可查看分项建议。" : "用四组短题建立起点，找到最值得先练的一项。";
+  if (measured && recommendation) {
+    const count = partial ? `已答 ${a.answered}/${a.total} 题。 ` : "";
+    text = count + `优先练${areas[recommendation.skill] || "基础能力"}，从${recommendation.stage}开始，每天 ${recommendation.dailyMinutes} 分钟。`;
+  }
+  return `<section class="reportPlacement" data-report-placement aria-labelledby="placement-summary-title">
+    <div class="placementStamp">${measured ? `<small>${partial ? "暂估" : "预估"} BAND</small><strong>${a.estimatedBand.toFixed(1)}</strong>` : done ? "<b>待测评</b>" : icon("compass", 46)}</div>
+    <div class="placementRec"><h2 id="placement-summary-title">${done ? "最近一次定级" : "5 分钟定级测试"}</h2>
+      <p>${history}${esc(text)}</p>${done ? `<div class="placementFigures">${["vocabulary","grammar","reading","listening"].map(id => {
+        const s = a.sections?.[id];
+        return s && s.answered ? `<span>${areas[id]} <b>${Number(s.correct)}/${Number(s.answered)}</b></span>` : `<span>${areas[id]} 待测评</span>`;
+      }).join("")}</div>` : ""}</div>
+    <div class="reportActions"><a href="${done ? "#/placement/retake" : "#/placement"}">${done ? "重新定级" : "开始定级"} ${icon("arrow", 15)}</a>
+      <button type="button" data-print-report>打印 / 导出 PDF 报告</button></div>
+    </section>`;
+}
+
+export function plannerReportHtml(plan, store = getState()) {
+  if (typeof document !== "undefined" && !document.querySelector("link[data-report-style]")) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/report-analytics.css";
+    link.dataset.reportStyle = "";
+    document.head.append(link);
+  }
+  return `<div class="reportOverview">${placementCard(store)}${radarPanel(skillRadar(store))}${activityChart(studyHeatmap(store))}
+    <section class="panel reportCard reportTraining" aria-labelledby="ability-title">
+      <header class="reportCardHead"><span class="reportSymbol">${icon("chart", 21)}</span><h2 id="ability-title">专项训练进度</h2></header>
       <div class="abilityLegend"><span title="词汇按独立回忆或听写掌握的词条计，其余按当前训练库中已完成的项目计">训练完成度</span><span>客观题正确率</span><small>— 暂无评分</small></div>
       ${abilityChart(plan.abilities)}
       <div class="abilityNext"><div><strong>优先突破 · ${esc(plan.weakest.label)}</strong><p>${esc(plan.weakest.reason)}</p></div>
         <a class="btn" href="${esc(plan.weakest.href)}">进入练习</a></div>
-    </section>${activityChart(plan)}
-  </div>`;
+    </section></div>`;
 }
 
 export function bindActivityChart(root, getPlan) {
   const show = (event) => {
+    if (event.type === "click" && event.target.closest("[data-print-report]")) {
+      window.print();
+      return;
+    }
     const cell = event.target.closest("[data-day-details]");
-    if (cell) root.querySelector("[data-heat-details]").textContent = cell.dataset.dayDetails;
+    if (!cell) return;
+    root.querySelector("[data-heat-details]").textContent = cell.dataset.dayDetails;
+    if (event.type === "focusin" || event.type === "click") {
+      const previous = root.querySelector('[data-day-details][tabindex="0"]');
+      if (previous) previous.tabIndex = -1;
+      cell.tabIndex = 0;
+    }
+  };
+  const navigate = event => {
+    const cell = event.target.closest("[data-day-details]");
+    if (!cell) return;
+    const cells = [...cell.parentNode.children], index = cells.indexOf(cell);
+    const next = { ArrowLeft: index - 7, ArrowRight: index + 7, ArrowUp: index - 1,
+      ArrowDown: index + 1, Home: 0, End: cells.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    cells[Math.max(0, Math.min(cells.length - 1, next))].focus();
   };
   const refresh = () => {
     root.querySelector(".reportOverview").outerHTML = plannerReportHtml(getPlan());
   };
   const events = ["pointerover", "focusin", "click"];
   events.forEach(name => root.addEventListener(name, show));
+  root.addEventListener("keydown", navigate);
   window.addEventListener("studyfocuscomplete", refresh);
   return () => {
     events.forEach(name => root.removeEventListener(name, show));
+    root.removeEventListener("keydown", navigate);
     window.removeEventListener("studyfocuscomplete", refresh);
   };
 }

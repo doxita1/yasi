@@ -54,7 +54,7 @@ export async function verifySmartPlanner(browser) {
       await page.locator("#ability-title").waitFor();
       assert.equal(await page.locator(".abilityChart .abilityTracks").count(), 7);
       const cells = page.locator("button.studyHeat");
-      assert.equal(await cells.count(), 14);
+      assert.equal(await cells.count(), 84);
       await cells.first().focus();
       assert.equal(await page.locator("[data-heat-details]").textContent(), await cells.first().getAttribute("aria-label"));
       await page.clock.install();
@@ -102,7 +102,7 @@ export async function verifySmartPlanner(browser) {
       assert.ok(await page.locator("[data-desk-save]").isEnabled());
       assert.equal(await page.locator("[data-desk-check]:checked").count(), 0);
       assert.deepEqual(errors, []);
-      console.log("PASS · adaptive plan sync, daily queue, expression audio and review, dated focus, 14-day report and themes.");
+      console.log("PASS · adaptive plan sync, daily queue, expression audio and review, dated focus, 84-day report and themes.");
     } finally {
       await context.close();
     }

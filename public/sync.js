@@ -583,7 +583,8 @@ export function saveAttempt(key, patch) {
   };
   store.attempts[key] = val;
   entry("progress", "attempt." + key, val);
-  if (val.completed && !prev.completed)
+  // The timestamped placement record owns the immutable submission event.
+  if (val.completed && !prev.completed && key !== "placement:latest")
     entry("attempt", key, { ...val, id: key });
   changed();
   return val;

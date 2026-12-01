@@ -88,7 +88,8 @@ export function mountWriting(root, {tasks,title,key,route,category}) {
       openStudioCoach("polish",text,`${title} · Task ${number}\n${active().prompt}\n请按雅思写作四项评分标准点评这篇作答。`, genre);
     } else if (b.hasAttribute("data-paper-writing-done")) {
       const finished = [...new Set([...(record.finished || []),number])];
-      store({finished,completed:tasks.every(t => finished.includes(t.number))}); draw();
+      const completed = tasks.every(t => finished.includes(t.number));
+      store({finished,completed,...(completed && !record.completedAt && {completedAt:new Date().toISOString()})}); draw();
     }
   };
   draw();
@@ -144,7 +145,9 @@ export function mountSpeaking(root, {parts,title,key,route,sourceNote}) {
           if (scope !== getAccountScope()) return;
           const history = record().recordings || {};
           const recordings = {...history,[n]:[...(history[n] || []),{id,at:new Date().toISOString()}]};
-          store({recordings,completed:parts.every(p => recordings[p.number]?.length)});
+          const completed = parts.every(p => recordings[p.number]?.length);
+          const completedAt = completed ? parts.map(p => recordings[p.number][0].at).sort().at(-1) : null;
+          store({recordings,completed,...(completedAt && {completedAt})});
           note = "录音已保存。";
         } catch { note = "未能保存这段录音，请检查浏览器存储空间后重试。"; }
         finally {

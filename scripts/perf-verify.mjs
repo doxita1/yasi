@@ -10,6 +10,7 @@ import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { fixture } from "../server/test-fixture.mjs";
 import { GUIDE_CHAPTERS } from "../public/guide-data.js";
+import { placementQuestions } from "../public/placement-data.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const apiLatency = 200;
@@ -180,6 +181,9 @@ async function benchmark(browser, dist, verify) {
       const coldScripts = await Promise.all([...entries, ...preloads].map(file => readFile(path.join(site.client, file), "utf8")));
       for (const chapter of GUIDE_CHAPTERS)
         assert.ok(coldScripts.every(script => !script.includes(chapter.intro)), "Handbook content on cold home: " + chapter.id);
+      for (const question of placementQuestions)
+        assert.ok(coldScripts.every(script => !script.includes(question.prompt)), "Placement question on cold home: " + question.id);
+      assert.ok(!files.includes("/placement.css"), "Placement CSS should load on first visit");
       const builtFiles = new Set(await readdir(site.client, { recursive: true }));
       const sourceFiles = await readdir(path.join(root, "public"), { recursive: true });
       const sourceHTML = await readFile(path.join(root, "public/index.html"), "utf8");
@@ -215,10 +219,15 @@ async function benchmark(browser, dist, verify) {
           .map(route => [route, '[data-guide-section="' + (route.split("/")[1] || "overview") + '"] h2'])
       : [];
     const adminData = { overview: ".admBars", users: "[data-action=detail]", whitelist: "[data-form=add]", activity: "[data-results] .admRow" };
+    const individuallyMeasured = new Set(["home", "guide", "placement", "report", "words", "reading", "pastpapers", "materials", "settings", "admin"]);
+    const remainingNav = await page.locator(".sidebar a[data-nav]").evaluateAll(links => links.map(el => el.dataset.nav));
     for (const [route, marker, cached] of [
       ...guideRoutes,
+      ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
+      ...(verify ? [["report", "[data-report-radar]"]] : []),
       ["words", ".cw-feature h2"], ["reading", "[data-reading-cards] .readingCard"],
       ["pastpapers", ".real-exams h1"], ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
+      ...remainingNav.filter(route => !individuallyMeasured.has(route)).map(route => [route, "h1"]),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
       const admin = route.startsWith("admin");

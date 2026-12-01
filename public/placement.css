@@ -1,0 +1,296 @@
+.plPage {
+  display: grid;
+  gap: 20px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+.plPage :is(h1, h2, h3, h4, p, blockquote, dl, dd, fieldset) { margin: 0; }
+.plPage button, .plPage summary { cursor: pointer; }
+.plPage :is(button, input, summary, a):focus-visible {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+.plCover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(20px, 3.3vw, 42px);
+  color: var(--hero-text);
+  background-color: var(--hero-bg);
+  border-radius: 16px;
+}
+.plCover::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(98deg, var(--hero-bg) 26%, transparent 80%),
+    repeating-radial-gradient(ellipse at 88% 210%, transparent 0 23px,
+      color-mix(in srgb, var(--hero-rule) 22%, transparent) 24px 25px, transparent 26px 42px);
+}
+.plCover .plKicker {
+  color: var(--hero-detail);
+  font: italic 1.05rem var(--serif);
+  letter-spacing: .035em;
+}
+.plCover h1 {
+  margin-block: 8px;
+  font: 720 clamp(1.75rem, 3vw, 2.75rem)/1.24 var(--serif);
+  letter-spacing: -.032em;
+}
+.plCover .plIntro { color: var(--hero-detail); font-size: .9rem; }
+.plCover .plPartialNote { color: var(--hero-detail); font-size: .8rem; margin-top: 3px; }
+.plTimer, .plBandScore {
+  display: grid;
+  min-width: 132px;
+  justify-items: center;
+  flex-shrink: 0;
+  gap: 3px;
+  padding-inline-start: clamp(12px, 2.6vw, 36px);
+  border-inline-start: 1px solid var(--hero-rule);
+}
+.plTimer > span, .plBandScore > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .75rem;
+  color: var(--hero-detail);
+}
+.plTimer output {
+  font: 550 clamp(2rem, 3.1vw, 2.9rem)/1.15 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+.plTimer button, .plCoverLinks a {
+  border: 1px solid var(--hero-rule);
+  border-radius: 6px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  padding: 5px 12px;
+  font-size: .77rem;
+}
+.plTimer button { margin-top: 4px; }
+.plPage button:disabled { cursor: default; }
+.plCover :is(button, a):focus-visible { outline-color: var(--hero-text); }
+.plLayout {
+  display: grid;
+  grid-template-columns: minmax(164px, .29fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.plNavigator, .plQuestionCard, .plBreakdown, .plPlan, .plReview {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+.plNavigator { padding: 18px 14px 14px; }
+.plNavHead, .plEyeline, .plReviewStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.plPage h2 { font: 680 1.25rem/1.4 var(--serif); }
+.plNavHead h2 { font: 650 .9rem var(--letter); }
+.plNavHead > span, .plQuestionNumber, .plNavigator small, .plBand, .plSkillRow b {
+  font-variant-numeric: tabular-nums;
+}
+.plNavHead > span { font-size: .75rem; color: var(--muted); }
+.plPage progress {
+  appearance: none;
+  border: 0;
+  display: block;
+  width: 100%;
+  height: 5px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--green);
+  overflow: hidden;
+}
+.plPage progress::-webkit-progress-bar { background: var(--surface-2); border-radius: 6px; }
+.plPage progress::-webkit-progress-value { background: var(--green); border-radius: 6px; }
+.plPage progress::-moz-progress-bar { background: var(--green); }
+.plNavigator > progress { margin-block: 11px 16px; }
+.plNavigator nav { display: grid; gap: 4px; }
+.plNavigator nav button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 9px 7px;
+  text-align: start;
+  font: 620 .86rem var(--letter);
+}
+.plSkillIcon { display: grid; place-items: center; }
+.plNavigator nav small { margin-inline-start: auto; font: 500 .7rem var(--letter); }
+.plNavigator nav button:hover, .plChoice:hover { background: var(--surface-2); }
+.plNavigator nav button[aria-current] { background: var(--green-soft); color: var(--green); border-color: var(--desk-rule); }
+.plQuestionCard { min-width: 0; padding: clamp(18px, 2.8vw, 34px); scroll-margin-top: 64px; }
+.plEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green);
+  font-size: .82rem;
+  font-weight: 670;
+}
+.plBand {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 20px;
+  padding: 2px 9px;
+  font-size: .71rem;
+  font-weight: 650;
+}
+.plQuestionNumber { color: var(--muted); margin: 20px 0 6px; font-size: .77rem; font-weight: 650; }
+.plQuestionNumber span { font-weight: 450; }
+.plChoiceSet { padding: 0; border: 0; min-inline-size: 0; }
+.plChoiceSet legend {
+  width: 100%;
+  padding: 0;
+  margin-block-end: 15px;
+  font: 610 clamp(1.13rem, 1.75vw, 1.53rem)/1.5 var(--serif);
+  color: var(--ink);
+  white-space: pre-line;
+}
+.plChoiceSet legend:focus:not(:focus-visible), .plCover h1:focus { outline: none; }
+.plChoice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  margin-block: 7px;
+  padding: 9px 12px;
+  min-height: 45px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+.plChoice input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+.plChoice:has(input:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
+.plChoice:has(input:checked) { background: var(--green-soft); border-color: var(--green); }
+.plLetter {
+  flex: 0 0 25px;
+  display: grid;
+  place-items: center;
+  height: 25px;
+  font: 650 .75rem var(--letter);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 5px;
+}
+.plChoice:has(input:checked) .plLetter { color: var(--on-green); background: var(--green); }
+.plOption { line-height: 1.45; font-size: .94rem; }
+.plQuestionActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+}
+.plPrevious { margin-inline-start: auto; }
+.plPrevious:disabled { opacity: .55; }
+.plSubmitLink {
+  color: var(--muted);
+  font: 550 .8rem var(--letter);
+  border: 0;
+  background: transparent;
+  padding: 8px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.plConfirm { margin-top: 16px; padding: 14px; background: var(--accent-soft); border-radius: 8px; }
+.plConfirm p { font-size: .85rem; margin-bottom: 10px; }
+.plPassage {
+  border-inline-start: 3px solid var(--green);
+  background: var(--green-soft);
+  border-radius: 0 6px 6px 0;
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+}
+.plPassage summary, .plScoreNote summary, .plTranscript summary { font-size: .82rem; color: var(--green); font-weight: 640; }
+.plPassage summary svg { vertical-align: text-bottom; margin-inline-end: 5px; }
+.plPassage > div { max-height: 248px; overflow-y: auto; padding: 7px 10px 2px 0; }
+.plPassage h3 { font: 650 1.1rem var(--serif); }
+.plPassage p, .plTranscript p { font: 1rem/1.68 var(--serif); margin-top: 8px; }
+.plClip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block: 12px; }
+.plClip > span { color: var(--muted); font-size: .78rem; }
+.plClip audio { display: none; }
+.plCoverLinks { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.plCoverLinks a { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.plCoverLinks a:hover, .plTimer button:not(:disabled):hover { background: var(--hero-secondary); text-decoration: underline; }
+.plBandScore strong { font: 520 clamp(3.3rem, 6vw, 5.5rem)/1.04 var(--serif); color: var(--hero-button); }
+.plResultGrid { display: grid; grid-template-columns: 1fr 1.15fr; align-items: stretch; gap: 18px; }
+.plBreakdown, .plPlan, .plReview { min-width: 0; padding: clamp(18px, 2.2vw, 28px); }
+.plBreakdown > p, .plPlan p, .plScoreNote p { font-size: .83rem; color: var(--muted); margin-top: 6px; }
+.plSkillRows { display: grid; gap: 15px; margin: 21px 0; }
+.plSkillRow { display: grid; align-items: center; column-gap: 10px; grid-template-columns: auto 1fr minmax(32px, auto); }
+.plSkillRow > span { display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; }
+.plSkillRow > span svg { color: var(--muted); }
+.plSkillRow b { font-size: .76rem; text-align: end; color: var(--green); }
+.plSkillRow small { grid-column: 2 / -1; color: var(--muted); font-size: .66rem; }
+.plScoreNote { border-top: 1px solid var(--line); padding-top: 10px; }
+.plPlan { border-top: 3px solid var(--green); }
+.plPlan h2 { margin-top: 8px; }
+.plPlan h2 span { color: var(--accent); }
+.plPlan h3 { font: 660 .94rem var(--letter); }
+.plPlanStats { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .78rem; margin: 14px 0; }
+.plPlanStats b { color: var(--green); }
+.plPlan .btn { margin-top: 16px; }
+.plReview > h2 { margin-bottom: 12px; }
+.plReviewSection { border-top: 1px solid var(--line); }
+.plReviewSection > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 2px;
+  font-size: .89rem;
+  font-weight: 650;
+}
+.plReviewSection > summary::-webkit-details-marker { display: none; }
+.plReviewSection > summary::after { content: "+"; color: var(--green); font: 1.25rem var(--letter); }
+.plReviewSection[open] > summary::after { content: "−"; }
+.plReviewSection > summary span { margin-inline-start: auto; font-size: .73rem; color: var(--muted); font-weight: 500; }
+.plReviewItem { border-top: 1px dashed var(--line); padding: 16px 5px 20px; }
+.plReviewStatus { justify-content: flex-start; font-size: .74rem; color: var(--muted); }
+.plRight, .plMiss { border-radius: 4px; padding-inline: 6px; }
+.plRight { color: var(--green); background: var(--green-soft); }
+.plMiss { color: var(--accent-ink); background: var(--accent-soft); }
+.plReviewItem h4 { font: 620 1.05rem/1.5 var(--serif); margin: 8px 0; white-space: pre-line; }
+.plReviewItem dl { font-size: .86rem; }
+.plReviewItem dl > div { display: flex; gap: 10px; }
+.plReviewItem dt { color: var(--muted); flex-shrink: 0; }
+.plReviewItem .plEvidenceLabel { font-size: .73rem; color: var(--green); font-weight: 640; margin-top: 9px; }
+.plReviewItem blockquote { border-inline-start: 2px solid var(--green); padding-inline-start: 9px; font: 1rem/1.54 var(--serif); }
+.plReviewItem .plWhy { margin-top: 8px; font-size: .84rem; }
+@media (max-width: 940px) {
+  .plLayout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .plNavigator { padding: 12px 14px; }
+  .plNavigator > progress { margin-block: 8px 10px; }
+  .plNavigator nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .plNavigator nav button { padding: 6px; }
+}
+@media (max-width: 680px) {
+  .plPage, .plResultGrid { gap: 12px; }
+  .plCover { padding: 18px 14px; gap: 10px; }
+  .plCover .plIntro { font-size: .81rem; }
+  .plTimer, .plBandScore { min-width: 84px; padding-inline-start: 10px; }
+  .plTimer button { padding: 4px 6px; }
+  .plResultGrid { grid-template-columns: 1fr; }
+  .plNavigator nav button { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .plNavigator nav small { width: 100%; text-align: center; margin: 0; }
+  .plChoice { padding: 8px; gap: 8px; }
+  .plQuestionActions .btn { padding: 8px 10px; }
+  .plReviewItem dl > div { align-items: baseline; }
+}

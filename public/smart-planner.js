@@ -40,12 +40,12 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const mod = (value, limit) => ((value % limit) + limit) % limit;
 
 // Ordinals are local calendar labels on a UTC scale, so a DST day still advances by one.
-function ordinal(date) {
+export function ordinal(date) {
   if (typeof date !== "string" || !datePattern.test(date)) return null;
   const ms = Date.parse(date + "T00:00:00Z");
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms / DAY : null;
 }
-function dateLabel(time, formatter) {
+export function dateLabel(time, formatter) {
   if (time == null || time === "") return "";
   if (typeof time === "string" && datePattern.test(time)) return ordinal(time) === null ? "" : time;
   const date = new Date(time);
@@ -54,7 +54,7 @@ function dateLabel(time, formatter) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0")].join("-");
 }
-const fromOrdinal = (value) => new Date(value * DAY).toISOString().slice(0, 10);
+export const fromOrdinal = (value) => new Date(value * DAY).toISOString().slice(0, 10);
 
 export function planTimeline(profile = {}, now = new Date()) {
   const mode = Object.hasOwn(modeDays, profile.planMode) ? profile.planMode : "full26w";
@@ -242,7 +242,7 @@ export function isOpenMistake(key, card, attempts = {}) {
   return ["reading", "materials"].includes(card.category) && Number.isInteger(card.labQuestion);
 }
 
-function attemptInfo(a, key) {
+export function attemptInfo(a, key) {
   let route = String(a.labRoute || "").replace(/^#?\//, "");
   const output = a.outputMode || a.labArea || a.skill;
   if (!route && a.readingSet) route = "reading/" + a.readingSet;
@@ -279,6 +279,7 @@ function collectActivity(state, now, today, formatter) {
   }
   for (const [key, a] of Object.entries(state.attempts || {})) {
     if (!a || typeof a !== "object") continue;
+    if (key === "placement:latest" && state.attempts["placement:" + a.timestamp]) continue;
     const { skill, href, identity } = attemptInfo(a, key);
     const dates = new Set();
     const lastSave = dateLabel(a.studyDate || a.updatedAt, formatter);

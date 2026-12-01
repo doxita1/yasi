@@ -161,6 +161,10 @@ function mergeAttempt(previous, incoming, progressKey) {
   if (!incoming || typeof incoming !== "object" || Array.isArray(incoming))
     fail(400, "invalid_attempt");
   if (!previous) return incoming;
+  // Placement records are finished snapshots. A delayed device may upload an
+  // older test after a retake; never combine choices or dates from two runs.
+  if (/^attempt\.placement:(?:latest|\d+)$/.test(progressKey))
+    return incoming.timestamp > previous.timestamp ? incoming : previous;
   const incomingLast =
     String(incoming.updatedAt || "") >= String(previous.updatedAt || "");
   const combined = incomingLast

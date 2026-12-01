@@ -5,6 +5,33 @@ import { pipeline } from "node:stream/promises";
 const catalogue = new URL("./real-exam-sources.json", import.meta.url);
 const prefix = "/api/local-exam-audio/";
 
+// Browsers need byte ranges to seek directly to transcript cue points.
+export async function streamAudio(req, res, size, openStream, headers) {
+  let start = 0, end = size - 1;
+  const range = req.headers.range;
+  headers["Accept-Ranges"] = "bytes";
+  if (range !== undefined) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (match && match[1]) {
+      start = Number(match[1]);
+      if (match[2]) end = Math.min(Number(match[2]), end);
+    } else if (match && Number(match[2]) > 0) {
+      start = Math.max(0, size - Number(match[2]));
+    } else {
+      start = size;
+    }
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
+      res.writeHead(416, { "Content-Range": "bytes */" + size }).end();
+      return;
+    }
+    headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  }
+  headers["Content-Length"] = end - start + 1;
+  res.writeHead(range ? 206 : 200, headers);
+  if (req.method === "HEAD" || !size) res.end();
+  else await pipeline(openStream({ start, end }), res);
+}
+
 export async function serveLocalExamAudio(req, res, library = "E:/yasi") {
   const raw = req.url.split("?")[0];
   if (!raw.startsWith(prefix)) return false;
@@ -26,29 +53,8 @@ export async function serveLocalExamAudio(req, res, library = "E:/yasi") {
     fd = await open(source, "r");
     const info = await fd.stat();
     if (!info.isFile() || !info.size) return fail(404);
-    const size = info.size;
-    let start = 0, end = size - 1;
-    const range = req.headers.range;
-    const headers = {"Content-Type": "audio/mpeg", "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=0",
-      "X-Content-Type-Options": "nosniff"};
-    if (range !== undefined) {
-      const m = /^bytes=(\d*)-(\d*)$/.exec(range);
-      const invalid = () => fail(416, {"Content-Range": "bytes */" + size});
-      if (!m || !(m[1] || m[2])) return invalid();
-      if (m[1]) {
-        start = Number(m[1]);
-        end = m[2] ? Math.min(Number(m[2]), end) : end;
-      } else {
-        if (Number(m[2]) <= 0) return invalid();
-        start = Math.max(0, size - Number(m[2]));
-      }
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) return invalid();
-      headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
-    }
-    headers["Content-Length"] = end - start + 1;
-    res.writeHead(range ? 206 : 200, headers);
-    if (req.method === "HEAD") res.end();
-    else await pipeline(fd.createReadStream({start, end, autoClose: false}), res);
+    await streamAudio(req, res, info.size, options => fd.createReadStream({ ...options, autoClose: false }),
+      { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=0", "X-Content-Type-Options": "nosniff" });
     return true;
   } catch {
     if (!res.headersSent) return fail(404);

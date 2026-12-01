@@ -11,7 +11,7 @@ import { localD1 } from "../server/local-d1.mjs";
 import { runScheduledNotifications } from "../server/notifications.js";
 import { previewWebhookTransport } from "./notification-webhook.mjs";
 import { startProxyChild } from "./preview-network.mjs";
-import { serveLocalExamAudio } from "./local-exam-audio.mjs";
+import { serveLocalExamAudio, streamAudio } from "./local-exam-audio.mjs";
 const childExit = await startProxyChild();
 if (childExit !== null) process.exit(childExit);
 if (process.argv.includes("--check-openai-network")) {
@@ -214,8 +214,13 @@ const server = http
         res.writeHead(404).end();
         return;
       }
+      const contentType = mime[path.extname(file)] || "application/octet-stream";
+      if (contentType.startsWith("audio/")) {
+        await streamAudio(req, res, info.size, options => createReadStream(file, options), { "Content-Type": contentType });
+        return;
+      }
       res.writeHead(200, {
-        "Content-Type": mime[path.extname(file)] || "application/octet-stream",
+        "Content-Type": contentType,
         "Content-Length": info.size,
       });
       if (req.method === "HEAD") res.end();

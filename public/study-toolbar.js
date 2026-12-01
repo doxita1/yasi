@@ -17,6 +17,7 @@ import { GUIDE_CHAPTER_DIRECTORY, GUIDE_QUESTIONS } from "./guide-directory.js";
 export { mountStudyToolbar, restoreFocus, updateFocus } from "./study-toolbar-mount.js";
 
 const sections = {
+  placement: ["定级测试", "flag"],
   guide: ["新手指南", "compass"],
   pastpapers: ["剑雅真题库", "book"],
   words: ["核心词库", "words"],
@@ -42,6 +43,7 @@ export function buildStudyIndex({ includeWordBooks = false, includeTranscripts =
       terms: normalize([title, detail, extra, sections[section][0], section].join(" ")),
     });
   }
+  add("placement", "", "5 分钟雅思定级测试", "测一测词汇、语法、阅读与听力，找到起步练习", "水平摸底 分级测试 IELTS placement test 起点诊断");
   add("guide", "", "雅思新手指南", "从选考试到拿成绩的入门手册", "IELTS Starter Handbook 初次考雅思");
   for (const chapter of GUIDE_CHAPTER_DIRECTORY)
     add("guide", chapter.id, chapter.title, "新手指南 · " + chapter.label, chapter.keywords);

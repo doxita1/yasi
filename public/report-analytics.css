@@ -1,0 +1,137 @@
+.reportOverview {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+}
+.reportPlacement, .reportTraining { grid-column: 1/-1; }
+.reportPlacement {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.4vw, 34px);
+  border: 1px solid var(--hero-bg);
+  border-radius: 15px;
+  padding: 21px clamp(18px, 2.4vw, 32px);
+  background: var(--hero-bg);
+  color: var(--hero-text);
+}
+.placementStamp {
+  display: grid;
+  place-content: center;
+  flex: 0 0 86px;
+  align-self: stretch;
+  min-height: 71px;
+  padding-right: 20px;
+  text-align: center;
+  border-right: 1px solid var(--hero-rule);
+}
+.placementStamp small { color: var(--hero-detail); font: 600 .7rem/1.2 var(--letter); letter-spacing: .07em; }
+.placementStamp strong { font: 500 3.25rem/1.08 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.placementRec { flex: 1; min-width: 0; }
+.placementRec h2 { margin: 0; font: 650 clamp(1.16rem,1.6vw,1.55rem)/1.45 var(--serif); }
+.placementRec p { margin: 5px 0 0; color: var(--hero-detail); font-size: .86rem; line-height: 1.6; }
+.placementFigures { display: flex; flex-wrap: wrap; gap: 3px 15px; margin-top: 7px; font-size: .76rem; }
+.placementFigures b { margin-left: 2px; font-variant-numeric: tabular-nums; }
+.reportActions { display: grid; justify-items: center; gap: 9px; flex: none; }
+.reportActions a, .reportActions button { font: 650 .8rem/1.4 var(--letter); }
+.reportActions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 35px;
+  border-radius: 6px;
+  padding: 6px 19px;
+  background: var(--hero-button);
+  color: var(--hero-bg);
+  text-decoration: none;
+}
+.reportActions button { padding: 3px; border: 0; background: transparent; color: var(--hero-text); }
+.reportActions button:hover, .reportActions button:focus-visible { text-decoration: underline; }
+.radarPanel, .activityCard { min-width: 0; padding: clamp(17px, 1.65vw, 26px); }
+.radarPanel { display: flex; flex-direction: column; }
+.radarLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(128px, .64fr); gap: 10px; align-items: center; flex: 1; }
+.skillRadar { display: block; width: 100%; max-height: 257px; }
+.radarRing { stroke: var(--line-strong); stroke-width: 1; fill: transparent; }
+.radarRing:first-of-type { fill: var(--green-soft); }
+.radarAxis { stroke: var(--line-strong); stroke-width: .8; stroke-dasharray: 2 3; }
+.radarShape { fill: color-mix(in srgb, var(--green) 23%, transparent); stroke: var(--green); stroke-width: 2.3; stroke-linejoin: round; }
+.radarDot { fill: var(--green); stroke: var(--surface); stroke-width: 1.6; }
+.radarDot[data-source="placement"] { fill: var(--surface); stroke: var(--green); stroke-width: 2.1; }
+.radarText { fill: var(--ink); font: 650 13px var(--letter); }
+.radarReadings { min-width: 0; padding: 0; margin: 12px 0; list-style: none; }
+.radarReadings li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.radarReadings li:last-child { border-bottom: 0; }
+.radarReadings li > span { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font-size: .81rem; }
+.radarReadings strong { color: var(--green); font-variant-numeric: tabular-nums; }
+.radarReadings a, .radarReadings small { display: block; color: var(--muted); font-size: .72rem; line-height: 1.35; }
+.radarReadings a { color: var(--green); text-underline-offset: 3px; }
+.chartNote { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; line-height: 1.55; }
+.calendarStats { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin: 16px 0; }
+.calendarStats dd { margin: 0; color: var(--green); font: 600 clamp(1.65rem,2.8vw,2.35rem)/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.calendarStats small { font: 500 .72rem var(--letter); }
+.calendarStats dt, .calendarCaption, .calendarWeek, .calendarFooter small { color: var(--muted); font-size: .73rem; }
+.calendarStats dt { margin-top: 3px; }
+.calendarCaption { display: flex; gap: 8px; align-items: center; margin-bottom: 7px; font-variant-numeric: tabular-nums; }
+.calendarCaption span { flex: 1; border-top: 1px solid var(--line); }
+.calendarLayout { display: grid; grid-template-columns: 13px minmax(0,1fr); gap: 5px; }
+.calendarWeek, .calendarDays { display: grid; grid-template-rows: repeat(7,minmax(0,1fr)); gap: 3px; }
+.calendarWeek span { align-self: center; font-size: .64rem; line-height: 1; }
+.calendarDays { grid-template-columns: repeat(12,minmax(0,1fr)); grid-auto-flow: column; }
+.calendarDays button.studyHeat { display: block; width: 100%; min-height: 0; height: clamp(12px,1.32vw,19px); border-radius: 3px; }
+.calendarDays .studyHeat[data-level="1"], .calendarFooter .studyHeat[data-level="1"] { --heat-color: color-mix(in srgb, var(--green) 22%, var(--surface)); }
+.calendarDays .studyHeat[data-level="2"], .calendarFooter .studyHeat[data-level="2"] { --heat-color: color-mix(in srgb, var(--green) 44%, var(--surface)); }
+.calendarDays .studyHeat[data-level="3"], .calendarFooter .studyHeat[data-level="3"] { --heat-color: color-mix(in srgb, var(--green) 72%, var(--surface)); }
+.activityCard .heatDetails { margin: 9px 0 12px; font-size: .78rem; color: var(--ink); }
+.calendarFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
+.calendarFooter small { font-size: .7rem; }
+.calendarFooter .heatLegend { border: 0; margin: 0; padding: 0; gap: 2px; font-size: .68rem; }
+.calendarFooter .heatLegend i { width: 9px; height: 9px; border-radius: 2px; }
+@media (max-width: 1050px) {
+  .reportOverview { grid-template-columns: minmax(0,1fr); }
+  .radarLayout { grid-template-columns: minmax(0,1fr) minmax(0,.78fr); gap: 20px; }
+}
+@media (max-width: 580px) {
+  .reportPlacement { flex-wrap: wrap; gap: 13px; padding: 16px; }
+  .placementStamp { flex-basis: 61px; padding-right: 11px; }
+  .placementStamp strong { font-size: 2.6rem; }
+  .placementFigures { gap: 2px 8px; }
+  .reportActions { display: flex; align-items: center; gap: 15px; width: 100%; }
+  .radarLayout { grid-template-columns: 1fr; gap: 0; }
+  .skillRadar { height: 195px; margin: 8px auto 0; }
+  .radarReadings { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px 11px; }
+  .radarReadings li { border: 0; }
+  .calendarDays button.studyHeat { height: 18px; }
+}
+@page studio-report { size: A4 portrait; margin: 13mm 14mm; }
+@media print {
+  body:has(#main[data-route="report"]) { page: studio-report; }
+  html:has(#main[data-route="report"]), body:has(#main[data-route="report"]) {
+    background: #fff !important; color: #17291e; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  body:has(#main[data-route="report"]) > :not(#shell),
+  .shell:has(#main[data-route="report"]) :is(.sidebar,.shade,.topbar,.studioFooter),
+  #main[data-route="report"] > :not(.pageHead,.reportOverview),
+  #main[data-route="report"] :is(.reportActions,.reportTraining > :not(.abilityNext),.abilityNext a) { display: none !important; }
+  .shell:has(#main[data-route="report"]), .mainarea:has(#main[data-route="report"]) { display: block; min-height: 0; }
+  #main[data-route="report"] {
+    --ink: #192a20; --muted: #43564a; --green: #245a41; --line: #c7d2c9; --line-strong: #99ab9c;
+    --surface: #fff; --surface-2: #eff1ed; --green-soft: #edf3ed; --accent-soft: #f3efe8; --accent-ink: #68502d;
+    --hero-bg: #ecf1eb; --hero-text: #1d3a2b; --hero-rule: #9aac9e; --hero-detail: #334e40;
+    margin: 0; padding: 0; max-width: none; background: #fff; color: var(--ink);
+  }
+  #main[data-route="report"] .pageHead { margin-bottom: 5mm; }
+  .reportOverview { display: block; margin: 0; }
+  .reportOverview > section { box-shadow: none; break-inside: avoid; margin: 0 0 3mm; }
+  .reportOverview .reportPlacement { display: flex; flex-wrap: nowrap; padding: 3mm 5mm; border: 1px solid var(--line); }
+  .reportOverview .reportCard { padding: 3mm 5mm; }
+  .reportOverview .reportCardHead h2 { font-size: 13pt; }
+  .reportOverview .reportSymbol { height: 26px; width: 26px; }
+  .reportOverview .radarLayout { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
+  .reportOverview .skillRadar { height: 46mm; margin: 0; }
+  .reportOverview .radarReadings { display: block; margin: 0; }
+  .reportOverview .radarReadings li { padding: 1px 0; border: 0; }
+  .reportOverview .chartNote { padding-top: 2mm; }
+  .reportOverview .calendarStats { margin: 2mm 0; }
+  .reportOverview .calendarStats dd { font-size: 17pt; }
+  .reportOverview .calendarDays button.studyHeat { height: 2.9mm; }
+  .reportOverview .calendarFooter { padding-top: 2mm; }
+  .reportTraining .abilityNext { border: 0; margin: 0; padding: 0; }
+}

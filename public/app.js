@@ -41,6 +41,7 @@ const TABS = [
     [
       ["home", "home", "学习工作台"],
       ["guide", "compass", "新手指南"],
+      ["placement", "flag", "定级测试"],
       ["plan", "target", "智能计划"],
       ["coach", "spark", "AI 私教工坊"],
       ["words", "words", "雅思核心词汇"],
@@ -488,6 +489,7 @@ async function render({ navigation = false, remote = false } = {}) {
       admin: "管理后台",
       home: "学习工作台",
       guide: "雅思新手指南",
+      placement: "5 分钟雅思定级测试",
       plan: "智能计划",
       coach: "AI 私教工坊",
       courses: "全部课程",
@@ -569,6 +571,11 @@ async function render({ navigation = false, remote = false } = {}) {
     if (page === "guide") {
       const { mountGuide } = await import("./guide.js");
       if (run === version) dispose = mountGuide(main, { section: a, item: b });
+      return;
+    }
+    if (page === "placement") {
+      const { mountPlacement } = await import("./placement.js");
+      if (run === version) dispose = mountPlacement(main, { retake: a === "retake" });
       return;
     }
     if (page === "transcript") {

@@ -305,7 +305,8 @@ function deskBanner({ plan, tasks }, pending) {
       <h2>${greeting}，${heading}</h2>
       <p>${primary ? (resume ? "上次练到" : "今日首项") + " · " + esc(primary.title) : "可以去看看今天的学习记录。"}</p>
       <div class="heroActions"><a class="btn green" href="${esc(primary?.href || "#/report")}" ${first && !resume ? 'data-enter-task="' + esc(first.id) + '"' : ""}>${primaryLabel} ${icon("arrow", 15)}</a>
-        ${!readingAction && firstReading ? button("reading/" + firstReading.id, "开始限时阅读") : button("plan", "调整计划")}</div>
+        ${!readingAction && firstReading ? button("reading/" + firstReading.id, "开始限时阅读") : button("plan", "调整计划")}
+        ${getState().attempts["placement:latest"]?.completed ? button("report", "查看定级报告") : button("placement", "5 分钟定级测试")}</div>
     </div></div>
     <div class="deskMetrics">${targetRing(plan)}
       <div class="deskTotals">${stat(plan.streak, "连续学习", "calendar", "天")}${stat(plan.masteredWords, "掌握词条", "words", "个")}${stat(plan.completedSpecialties, "已完成专项", "check", "项")}</div>
@@ -390,6 +391,7 @@ function onboardingCard(profile) {
       ${goalChips("track", "考试方向", [["academic", "A 类学术"], ["general", "G 类培训"]], "academic")}
       ${numericGoals.map(goal => savedGoalChips(profile, goal)).join("")}
     </div><div class="deskGoalActions"><button class="btn green" type="submit">保存并生成专属计划 ${icon("arrow", 15)}</button>
+      <a class="miniAction" href="#/placement">${getState().attempts["placement:latest"]?.completed ? "查看最近定级结果 →" : "先做 5 分钟定级测试 →"}</a>
       <a class="miniAction" href="#/guide">雅思小白先看新手指南 →</a></div></form>`;
 }
 function guestSyncBar() {
