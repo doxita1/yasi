@@ -152,9 +152,24 @@ function mountCatalog(root, library, essayOnly) {
       ? `<a class="panel re-essay-link" href="#/pastpapers/essays"><span>${icon("pen",20)} 历年雅思大作文真题</span>
         <b>2015–2020 · ${library.essays.count} 题 ${icon("right",14)}</b></a>` : "";
     const focused = !sections.length && (number || skill || words.length);
-    result.innerHTML = sections.join("") + essayCard
+    const appendix = essayCard
       + (earlyPractice.length ? `<details class="panel re-panel re-early"${focused && !reference.length ? " open" : ""}><summary>剑 1–2 写作与口语练习</summary>${earlyPractice.join("")}</details>` : "")
       + (reference.length ? `<details class="panel re-panel re-early" data-paper-archive${focused ? " open" : ""}><summary>早期旧制与原书勘误参考卷（仅阅读，不计自动分） <small>${reference.length} 卷</small></summary><div class="re-reference-links">${reference.join("")}</div></details>` : "");
+    // Mount the first books with the filters. Spread offscreen cards across frames
+    // so parsing hundreds of inline icons never holds up the catalogue's first paint.
+    const end = document.createElement("template");
+    result.replaceChildren(end);
+    function appendBooks(start) {
+      if (revision !== run || !root.isConnected) return;
+      const next = start + 2;
+      end.insertAdjacentHTML("beforebegin", sections.slice(start, next).join(""));
+      if (next < sections.length) requestAnimationFrame(() => appendBooks(next));
+      else {
+        end.insertAdjacentHTML("beforebegin", appendix);
+        end.remove();
+      }
+    }
+    appendBooks(0);
     if (wantsEssays && (category === "essays" || words.length) && library.essays.count) {
       result.insertAdjacentHTML("beforeend", '<p class="pageNote" data-essay-loading>正在读取大作文题目…</p>');
       loadShard(library.essays.shard).then(data => {

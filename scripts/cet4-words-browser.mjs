@@ -85,7 +85,9 @@ async function resumePublishedRun(page, base) {
   await page.locator(".cw-question [type=submit]").click();
   await page.locator(".readFeedback.correct").waitFor();
   await page.goto(base + "/#/words");
-  assert.match(await page.locator('a[href="#/words/cet4-daily/train"]').innerText(), /1 \/ \d+ 已练/);
+  const book = page.locator('a[href="#/words/cet4-daily/train"]');
+  await book.scrollIntoViewIfNeeded();
+  assert.match(await book.innerText(), /1 \/ \d+ 已练/);
 }
 
 export async function verifyCet4Words(page, base) {

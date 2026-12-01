@@ -207,6 +207,7 @@ async function verifyWorkshop(p, base, preferredId) {
     assert.match(await page.locator("[data-msg]").innerText(), /先核对/);
     await flush(page);
     await navigate(mobile, url, unitRoute);
+    await mobile.waitForFunction(text => document.querySelector("[data-material-draft]")?.value === text, scratch);
     assert.equal(await drafts(mobile).inputValue(), scratch);
     await navigate(page, url, dayRoute);
     const dailyLink = page.locator('a.btn[href="#/' + unitRoute + '"]');

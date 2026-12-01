@@ -2,12 +2,18 @@ import { accountFetch as fetch, notifyAccountStale, setPageOwner } from "./accou
 import { syncAppearance } from "./theme.js";
 const PREFIX = "yasi-study-v1:";
 const MAX_FLUSH_PASSES = 32;
+const RECONNECT_INTERVAL = 2500;
 const listeners = new Set();
 let scope = "guest";
 let authenticated = false;
 let accountInfo = { authenticated: false, accounts: [] };
 let transitioning = false;
 let refreshAfterTransition = false;
+let reconnectPromise, releaseCooldown, protectedWrites;
+let accountVersion = 0;
+let vaultRefreshPending = false, canonicalAttemptVersion = 0;
+let lastReconnectAt = -Infinity;
+let archiveTimer, pendingArchive, archiveWrite;
 const vaultChangedKey = PREFIX + "vault-changed";
 const pendingRecordings = new Set();
 let initPromise,
@@ -116,16 +122,22 @@ function db() {
     });
   return database;
 }
-async function idb(bucket, key, value) {
+async function idb(bucket, key, value, savedAt) {
   const handle = await db();
   if (!handle) return undefined;
   return new Promise((resolve) => {
     try {
       const write = value !== undefined;
       const tx = handle.transaction(bucket, write ? "readwrite" : "readonly");
-      const req = write
-        ? tx.objectStore(bucket).put(value, key)
-        : tx.objectStore(bucket).get(key);
+      const objects = tx.objectStore(bucket);
+      const req = write && !savedAt ? objects.put(value, key) : objects.get(key);
+      if (write && savedAt) req.onsuccess = () => {
+        // Compare inside the same transaction as put: another tab may have
+        // already checkpointed a newer snapshot while our debounce was pending.
+        let existingAt;
+        try { existingAt = req.result && JSON.parse(req.result).savedAt; } catch {}
+        if (!existingAt || existingAt <= savedAt) objects.put(value, key);
+      };
       tx.oncomplete = () => resolve(write ? true : req.result);
       tx.onabort = tx.onerror = () => resolve(undefined);
     } catch {
@@ -142,20 +154,31 @@ function emit() {
     }
   }
 }
-function persist() {
-  store.savedAt = new Date().toISOString();
-  const snapshot = JSON.stringify(store);
-  const id = scope;
-  const written = localWrite("state:" + id, snapshot);
-  const archived = idb("accounts", id, snapshot).then((ok) => {
+function flushArchive() {
+  clearTimeout(archiveTimer);
+  if (!pendingArchive) return archiveWrite;
+  const { id, snapshot, written, savedAt } = pendingArchive;
+  pendingArchive = undefined;
+  archiveWrite = idb("accounts", id, snapshot, savedAt).then((ok) => {
     if (!ok && !written && scope === id) {
       store.syncStatus = "storage-error";
       emit();
     }
     return written || Boolean(ok);
   });
+  return archiveWrite;
+}
+function persist(immediate = false) {
+  // Multiple edits can land in one millisecond. Keep cache ordering and
+  // revision-based view indexes stable even when the local clock moves back.
+  store.savedAt = new Date(Math.max(Date.now(), (Date.parse(store.savedAt) || 0) + 1)).toISOString();
+  const snapshot = JSON.stringify(store);
+  const written = localWrite("state:" + scope, snapshot);
+  pendingArchive = { id: scope, snapshot, savedAt: store.savedAt, written };
+  clearTimeout(archiveTimer);
+  if (!immediate) archiveTimer = setTimeout(flushArchive, 350);
   emit();
-  return archived;
+  if (immediate) return flushArchive();
 }
 async function req(path, options = {}) {
   const response = await fetch("/api/" + path, {
@@ -182,6 +205,7 @@ const sendJSON = (method, data) => ({
   body: JSON.stringify(data),
 });
 function entry(type, key, value) {
+  protectedWrites?.add(type + "/" + key);
   store.queue[type + "/" + key] = {
     type,
     key,
@@ -199,26 +223,43 @@ function changed() {
   persist();
   schedule();
 }
-function mergeRemote(remote) {
-  const queued = (type, key) => Object.hasOwn(store.queue, type + "/" + key);
+// API values are JSON. Ignore object property order as well as object identity.
+function sameData(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object") return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length &&
+    keys.every(key => Object.hasOwn(right, key) && sameData(left[key], right[key]));
+}
+function mergeRemote(remote, protectedKeys) {
+  let merged = false;
+  function replace(group, key, value) {
+    if (sameData(group[key], value)) return;
+    group[key] = value;
+    merged = true;
+  }
+  const queued = (type, key) => Object.hasOwn(store.queue, type + "/" + key) || protectedKeys?.has(type + "/" + key);
   for (const [key, val] of Object.entries(remote.progress || {})) {
     if (queued("progress", key)) continue;
-    if (key === "profile") store.profile = restoreProfile(store.profile, val);
-    else if (key.startsWith("attempt.")) store.attempts[key.slice(8)] = val;
-    else if (key.startsWith("review.")) store.review[key.slice(7)] = val;
-    else if (key.startsWith("focus.")) store.focusSessions[key.slice(6)] = val;
+    if (key === "profile") replace(store, "profile", restoreProfile(store.profile, val));
+    else if (key.startsWith("attempt.")) replace(store.attempts, key.slice(8), val);
+    else if (key.startsWith("review.")) replace(store.review, key.slice(7), val);
+    else if (key.startsWith("focus.")) replace(store.focusSessions, key.slice(6), val);
   }
   for (const [key, draft] of Object.entries(remote.drafts || {})) {
-    if (!queued("draft", key)) store.drafts[key] = { ...draft };
+    if (queued("draft", key)) continue;
+    replace(store.drafts, key, draft);
     const unresolved = new Set((draft.conflicts || []).map((c) => c.id));
-    store.conflicts = store.conflicts.filter(
-      (c) => c.key !== key || unresolved.has(c.id) || queued("draft", key),
-    );
+    if (store.conflicts.some(c => c.key === key && !unresolved.has(c.id))) {
+      store.conflicts = store.conflicts.filter(c => c.key !== key || unresolved.has(c.id));
+      merged = true;
+    }
     for (const branch of draft.conflicts || []) {
       if (
         !store.conflicts.some((item) => item.id === branch.id) &&
         !store.acknowledged?.includes(branch.id)
-      )
+      ) {
         store.conflicts.push({
           id: branch.id,
           key,
@@ -226,10 +267,17 @@ function mergeRemote(remote) {
           remote: draft.text,
           revision: draft.revision,
         });
+        merged = true;
+      }
     }
   }
+  return merged;
 }
-async function openSession(session) {
+function requestSession(timeout) {
+  return req("session", { headers: { "X-Yasi-Include-State": "1" }, signal: AbortSignal.timeout(timeout) });
+}
+async function openSession(payload) {
+  const { state: remote, ...session } = payload || {};
   authenticated = Boolean(session?.authenticated && session.userId);
   accountInfo = authenticated || session?.accessRestricted ? session : { authenticated: false, accounts: [] };
   setPageOwner(authenticated ? session.userId : null);
@@ -243,10 +291,12 @@ async function openSession(session) {
         store = restoreState(recovered);
     } catch {}
   }
+  const previousStatus = store.syncStatus;
+  let merged = false;
   store.syncStatus = authenticated ? "pending" : "local";
   if (authenticated) {
     try {
-      mergeRemote(await req("state", { signal: AbortSignal.timeout(7000) }));
+      merged = mergeRemote(remote ?? await req("state", { signal: AbortSignal.timeout(7000) }));
       if (Object.keys(store.queue).length) await flushSync();
       else store.syncStatus = "synced";
     } catch (error) {
@@ -254,70 +304,129 @@ async function openSession(session) {
       if (error.body?.error === "account_changed" && transitioning) refreshAfterTransition = true;
     }
   }
-  persist();
+  if (merged || previousStatus !== store.syncStatus) persist();
 }
 export function initSync() {
   if (initPromise) return initPromise;
   initPromise = (async () => {
     let session;
     try {
-      session = await req("session", { signal: AbortSignal.timeout(6000) });
+      session = await requestSession(6000);
     } catch {}
     // Confirm the gateway identity before opening any private local cache.
     await openSession(session);
-    schedule();
-    window.addEventListener("online", () => void reconnect());
+    lastReconnectAt = performance.now();
+    if (Object.keys(store.queue).length) schedule();
+    window.addEventListener("online", () => void reconnect({ force: true }));
     window.addEventListener("storage", event => {
-      if (event.key === vaultChangedKey) void reconnect();
+      if (event.key !== vaultChangedKey) return;
+      // An outstanding response may already contain the previous cookie's
+      // identity. Recheck it once after all vault changes received in flight.
+      if (protectedWrites) vaultRefreshPending = true;
+      else void reconnect({ force: true });
     });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible")
         void reconnect();
+      else if (document.visibilityState === "hidden") void flushArchive();
     });
+    window.addEventListener("pagehide", flushArchive);
     return getState();
   })();
   return initPromise;
 }
-export async function refreshSync() {
-  return reconnect();
+export function refreshSync(options) {
+  return reconnect(options);
 }
-async function reconnect() {
+function reconnect({ force = false } = {}) {
   if (transitioning) {
     refreshAfterTransition = true;
-    return;
+    return Promise.resolve();
   }
-  const original = store;
-  const current = () => original === store && !transitioning;
+  if (reconnectPromise) {
+    if (force) releaseCooldown?.();
+    return reconnectPromise;
+  }
+  const remaining = RECONNECT_INTERVAL - (performance.now() - lastReconnectAt);
+  let ready;
+  if (!force && remaining > 0) {
+    // Multiple route changes share one trailing read. An online/vault event
+    // releases the same promise immediately without starting another request.
+    ready = new Promise(resolve => {
+      const timer = setTimeout(resolve, Math.ceil(remaining));
+      releaseCooldown = () => { clearTimeout(timer); resolve(); };
+    });
+  }
+  reconnectPromise = Promise.resolve(ready).then(() => {
+    releaseCooldown = undefined;
+    if (transitioning) {
+      refreshAfterTransition = true;
+      return;
+    }
+    lastReconnectAt = performance.now();
+    // A write can complete while the session snapshot is in flight. Keep those
+    // keys protected even after their queue entries have been acknowledged.
+    protectedWrites = new Set(Object.keys(getState().queue));
+    return refreshRemote();
+  }).finally(() => {
+    reconnectPromise = undefined;
+    protectedWrites = undefined;
+    if (vaultRefreshPending) {
+      vaultRefreshPending = false;
+      void reconnect({ force: true });
+    }
+  });
+  return reconnectPromise;
+}
+async function refreshRemote() {
+  const version = accountVersion;
+  let seenAttemptVersion = canonicalAttemptVersion;
+  const current = () => version === accountVersion && !transitioning;
   try {
-    const session = await req("session", { signal: AbortSignal.timeout(3500) });
+    const payload = await requestSession(3500);
+    const { state: snapshot, ...session } = payload;
     if (!current()) return;
     const next =
       session?.authenticated && session.userId
         ? "account:" + session.userId
         : "guest";
     if (next !== scope) {
-      if (!session?.authenticated || accountInfo.accessRestricted) await switchAccountInPlace(session);
+      if (!session?.authenticated || accountInfo.accessRestricted) await switchAccountInPlace(payload);
       else notifyAccountStale();
       return;
     }
-    if ((session.authenticated || session.accessRestricted || accountInfo.accessRestricted) && JSON.stringify(session) !== JSON.stringify(accountInfo)) {
+    if ((session.authenticated || session.accessRestricted || accountInfo.accessRestricted) && !sameData(session, accountInfo)) {
+      const gateChanged = !!session.accessRestricted !== !!accountInfo.accessRestricted ||
+        !!session.isSuperAdmin !== !!accountInfo.isSuperAdmin || !!session.accessRestricted;
       accountInfo = session;
-      window.dispatchEvent(new CustomEvent("accountchange", { detail: session }));
+      window.dispatchEvent(new CustomEvent(gateChanged ? "accountchange" : "accountmetadata", { detail: session }));
     }
     authenticated = !!session.authenticated;
     if (authenticated) {
-      if (Object.keys(store.queue).length) await flushSync();
+      const remote = snapshot ?? await req("state", { signal: AbortSignal.timeout(3500) });
       if (!current()) return;
-      const remote = await req("state", { signal: AbortSignal.timeout(3500) });
-      if (!current()) return;
-      mergeRemote(remote);
-      store.syncStatus = Object.keys(store.queue).length ? "pending" : "synced";
-      persist();
+      const merged = mergeRemote(remote, protectedWrites);
+      const pending = Object.keys(store.queue).length > 0;
+      const status = pending ? "pending" : "synced";
+      const statusChanged = store.syncStatus !== status;
+      store.syncStatus = status;
+      if (merged) persist();
+      else if (statusChanged) emit();
+      if (merged || seenAttemptVersion !== canonicalAttemptVersion) {
+        window.dispatchEvent(new CustomEvent("remotesync"));
+        seenAttemptVersion = canonicalAttemptVersion;
+      }
+      if (pending) await flushSync();
+      if (current() && seenAttemptVersion !== canonicalAttemptVersion)
+        window.dispatchEvent(new CustomEvent("remotesync"));
     }
   } catch {
     if (store && current()) {
-      store.syncStatus = scope === "guest" ? "local" : "offline";
-      emit();
+      const status = scope === "guest" ? "local" : "offline";
+      if (store.syncStatus !== status) {
+        store.syncStatus = status;
+        emit();
+      }
     }
   }
 }
@@ -351,7 +460,9 @@ export function startAccountRecording(recorder, ...args) {
 async function transition(mayChangeOwner, mutate, suppliedSession) {
   if (transitioning) throw new Error("账号操作正在进行，请稍候。");
   transitioning = true;
+  accountVersion++;
   try {
+    await flushArchive();
     if (mayChangeOwner) {
       window.dispatchEvent(new Event("accountwillchange"));
       clearTimeout(flushTimer);
@@ -359,29 +470,29 @@ async function transition(mayChangeOwner, mutate, suppliedSession) {
       await Promise.all(pendingRecordings);
       // For an external switch the cookie has already changed. The old queue
       // stays persisted under its original owner until that account is reopened.
-      const drained = authenticated ? await flushSync() : await persist();
-      if (authenticated && !drained && Object.keys(store.queue).length) {
-        // Another tab may have written a newer cache while this tab was stale.
-        // Checkpoint this tab's pending entries before releasing its store.
-        if (mutate || !await persist())
-          throw Object.assign(new Error("当前账号还有待同步的学习记录，请同步完成后再切换。"), { code: "sync_pending" });
-      }
+      if (syncPromise) await syncPromise;
+      const pending = Object.keys(store.queue).length > 0;
+      const drained = authenticated && mutate ? await flushSync() : !pending || await persist(true);
+      if (authenticated && !drained && Object.keys(store.queue).length)
+        throw Object.assign(new Error("当前账号还有待同步的学习记录，请同步完成后再切换。"), { code: "sync_pending" });
+      await flushArchive();
     }
     const session = mutate ? await mutate() : suppliedSession;
     if (!session || typeof session.authenticated !== "boolean" || (session.authenticated && !session.userId))
       throw Object.assign(new Error("账号状态读取失败，请重试。"), { code: "service_unavailable" });
+    const { state: remote, ...info } = session;
     const nextScope = session.authenticated ? "account:" + session.userId : "guest";
     if (nextScope !== scope) {
       await openSession(session);
       syncAppearance(store.profile, true);
     } else {
-      accountInfo = session;
+      accountInfo = info;
     }
-    window.dispatchEvent(new CustomEvent("accountchange", { detail: session }));
+    window.dispatchEvent(new CustomEvent("accountchange", { detail: accountInfo }));
     if (mutate) {
       try { localStorage.setItem(vaultChangedKey, crypto.randomUUID()); } catch {}
     }
-    return session;
+    return info;
   } catch (error) {
     if (mayChangeOwner) window.dispatchEvent(new Event("accountchangecancel"));
     throw error;
@@ -390,7 +501,7 @@ async function transition(mayChangeOwner, mutate, suppliedSession) {
     if (Object.keys(getState().queue).length) schedule();
     if (refreshAfterTransition) {
       refreshAfterTransition = false;
-      void reconnect();
+      void Promise.resolve(reconnectPromise).then(() => reconnect({ force: true }));
     }
   }
 }
@@ -574,8 +685,13 @@ async function flushQueueSnapshot() {
           op.key.startsWith("attempt.") &&
           store.queue[queueId]?.nonce === op.nonce &&
           saved.value
-        )
-          store.attempts[op.key.slice(8)] = saved.value;
+        ) {
+          const id = op.key.slice(8);
+          if (!sameData(store.attempts[id], saved.value)) {
+            store.attempts[id] = saved.value;
+            canonicalAttemptVersion++;
+          }
+        }
       }
       if (op.type === "attempt")
         await req("attempts", sendJSON("POST", op.value));
@@ -626,18 +742,13 @@ async function flushQueueSnapshot() {
   }
 }
 export function flushSync() {
+  const checkpoint = flushArchive();
   if (!authenticated) return Promise.resolve(false);
   if (syncPromise) return syncPromise;
+  if (!Object.keys(store.queue).length) return Promise.resolve(checkpoint).then(() => true);
   syncPromise = (async () => {
     try {
-      // Check the current cookie before sending records queued for a browser account.
-      const session = await req("session");
-      if (!session.authenticated || "account:" + session.userId !== scope) {
-        notifyAccountStale();
-        store.syncStatus = "offline";
-        emit();
-        return false;
-      }
+      await checkpoint;
       let passes = 0;
       do {
         // Continuous edits can keep replacing acknowledged entries with new nonces.

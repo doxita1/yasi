@@ -1,35 +1,14 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { handleApi } from "./api.js";
+import { localD1 } from "./local-d1.mjs";
 
 export function fixture() {
   const sql = new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
   const objects = new Map();
   const env = {
-    DB: {
-      prepare(query) {
-        const s = sql.prepare(query);
-        return {
-          bind: (...args) => ({
-            run: () => s.run(...args),
-            first: () => s.get(...args) ?? null,
-            all: () => ({ results: s.all(...args) }),
-          }),
-        };
-      },
-      batch(statements) {
-        sql.exec("BEGIN");
-        try {
-          const results = statements.map((s) => s.run());
-          sql.exec("COMMIT");
-          return results;
-        } catch (error) {
-          sql.exec("ROLLBACK");
-          throw error;
-        }
-      },
-    },
+    DB: localD1(sql),
     BUCKET: {
       async put(key, value) {
         objects.set(key, value);

@@ -336,7 +336,10 @@ select {
   font: inherit;
 }
 button,
-a {
+a,
+input,
+select,
+summary {
   touch-action: manipulation;
 }
 button {
@@ -1428,7 +1431,19 @@ summary:focus-visible {
   .task:hover .circleArrow, .sideTheme:hover { border-color: var(--green); }
   :where(input, select, textarea):hover { border-color: var(--green); }
 }
-button:active:not(:disabled), .btn:active { transform: translateY(1px); }
+button:active:not(:disabled), .pill:active, a[href]:active {
+  transform: translateY(1px);
+  opacity: .84;
+  transition-duration: 0s;
+}
+.cw-book, .cw-entry, .admRow, .weekCard, .matCard, .rePaperCard {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+.matCatalogue, .materialGuide, .cw-topics, .settingGrid {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0s !important;

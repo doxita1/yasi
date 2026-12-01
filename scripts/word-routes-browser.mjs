@@ -48,6 +48,7 @@ export async function verifyWordRoutes(page, base) {
       await filterBar.getByRole("button", { name: "全部", exact: true }).click();
       assert.equal(await books.count(), 1);
       assert.equal(await books.getAttribute("href"), "#/words/health-medical/train");
+      await books.scrollIntoViewIfNeeded();
       assert.match(await books.innerText(), /rehabilitation/);
       const originalViewport = tab.viewportSize();
       await tab.setViewportSize({ width: 360, height: 780 });
@@ -62,6 +63,24 @@ export async function verifyWordRoutes(page, base) {
         el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
       ));
       await tab.setViewportSize(originalViewport);
+      await tab.getByRole("link", { name: "查找全部词条" }).click();
+      const totalWords = await tab.evaluate(async () => (await import("/core-word-bank.js")).bank.length);
+      const entries = tab.locator("[data-word-id]");
+      const more = tab.locator("[data-cw=more]");
+      await more.waitFor();
+      assert.equal(await entries.count(), 60);
+      assert.equal(await more.textContent(), `加载更多词条（剩余 ${totalWords - 60} 词）`);
+      await more.click();
+      assert.equal(await entries.count(), 120);
+      assert.equal(await more.textContent(), `加载更多词条（剩余 ${totalWords - 120} 词）`);
+      const wordSearch = tab.locator("[data-search]");
+      await wordSearch.fill("rehabilitation");
+      await tab.waitForFunction(() => {
+        const rows = document.querySelectorAll("[data-word-id]");
+        return rows.length === 1 && rows[0].dataset.wordId === "w-rehabilitation";
+      });
+      assert.equal(await more.count(), 0);
+      assert.ok(await wordSearch.evaluate(el => el === document.activeElement));
       await tab.locator('[data-nav="home"]').click();
       await home.getByRole("link", { name: /单词错题本/ }).click();
       await tab.getByText("目前没有待订正的单词。", { exact: false }).waitFor();
@@ -105,6 +124,7 @@ export async function verifyWordRoutes(page, base) {
         .locator(".cw-entry")
         .filter({ has: tab.getByText(term, { exact: true }) });
       await row.waitFor();
+      await row.scrollIntoViewIfNeeded();
       assert.ok((await row.innerText()).includes(labels[incorrect]));
       await tab.goto(url + "/__preview/account/b");
       await home.getByRole("link", { name: /单词错题本/ }).click();

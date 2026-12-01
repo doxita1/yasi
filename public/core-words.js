@@ -151,11 +151,12 @@ export function mountCoreWords(
     navigate(routeFor(suggestedScope()));
     return () => {};
   }
+  const pageSize = unit === "all" ? 60 : 24;
+  let catalogueWords = [], renderedWords = 0, searchTimer;
   let active = true,
     audio = null,
     audioTicket = 0,
     query = "",
-    listLimit = 24,
     catalogueTab = "全部",
     bookSort = "default",
     wordTier = "全部",
@@ -188,7 +189,7 @@ export function mountCoreWords(
           wordSort = "default";
           q("[data-word-sort]").value = wordSort;
         }
-        catalogue();
+        catalogue(Math.max(pageSize, renderedWords));
       }
       else if (index) {
         for (const target of container.querySelectorAll("[data-word-evidence]")) {
@@ -328,7 +329,7 @@ export function mountCoreWords(
         const done = words.filter((w) => wordStatus(w, review).attempted).length;
         const label = note?.[0] || (sortAcrossCategories ? kind : "");
         const html =
-          `<a class="cw-topic" href="#/${routeFor(t.id)}">` +
+          `<a class="cw-topic cw-book" href="#/${routeFor(t.id)}">` +
           (label ? badge(label, kind === "题目疑难" ? "cw-badge-warm" : "cw-badge-green") : "") +
           `<b>${esc(t.title)}</b>` +
           (note ? `<small class="cw-book-note">${esc(note[1])}</small>` : "") +
@@ -382,7 +383,21 @@ export function mountCoreWords(
       "</article>"
     );
   }
-  function catalogue() {
+  function appendWords(count = pageSize) {
+    const review = getReview();
+    const page = catalogueWords.slice(renderedWords, renderedWords + count);
+    const cards = page.map(w => unit === "errors"
+      ? errorEntry(w, wordStatus(w, review))
+      : catalogueEntry(w, examIndex?.words[w.id])).join("");
+    renderedWords += page.length;
+    const remaining = catalogueWords.length - renderedWords;
+    q("[data-cw=more]")?.remove();
+    q("[data-list]").insertAdjacentHTML("beforeend", cards + (remaining
+      ? button("more", unit === "errors" ? "再显示 24 条" : `加载更多词条（剩余 ${remaining} 词）`)
+      : ""));
+  }
+  function catalogue(count = pageSize) {
+    clearTimeout(searchTimer);
     const errors = unit === "errors", review = getReview();
     let eligible = selectCatalogueWords({ query, tier: wordTier, sort: wordSort, index: examIndex });
     if (errors) {
@@ -398,17 +413,15 @@ export function mountCoreWords(
       }
       q("[data-word-sort]").disabled = examIndex === null;
     }
-    const list = eligible
-      .slice(0, listLimit)
-      .map(w => errors ? errorEntry(w, wordStatus(w, review)) : catalogueEntry(w, examIndex?.words[w.id]))
-      .join("");
+    catalogueWords = eligible;
+    renderedWords = 0;
     const results = q("[data-list]");
     results.innerHTML =
       `<p class="pageNote cw-count" role="status">共 ${eligible.length} 条` +
       (errors || examIndex ? "" : examIndex === null
         ? " · 出处索引暂未载入，已显示本地词库。"
         : " · 正在读取真题出处…") + "</p>" +
-      (list ||
+      (eligible.length ? "" :
         "<p>" +
           esc(
             errors
@@ -417,8 +430,8 @@ export function mountCoreWords(
                 : "目前没有已订正的历史错词。"
               : "试试另一组中文或英文关键词。",
           ) +
-          "</p>") +
-      (eligible.length > listLimit ? button("more", "再显示 24 条") : "");
+          "</p>");
+    appendWords(count);
   }
   function openCatalogue() {
     const errors = unit === "errors";
@@ -785,13 +798,11 @@ export function mountCoreWords(
     }
     if (b.dataset.wordTier) {
       wordTier = b.dataset.wordTier;
-      listLimit = 24;
       catalogue();
       return;
     }
     if (b.dataset.filter) {
       errorFilter = b.dataset.filter;
-      listLimit = 24;
       openCatalogue();
       return;
     }
@@ -805,8 +816,7 @@ export function mountCoreWords(
         void enterPaperPractice();
         break;
       case "more":
-        listLimit += 24;
-        catalogue();
+        appendWords();
         break;
       case "listen":
         void play();
@@ -844,8 +854,8 @@ export function mountCoreWords(
       showTopics();
     } else if (e.target.matches("[data-search]")) {
       query = e.target.value;
-      listLimit = 24;
-      catalogue();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(catalogue, 120);
     } else if (e.target.matches("[data-typed]") && !run.answers[run.index])
       persist({ typed: e.target.value });
   }
@@ -866,7 +876,6 @@ export function mountCoreWords(
     }
     if (e.target.matches("[data-word-sort]")) {
       wordSort = e.target.value;
-      listLimit = 24;
       catalogue();
     }
   }
@@ -893,6 +902,7 @@ export function mountCoreWords(
   else home();
   return () => {
     active = false;
+    clearTimeout(searchTimer);
     stop();
     container.removeEventListener("input", typing);
     container.removeEventListener("change", change);

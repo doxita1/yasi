@@ -195,6 +195,7 @@ async function verifyWords(page, base) {
   await page.screenshot({path: path.join(shots, "words-paper.png"), animations: "disabled"});
   await page.locator("[data-search]").fill("yield");
   const row = page.locator('[data-word-id="w-yield"]');
+  await row.scrollIntoViewIfNeeded();
   // Cambridge 14 Academic T2 P3 includes "the benefit it yields".
   assert.match(await row.innerText(), /真题\s*18\s*次/);
   const sources = row.locator(".cw-source-link");

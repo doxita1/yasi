@@ -318,6 +318,20 @@
 .admNotice:empty {
   display: none;
 }
+.admSkeleton {
+  display: grid;
+  gap: 14px;
+  padding: 22px 16px;
+}
+.admSkeleton i {
+  height: 12px;
+  width: 72%;
+  border-radius: 4px;
+  background: var(--line);
+}
+.admSkeleton i:first-child { width: 40%; }
+.admSkeleton i:last-child { width: 57%; }
+.adminStudio button[aria-busy="true"] { cursor: progress; opacity: .72; }
 @media (max-width: 600px) {
   .admPrimaryMetrics {
     grid-template-columns: 1fr 1fr;

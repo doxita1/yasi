@@ -321,6 +321,7 @@ export async function verifyRealExams(browser, base) {
     assert.equal(await p.locator("[data-coach-input]").inputValue(),draft);
     assert.match(await p.locator(".coach-help").first().innerText(),/Task 2/);
     await m.goto(essayLink);
+    await m.waitForFunction(text => document.querySelector("[data-paper-draft]")?.value === text, draft);
     assert.equal(await m.locator("[data-paper-draft]").inputValue(),draft);
     await verifyMobileThemes(m);
     await m.goto(base + "/__preview/account/b");

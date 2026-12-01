@@ -3,6 +3,7 @@ import { accountFetch as fetch } from "./account-request.js";
 import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance } from "./theme.js";
 import { renderAppearancePicker, bindAppearancePicker } from "./appearance-picker.js";
+import { mountSettingsNav } from "./settings-nav.js";
 import { guestEmailGuide, mountNotifications } from "./settings-notifications.js";
 import { chatGPTLoginLink, mountAccountSettings } from "./account-switcher.js";
 import {
@@ -146,31 +147,21 @@ function bindAppearance(card) {
   };
 }
 
-export function mountSettings(container, { section } = {}) {
+export function mountSettings(main, { section } = {}, container = mountSettingsNav(main, section)) {
   const requested = Object.hasOwn(providers, section) ? section : null;
-  const tabs = [
-    ["appearance", "外观与护眼", "leaf"], ["learning", "学习与计划", "calendar"],
-    ["ai", "AI 教练", "spark"], ["notifications", "定时邮件推送", "mail"],
-    ["accounts", "账号与切换", "user"],
-  ];
-  const activeTab = requested ? "ai" : section;
-  const quickLinks = tabs.map(([id, label, glyph]) =>
-    `<a href="#/settings/${id}"${activeTab === id ? ' aria-current="page"' : ""}>${icon(glyph, 17)}${label}</a>`
-  ).join("");
-  const heading = `<header class="pageHead"><div><span class="eyebrow">PREFERENCES</span><h1>学习设置</h1></div></header>
-    <nav class="settingsNav" aria-label="设置分类">${quickLinks}</nav>`;
+  if (requested) main.querySelector('.settingsNav [href="#/settings/ai"]').setAttribute("aria-current", "page");
   const signedIn = getAccountInfo().authenticated;
   const loginPrompt = '<p class="pageNote">登录站内账号后即可使用这项云端服务。</p><a class="btn green" href="#/settings/accounts">登录 / 注册</a>';
   if (section === "accounts") {
-    container.innerHTML = heading + '<div data-account-settings></div>';
+    container.innerHTML = '<div data-account-settings></div>';
     return mountAccountSettings(container.querySelector("[data-account-settings]"));
   }
   if (section === "notifications") {
     if (!signedIn) {
-      container.innerHTML = heading + '<section class="panel panelBody"><h2 class="cardTitle">定时邮件推送</h2>' + loginPrompt + guestEmailGuide() + '</section>';
+      container.innerHTML = '<section class="panel panelBody"><h2 class="cardTitle">定时邮件推送</h2>' + loginPrompt + guestEmailGuide() + '</section>';
       return;
     }
-    container.innerHTML = heading + '<div id="notificationsPanel"></div>';
+    container.innerHTML = '<div id="notificationsPanel"></div>';
     return mountNotifications(container.querySelector("#notificationsPanel"));
   }
   let active = true,
@@ -181,7 +172,6 @@ export function mountSettings(container, { section } = {}) {
     presets = [15, 20, 30, 45, 60],
     custom = !presets.includes(p.dailyMinutes);
   container.innerHTML =
-    heading +
     appearanceCard() +
     '<div class="settingGrid"><section class="panel panelBody" data-settings="learning"><div class="sectionRow"><h2 class="cardTitle">学习与计划</h2><a class="btn" href="#/plan">查看智能计划</a></div><form class="goalForm" id="profileForm" style="margin-top:18px"><label>考试方向<select name="track">' +
     [
@@ -254,7 +244,7 @@ export function mountSettings(container, { section } = {}) {
     form.querySelector("output").textContent = "学习目标已保存。";
   };
   const node = container.querySelector("#aiForm");
-  function paint(note = "", loading = false) {
+  function paint(note = "") {
     if (!active) return;
     const v = providers[provider],
       stored = cfg?.providers?.[provider];
@@ -263,9 +253,9 @@ export function mountSettings(container, { section } = {}) {
     const efforts = provider === "ark" ? providers.openai.reasoningEfforts : v.reasoningEfforts;
     const local = isLocalPreview();
     const host = local ? "本机预览" : "云端学习室";
-    const keyStatus = loading ? "读取配置中…" : stored?.configured ? "已保存密钥" : "尚未保存密钥";
+    const keyStatus = stored?.configured ? "已保存密钥" : "尚未保存密钥";
     node.innerHTML = `<form class="goalForm aiSettingsForm">
-      <fieldset aria-label="AI 教练配置"${loading ? " disabled" : ""}>
+      <fieldset aria-label="AI 教练配置">
         <div class="aiProviderStatus"><span>${host}</span>
           <strong class="${stored?.configured ? "configured" : ""}">${keyStatus}</strong></div>
         <div class="aiSetupColumns"><div class="aiSetupFields">
@@ -508,7 +498,7 @@ export function mountSettings(container, { section } = {}) {
   }
   if (!signedIn) node.innerHTML = loginPrompt;
   else if (!node.closest("[hidden]")) {
-    paint("", true);
+    node.innerHTML = '<p class="pageNote" role="status">正在读取 AI 教练配置…</p>';
     request("ai/settings")
       .then((r) => {
         cfg = r;

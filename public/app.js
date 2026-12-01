@@ -6,12 +6,10 @@ import {
   initSync,
   refreshSync,
   subscribe,
-  listDueReviews,
 } from "./sync.js";
-import { mountPlayer, mountReview, isSharedBlock } from "./player.js";
-import { mountSettings } from "./settings.js";
+import { isSharedBlock } from "./shared-blocks.js";
 import { mountAccountSwitcher, chatGPTLoginLink } from "./account-switcher.js";
-import { resourcePanel } from "./resources.js";
+import { createAdminShell } from "./admin-shell.js";
 import {
   deskHtml,
   bindDesk,
@@ -26,10 +24,10 @@ import {
 import { trainingCounts, studioSections } from "./training-catalog.js";
 import { bindHomeLibrary } from "./home-library.js";
 import { minutesFor } from "./pacing.js";
-import { skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart } from "./progress.js";
 import { buildSmartPlan } from "./smart-planner.js";
 import { cycleTheme, getAppearance, syncAppearance, THEME_LABELS } from "./theme.js";
-import { mountStudyToolbar } from "./study-toolbar.js";
+import { mountStudyToolbar } from "./study-toolbar-mount.js";
+import { mountSettingsNav } from "./settings-nav.js";
 
 const BASE = {
   vocab: ["单词", "words", "vocab"],
@@ -97,9 +95,15 @@ const labelDate = (d) =>
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
 let attemptRows = [],
-  attemptsByBlock = new Map();
+  attemptsByBlock = new Map(),
+  indexedAttempts,
+  indexedAt;
 function indexAttempts() {
-  attemptRows = Object.values(state().attempts).filter(
+  const { attempts, savedAt } = state();
+  if (attempts === indexedAttempts && savedAt === indexedAt) return;
+  indexedAttempts = attempts;
+  indexedAt = savedAt;
+  attemptRows = Object.values(attempts).filter(
     (a) =>
       Number.isInteger(a.day) && a.day >= 1 && a.day <= DAYS && BASE[a.blockId],
   );
@@ -329,7 +333,7 @@ function subject(id, rawWeek) {
     "</div></section>"
   );
 }
-function report() {
+function report(plannerReportHtml) {
   const sum = getSummary(),
     pending = incomplete(),
     days = Array.from({ length: 7 }, (_, i) => {
@@ -458,20 +462,26 @@ function shell() {
 }
 let dispose = () => {},
   version = 0,
-  suspended = false;
-async function render(refresh = true) {
+  suspended = false,
+  pendingSummary;
+async function render({ navigation = false, remote = false } = {}) {
   if (suspended) return;
+  pendingSummary = undefined;
   const run = ++version;
-  if (run > 1 && refresh) {
-    await refreshSync();
-    if (run !== version) return;
-  }
-  dispose?.();
-  dispose = () => {};
-  indexAttempts();
   const [raw, a, b, attemptId] = route(),
     page = raw || "home",
     main = document.querySelector("#main");
+  const path = route().join("/") || "home";
+  const resetScroll = !remote && (window.scrollY !== 0 || window.scrollX !== 0);
+  if (navigation && page === "admin" && dispose?.selectTab && getAccountInfo().isSuperAdmin) {
+    main.dataset.route = path;
+    dispose.selectTab(a);
+    return;
+  }
+  const openDetails = remote ? [...main.querySelectorAll("details")].map(el => el.open) : [];
+  dispose?.();
+  dispose = () => {};
+  indexAttempts();
   const name =
     {
       admin: "管理后台",
@@ -515,14 +525,17 @@ async function render(refresh = true) {
     if (el.dataset.nav === selected) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
   });
-  window.scrollTo(0, 0);
-  main.replaceChildren();
-  main.dataset.route = route().join("/") || "home";
+  if (!remote) {
+    main.replaceChildren();
+    if (resetScroll) window.scrollTo(0, 0);
+  }
+  main.dataset.route = path;
   try {
     const info = getAccountInfo();
     const foot = document.querySelector(".sideFoot");
-    foot.querySelector('[data-nav="admin"]')?.remove();
-    if (info.isSuperAdmin === true)
+    const adminLink = foot.querySelector('[data-nav="admin"]');
+    if (!info.isSuperAdmin) adminLink?.remove();
+    else if (!adminLink)
       foot.insertAdjacentHTML(
         "afterbegin",
         `<a class="navLink ${page === "admin" ? "active" : ""}" data-nav="admin" href="#/admin">${icon("shield", 18)}管理后台</a>`,
@@ -545,8 +558,9 @@ async function render(refresh = true) {
         </section>`;
         return;
       }
+      const adminRoot = createAdminShell(main, a);
       const { mountAdmin } = await import("./admin.js");
-      if (run === version) dispose = mountAdmin(main, a);
+      if (run === version) dispose = mountAdmin(main, a, adminRoot);
       return;
     }
     const week = Number(a) || undefined;
@@ -661,6 +675,8 @@ async function render(refresh = true) {
       return;
     }
     if (page === "learn") {
+      const { mountPlayer } = await import("./player.js");
+      if (run !== version) return;
       dispose = mountPlayer(main, {
         day: cleanDay(a),
         blockId: BASE[b] ? b : "vocab",
@@ -671,11 +687,16 @@ async function render(refresh = true) {
       return;
     }
     if (page === "review") {
+      const { mountReview } = await import("./player.js");
+      if (run !== version) return;
       dispose = mountReview(main, { onNavigate: nav, onUpdate: () => {} });
       return;
     }
     if (page === "settings") {
-      dispose = mountSettings(main, { section: a });
+      const body = mountSettingsNav(main, a);
+      const { mountSettings } = await import("./settings.js");
+      if (run !== version) return;
+      dispose = mountSettings(main, { section: a }, body);
       return;
     }
     if (page === "mocks") {
@@ -684,17 +705,16 @@ async function render(refresh = true) {
         dispose = mountMocks(main, { onNavigate: nav, track: curTrack(), roundNumber: a });
       return;
     }
-    main.innerHTML =
-      page === "courses"
-        ? courses(a) + resourcePanel()
-        : page === "subject"
-          ? subject(a, b) + resourcePanel(a)
-          : page === "report"
-            ? report()
-            : deskHtml();
-    if (main.querySelector("[data-desk-banner]")) dispose = bindDesk(main);
-    else if (main.querySelector(".trainingInventory")) void bindHomeLibrary(main, getState);
-    if (page === "report") {
+    if (page === "courses" || page === "subject") {
+      const { resourcePanel } = await import("./resources.js");
+      if (run !== version) return;
+      main.innerHTML = page === "courses" ? courses(a) + resourcePanel() : subject(a, b) + resourcePanel(a);
+      void bindHomeLibrary(main, getState);
+    } else if (page === "report") {
+      const { skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart } = await import("./progress.js");
+      if (run !== version) return;
+      main.innerHTML = report(plannerReportHtml);
+      void bindHomeLibrary(main, getState);
       main
         .querySelector(".column")
         ?.insertAdjacentHTML(
@@ -707,13 +727,22 @@ async function render(refresh = true) {
       const unbindEvidence = bindEvidence(main);
       const unbindChart = bindActivityChart(main, () => buildSmartPlan(state()));
       dispose = () => { unbindEvidence(); unbindChart(); };
+    } else {
+      main.innerHTML = deskHtml();
+      dispose = bindDesk(main);
     }
   } catch (error) {
+    if (run !== version) return;
     console.error(error);
     main.innerHTML =
       '<section class="panel panelBody"><h2 class="cardTitle">这一页暂时无法载入</h2><p class="pageNote">刷新后可再次打开，已保存的练习会保留。</p>' +
       btn("home", "返回工作台") +
       "</section>";
+  } finally {
+    if (run === version && remote)
+      main.querySelectorAll("details").forEach((el, index) => { if (openDetails[index]) el.open = true; });
+    // Admin reads already validate the active account when they fetch their tab.
+    if (run === version && navigation && page !== "admin") void refreshSync();
   }
 }
 shell();
@@ -740,7 +769,7 @@ window.addEventListener("accountwillchange", () => {
 });
 function resumePage(event) {
   if (!suspended) {
-    if (event.type === "accountchange") void render(false);
+    if (event.type === "accountchange") void render();
     return;
   }
   suspended = false;
@@ -748,13 +777,48 @@ function resumePage(event) {
   main.inert = false;
   unbindToolbar = mountStudyToolbar(toolbar);
   if (event.type === "accountchange" || !dispose || main.dataset.route !== (route().join("/") || "home"))
-    void render(false);
+    void render();
 }
 window.addEventListener("accountchange", resumePage);
 window.addEventListener("accountchangecancel", resumePage);
-window.addEventListener("hashchange", render);
-subscribe(() => {
-  syncAppearance(state().profile);
+// SPA links don't need the browser's native fragment-scroll pass. Keep a real
+// history entry and notify the same listeners used by Back/Forward and scripted hashes.
+document.addEventListener("click", event => {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.('a[href^="#/"]');
+  if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self") || link.hash === location.hash) return;
+  event.preventDefault();
+  const oldURL = location.href;
+  history.pushState(null, "", link.hash);
+  window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: location.href }));
+});
+window.addEventListener("hashchange", () => {
+  if (document.querySelector("#main").dataset.route !== (route().join("/") || "home"))
+    void render({ navigation: true });
+});
+const summaries = new Set(["home", "day", "courses", "report", "mistakes", "subject"]);
+function refreshSummary() {
+  if (!pendingSummary || pendingSummary !== (route().join("/") || "home")) return;
+  if (document.activeElement?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false]), form, [role=dialog], dialog, #main button")) return;
+  void render({ remote: true });
+}
+window.addEventListener("remotesync", () => {
+  if (!summaries.has(route()[0] || "home")) return;
+  pendingSummary = route().join("/") || "home";
+  refreshSummary();
+});
+document.addEventListener("focusout", () => {
+  if (pendingSummary) requestAnimationFrame(refreshSummary);
+});
+const appearanceFields = ["theme", "wallpaper", "wallpaperMode", "font", "density"];
+let lastAppearance = state().profile.appearance;
+let lastStatus = state().syncStatus;
+subscribe(({ profile, syncStatus }) => {
+  const next = profile.appearance;
+  if (appearanceFields.some(key => next?.[key] !== lastAppearance?.[key])) syncAppearance(profile);
+  lastAppearance = next;
+  if (syncStatus === lastStatus) return;
+  lastStatus = syncStatus;
   const tag = document.getElementById("syncStatus");
   if (tag) tag.innerHTML = barStatus();
 });

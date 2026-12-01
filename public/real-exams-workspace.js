@@ -132,8 +132,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     const activeRows = members.filter(q => questions.includes(q));
     return renderObjectiveGroup(group, members, {activeRows, responses:responses(), results:grade?.results, submitted:submitted()});
   }
-  function retryHistory() {
-    const history = record.retryHistory || [];
+  function retryHistory(history = record.retryHistory || []) {
     if (!history.length) return "";
     return `<details class="panel re-panel re-history" data-paper-history><summary>错题重练记录（${history.length}）</summary>
       ${history.slice().reverse().map(h => {
@@ -192,7 +191,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       <p>导出整卷作答和划线，在目标账号打开本卷并选择进度文件。导入会保留已有答案，补入空白作答。空白整卷收到已交卷记录时，会按本站答案重新判分。</p>
       <div class="re-actions"><button class="btn" data-paper-export>导出进度 JSON</button>
       <label class="btn re-file">导入本卷进度<input data-paper-import type="file" accept="application/json,.json" aria-label="导入本卷进度 JSON"></label></div>
-      </details></footer>${retryHistory()}${renderStudyLinks({page: skill, paperKey: meta.route, part: currentPart, text: part.title + " " + (part.text || "")})}<p class="re-status" data-re-status role="status"></p>`;
+      </details></footer><div data-re-history-list>${retryHistory()}</div>${renderStudyLinks({page: skill, paperKey: meta.route, part: currentPart, text: part.title + " " + (part.text || "")})}<p class="re-status" data-re-status role="status"></p>`;
     const audio = root.querySelector("[data-paper-audio]");
     stopVocab = mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), {
       paperKey: meta.route, title: meta.title, isSubmitted: submitted(),
@@ -325,6 +324,20 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
   if (deepLink && retrying()) store({showOriginal:true});
   draw();
   if (deepLink) jumpTo(+deepLink[1]);
+  function refreshHistory() {
+    const history = getState().attempts[meta.key]?.retryHistory || [];
+    if (!record.completed || history.length === (record.retryHistory?.length || 0)) return;
+    const list = root.querySelector("[data-re-history-list]");
+    if (list.contains(document.activeElement)) return;
+    const open = list.firstElementChild?.open;
+    record = { ...record, retryHistory: history };
+    list.innerHTML = retryHistory(history);
+    if (open && list.firstElementChild) list.firstElementChild.open = true;
+  }
+  window.addEventListener("remotesync", refreshHistory);
   const timer = window.setInterval(timerTick, 1000);
-  return () => { clearInterval(timer); stopAudio(); stopVocab?.(); lens?.(); };
+  return () => {
+    window.removeEventListener("remotesync", refreshHistory);
+    clearInterval(timer); stopAudio(); stopVocab?.(); lens?.();
+  };
 }

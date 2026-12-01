@@ -1,3 +1,5 @@
+import { isSharedBlock } from "./shared-blocks.js";
+export { isSharedBlock };
 import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { getDay } from "./curriculum.js";
 import { findWordByTerm } from "./core-word-bank.js";
@@ -147,22 +149,6 @@ function statusText(state) {
       "storage-error": "浏览器未能持久保存",
     }[state.syncStatus] || "已保存"
   );
-}
-const sharedExam = new Map();
-export function isSharedBlock(day, blockId) {
-  if (blockId !== "exam") return true;
-  if (!sharedExam.has(day)) {
-    const sets = ["academic", "general", "undecided"].map((track) =>
-      getDay(Number(day), track).blocks.find((b) => b.id === "exam"),
-    );
-    sharedExam.set(
-      day,
-      sets.every(
-        (b) => b && JSON.stringify(b.items) === JSON.stringify(sets[0].items),
-      ),
-    );
-  }
-  return sharedExam.get(day);
 }
 function reviewItem(original, word, all) {
   const mode = original.dimension || "看得懂",

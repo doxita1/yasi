@@ -51,6 +51,24 @@ async function register(call, headers = {}, host = "") {
     session: await result(response, 201),
   };
 }
+test("opt-in session state follows the verified active owner and whitelist policy", async () => {
+  const { admin, call } = setup();
+  const header = { "X-Yasi-Include-State": "1" };
+  await result(call("progress/marker", "PUT", { value: "host" }, "creator"));
+  const { cookie } = await register(call, {}, "creator");
+  await result(call("progress/marker", "PUT", { value: "local" }, "creator", { cookie }));
+  for (const [headers, marker] of [[{}, "host"], [{ cookie }, "local"]]) {
+    const session = await result(call("session", "GET", undefined, "creator", headers));
+    const state = await result(call("state", "GET", undefined, "creator", headers));
+    assert.equal(state.progress.marker, marker);
+    assert.deepEqual(await result(call("session", "GET", undefined, "creator", { ...header, ...headers })), { ...session, state });
+  }
+  assert.deepEqual(await result(call("session", "GET", undefined, "", header)), { authenticated: false });
+  await enable(admin);
+  const restricted = await result(call("session", "GET", undefined, "creator", { cookie, ...header }));
+  assert.equal(restricted.accessRestricted, true);
+  assert.equal(Object.hasOwn(restricted, "state"), false);
+});
 test("0006: replay preserves all twelve original schemas and their existing rows", () => {
   const db = new DatabaseSync(":memory:"),
     load = (tag) =>
@@ -97,6 +115,10 @@ test("0006: replay preserves all twelve original schemas and their existing rows
 });
 test("admin requires verified host ID and one of exactly two normalized emails; local and recipient identities do not grant authority", async () => {
   const { call, admin, sql } = setup();
+  const stale = { "X-Yasi-Account": "local:previous" };
+  await result(admin("users", "GET", undefined, stale), 409, "account_changed");
+  await result(admin("whitelist/settings", "PUT", { whitelistEnabled: true }, stale), 409, "account_changed");
+  assert.equal((await result(admin("whitelist"))).settings.whitelistEnabled, false);
   for (const email of emails) {
     const data = await result(
       call("admin/overview", "GET", undefined, "verified", {
@@ -343,10 +365,7 @@ test("every admin route executes within Cloudflare D1 compound-query and binding
     ...db,
     prepare(query) {
       const compoundOperators = query.match(/\b(?:UNION|INTERSECT|EXCEPT)\b/gi) ?? [];
-      assert.ok(
-        compoundOperators.length <= 1,
-        "Admin SQL permits at most two compound terms",
-      );
+      assert.equal(compoundOperators.length, 0, "Admin reads use individual bound statements");
       const statement = db.prepare(query);
       return {
         bind(...args) {
@@ -544,6 +563,12 @@ test("host inactivity and block windows throttle audit writes; login, registrati
       .get().login_count,
     1,
   );
+  const fourMinutesAgo = new Date(Date.now() - 240000).toISOString();
+  sql.prepare("UPDATE host_users SET last_seen_at=? WHERE host_user_id='alice'").run(fourMinutesAgo);
+  await result(call("session"));
+  assert.equal(sql.prepare("SELECT last_seen_at FROM host_users WHERE host_user_id='alice'").get().last_seen_at, fourMinutesAgo);
+  await result(call("session", "GET", undefined, "alice", emailHeaders("updated@example.test")));
+  assert.equal(sql.prepare("SELECT email FROM host_users WHERE host_user_id='alice'").get().email, "updated@example.test");
   sql.exec("UPDATE host_users SET last_seen_at='2000-01-01'");
   await result(call("session"));
   assert.equal(

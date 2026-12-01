@@ -315,15 +315,18 @@ export function mountMaterials(el, { unit, question } = {}) {
     const input = e.target;
     if (input.matches("[data-material-draft]")) {
       saveDraft(draftKey, input.value);
-      el.querySelector("#mat-word-count").textContent = countLabel(input.value);
-      const compared = el.querySelector("[data-compared-draft]");
-      if (compared) compared.textContent = input.value;
+      showDraftCount(input.value);
     } else if (input.matches("[data-rubric]")) {
       save({ rubric: { ...rec.rubric, [input.dataset.rubric]: input.checked } });
     } else if (input.matches("[data-material-answer], input[name=mat]") && !rec.answers?.[i]?.submitted) {
       save({ answers: { ...rec.answers, [i]: { text: input.value } } });
       el.querySelector('[data-act="check"]').textContent = "核对答案";
     }
+  }
+  function showDraftCount(text) {
+    el.querySelector("#mat-word-count").textContent = countLabel(text);
+    const compared = el.querySelector("[data-compared-draft]");
+    if (compared) compared.textContent = text;
   }
   function click(e) {
     const b = e.target.closest("button");
@@ -390,6 +393,13 @@ export function mountMaterials(el, { unit, question } = {}) {
   const options = { signal: events.signal };
   el.addEventListener("click", click, options);
   el.addEventListener("input", change, options);
+  el.ownerDocument?.defaultView?.addEventListener("remotesync", () => {
+    const field = el.querySelector("[data-material-draft]");
+    const text = getDraft(draftKey) || "";
+    if (el.ownerDocument.activeElement === field || field.value === text) return;
+    field.value = text;
+    showDraftCount(text);
+  }, options);
   el.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-material-answer]")) {
       e.preventDefault();

@@ -1,0 +1,281 @@
+// npm run build && node scripts/perf-verify.mjs [--baseline=path/to/previous/dist]
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { chromium } from "playwright-core";
+import { fixture } from "../server/test-fixture.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const apiLatency = 200;
+const mime = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json",
+  svg: "image/svg+xml", webp: "image/webp", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg" };
+
+// Count actual D1 submissions, including middleware. A batch submits its bound statements once.
+function meteredDB(db, log) {
+  const bound = new WeakMap();
+  return {
+    prepare(sql) {
+      const prepared = db.prepare(sql);
+      return { bind(...args) {
+        const statement = prepared.bind(...args);
+        const counted = Object.fromEntries(["all", "first", "run"].map(method => [method, () => {
+          log.push({ method, sql });
+          return statement[method]();
+        }]));
+        bound.set(counted, statement);
+        return counted;
+      } };
+    },
+    batch(statements) {
+      log.push({ method: "batch", size: statements.length });
+      return db.batch(statements.map(statement => bound.get(statement)));
+    },
+  };
+}
+
+async function serve(dist) {
+  const client = path.join(dist, "client");
+  const { default: worker } = await import(pathToFileURL(path.join(dist, "server/index.js")).href);
+  const { sql, env } = fixture();
+  const calls = [];
+  env.ASSETS = { async fetch(request) {
+    const pathname = decodeURIComponent(new URL(request.url).pathname);
+    const file = path.resolve(client, "." + pathname);
+    if (!file.startsWith(client + path.sep)) return new Response(null, { status: 403 });
+    try {
+      const bytes = await readFile(file);
+      return new Response(request.method === "HEAD" ? null : bytes, {
+        headers: { "content-type": mime[path.extname(file).slice(1)] || "application/octet-stream",
+          "content-length": String(bytes.length), "x-asset-binding": "local-fixture",
+          "cache-control": "public, max-age=0, must-revalidate" },
+      });
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      return new Response(null, { status: 404 });
+    }
+  } };
+  const handlers = new Set();
+  async function respond(req, res) {
+    try {
+      const url = new URL(req.url, "http://" + req.headers.host);
+      const headers = new Headers(req.headers);
+      let db = env.DB;
+      if (url.pathname.startsWith("/api/")) {
+        headers.set("oai-authenticated-user-id", "perf-admin");
+        headers.set("oai-authenticated-user-email", "doxita55@gmail.com");
+        const log = [];
+        calls.push({ path: url.pathname, stateHeader: headers.get("x-yasi-include-state"), log });
+        db = meteredDB(db, log);
+        await delay(apiLatency);
+      }
+      const request = new Request(url, { headers, method: req.method,
+        ...(["GET", "HEAD"].includes(req.method) ? {} : { body: req, duplex: "half" }) });
+      const response = await worker.fetch(request, { ...env, DB: db });
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      console.error(error);
+      res.writeHead(500).end();
+    }
+  }
+  const server = http.createServer((req, res) => {
+    const pending = respond(req, res).finally(() => handlers.delete(pending));
+    handlers.add(pending);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  return { client, calls, base: "http://127.0.0.1:" + server.address().port, async close() {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    await Promise.all(handlers);
+    sql.close();
+  } };
+}
+
+// Breadth-first static import discovery. Entry and HTML modulepreloads start in the same wave.
+async function waterfall(client, entry, preloads) {
+  const { metafile } = await build({ absWorkingDir: client, entryPoints: [entry.slice(1)],
+    bundle: true, format: "esm", metafile: true, write: false });
+  const depths = new Map([entry, ...preloads].map(file => [file.slice(1), 1]));
+  for (const [file, depth] of depths) {
+    for (const dep of metafile.inputs[file].imports) {
+      if (dep.kind === "import-statement" && !depths.has(dep.path)) depths.set(dep.path, depth + 1);
+    }
+  }
+  return Math.max(...depths.values());
+}
+
+// Start at the link click and cross a frame boundary with route-specific content visible.
+// On cached revisits the selector requires real result rows before the timer can stop.
+function observeRoutePaint({ route, selector }) {
+  window.measuredPaint = new Promise((resolve, reject) => {
+    let start;
+    function frame() {
+      const main = document.querySelector("#main");
+      const target = main?.dataset.route === route && main.querySelector(selector);
+      if (target?.getBoundingClientRect?.().height > 0) {
+        requestAnimationFrame(() => resolve(performance.now() - start));
+      } else if (performance.now() - start < 6000) requestAnimationFrame(frame);
+      else reject(Error("Route failed to paint " + route + " " + selector + " (" + main?.dataset.route + "): " + main?.innerText.slice(0, 180)));
+    }
+    document.addEventListener("click", () => {
+      start = performance.now();
+      requestAnimationFrame(frame);
+    }, { capture: true, once: true });
+  });
+}
+
+async function benchmark(browser, dist, verify) {
+  const site = await serve(dist);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const errors = [], requests = [], metrics = {};
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("response", response => {
+    if (response.status() >= 400) errors.push(response.status() + " " + response.url());
+  });
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (url.origin === site.base) requests.push(url.pathname);
+  });
+  try {
+    // Isolate loopback traffic without Playwright routing, which disables the HTTP cache.
+    const network = await page.context().newCDPSession(page);
+    await network.send("Network.enable");
+    await network.send("Network.setBlockedURLs", { urlPatterns: [
+      { urlPattern: site.base + "/*", block: false },
+      { urlPattern: "http://*:*/*", block: true }, { urlPattern: "https://*:*/*", block: true },
+    ] });
+    await page.goto(site.base + "/#/home");
+    await page.locator(".deskHeader h1").waitFor();
+    await page.waitForLoadState("networkidle");
+    // Include delayed empty-queue flushes or a spurious cooldown refresh in the cold counts.
+    await delay(2600);
+    const { styles, entries, preloads } = await page.evaluate(() => ({
+      styles: Array.from(document.querySelectorAll('link[rel="stylesheet"]'), link => new URL(link.href).pathname),
+      entries: Array.from(document.querySelectorAll('script[type=module][src]'), script => new URL(script.src).pathname),
+      preloads: Array.from(document.querySelectorAll('link[rel="modulepreload"]'), link => new URL(link.href).pathname),
+    }));
+    const files = requests.filter(url => /\.(?:js|css)$/.test(url));
+    metrics["Cold JS / CSS requests"] = files.filter(f => f.endsWith(".js")).length + " / " + files.filter(f => f.endsWith(".css")).length;
+    const bytes = async files => (await Promise.all(files.map(f => readFile(path.join(site.client, f))))).reduce((n, data) => n + data.length, 0);
+    metrics["Cold JS / CSS (decimal KB)"] = (await bytes(files.filter(f => f.endsWith(".js"))) / 1000).toFixed(3) + " / " + (await bytes(styles) / 1000).toFixed(3);
+    metrics["Entry JS (decimal KB)"] = (await bytes(entries) / 1000).toFixed(3);
+    metrics["JS discovery waves"] = await waterfall(site.client, entries[0], preloads);
+    const session = site.calls.filter(call => call.path === "/api/session");
+    const states = site.calls.filter(call => call.path === "/api/state");
+    metrics["Cold session / state HTTP requests"] = session.length + " / " + states.length;
+    if (verify) {
+      assert.equal(styles.length, 1);
+      assert.match(styles[0], /^\/assets\/app-[\w-]+\.css$/);
+      assert.equal(entries.length, 1);
+      assert.match(entries[0], /^\/assets\/app-[\w-]+\.js$/);
+      assert.deepEqual(files.filter(file => file.endsWith(".css")), styles);
+      assert.deepEqual(files.filter(file => file.endsWith(".js")).sort(), [...entries, ...preloads].sort());
+      assert.ok(preloads.length <= 1, "Cold navigation should need at most one shared JS chunk");
+      const builtFiles = new Set(await readdir(site.client, { recursive: true }));
+      const sourceFiles = await readdir(path.join(root, "public"), { recursive: true });
+      const sourceHTML = await readFile(path.join(root, "public/index.html"), "utf8");
+      const sourceStyles = new Set(Array.from(sourceHTML.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g), match => match[1]));
+      for (const file of sourceFiles) {
+        if ((path.dirname(file) === "." && file.endsWith(".js")) || sourceStyles.has(file))
+          assert.ok(!builtFiles.has(file), "Superseded source in dist/client: " + file);
+        else assert.ok(builtFiles.has(file), "Missing runtime asset: " + file);
+      }
+      assert.equal(metrics["JS discovery waves"], 1);
+      assert.deepEqual(session.map(call => call.stateHeader), ["1"]);
+      assert.equal(states.length, 0);
+      const sampleAudio = (await readdir(path.join(site.client, "audio"))).find(file => file.endsWith(".mp3"));
+      assert.ok(sampleAudio);
+      for (const [file, policy] of [
+        ["/", "public, max-age=0, must-revalidate"], ["/index.html", "public, max-age=0, must-revalidate"],
+        ...[...entries, ...preloads, ...styles].map(file => [file, "public, max-age=31536000, immutable"]),
+        ...["/assets/mark.svg", "/assets/london.jpg", "/assets/wallpapers/oxford-library.webp", "/audio/" + sampleAudio].map(file => [file, "public, max-age=604800, stale-while-revalidate=2592000"]),
+        ...["/exam-word-index.json", "/real-exams/index.json", "/audio/manifest.json", "/input-audio/marks.json",
+          "/real-exams.css", "/ted-listening-player.css"].map(file => [file, "public, max-age=3600, stale-while-revalidate=86400"]),
+      ]) {
+        const response = await fetch(site.base + file, { method: "HEAD" });
+        assert.equal(response.status, 200, file);
+        assert.equal(response.headers.get("cache-control"), policy, file);
+        assert.equal(response.headers.get("x-asset-binding"), "local-fixture", file);
+      }
+    }
+
+    const adminData = { overview: ".admBars", users: "[data-action=detail]", whitelist: "[data-form=add]", activity: "[data-results] .admRow" };
+    for (const [route, marker, cached] of [
+      ["words", ".cw-feature h2"], ["pastpapers", ".real-exams h1"], ["materials", ".matHero h1"], ["settings", ".settingsNav a"],
+      ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
+    ]) {
+      const admin = route.startsWith("admin");
+      const tab = route.split("/")[1] || "overview";
+      const selector = marker || '.admTabs a[aria-current="page"][href="#/' + route + '"]';
+      const first = site.calls.length;
+      const tabRead = admin && page.waitForResponse(response =>
+        new URL(response.url()).pathname === "/api/admin/" + tab && response.request().method() === "GET");
+      await page.evaluate(observeRoutePaint, { route, selector });
+      await page.locator('a[href="#/' + route + '"]').first().click();
+      const ms = await page.evaluate(() => window.measuredPaint);
+      const label = route + (cached ? " (cached)" : "");
+      metrics["Route " + label + " (ms)"] = Number(ms.toFixed(1));
+      if (verify) assert.ok(ms < 120, label + " painted in " + ms.toFixed(1) + " ms");
+      if (route === "settings") await page.locator("#profileForm").waitFor();
+      if (admin) {
+        const response = await tabRead;
+        assert.equal(response.status(), 200);
+        if (verify && tab !== "whitelist") assert.ok((await response.json()).accessPolicy);
+        await page.locator(adminData[tab]).first().waitFor();
+        await page.waitForLoadState("networkidle");
+        const api = site.calls.slice(first).map(call => call.path).filter(path => path.startsWith("/api/admin/"));
+        metrics["Admin " + label + " HTTP requests"] = api.length;
+        if (verify) assert.deepEqual(api, ["/api/admin/" + tab]);
+      }
+    }
+
+    if (verify) {
+      const first = requests.length;
+      await page.keyboard.press("Control+k");
+      await page.locator("dialog[open] [data-search-count]").waitFor();
+      assert.ok(requests.slice(first).some(file => /^\/assets\/chunk-[\w-]+\.js$/.test(file)), "Search should load on first use");
+      await page.locator("[data-search-close]").click();
+      await page.goBack();
+      await page.locator('#main[data-route="admin/users"] [data-action=detail]').first().waitFor();
+      await page.goForward();
+      await page.locator('#main[data-route="home"] .deskHeader h1').waitFor();
+    }
+    for (const endpoint of ["state", "admin/users", "admin/overview", "admin/users/perf-admin", "admin/activity", "admin/whitelist"]) {
+      const response = await fetch(site.base + "/api/" + endpoint);
+      assert.equal(response.status, 200, endpoint);
+      await response.text();
+      const log = site.calls.findLast(call => call.path === "/api/" + endpoint).log;
+      metrics["D1 calls /api/" + endpoint + " (incl. middleware)"] = log.length;
+      if (verify) {
+        assert.equal(log.filter(call => call.method === "batch").length, 1, endpoint);
+        for (const call of log.filter(call => call.method !== "batch"))
+          assert.match(call.sql, /FROM (?:host_users|site_access_settings) WHERE/i, "Unbatched data query in " + endpoint);
+      }
+    }
+    assert.deepEqual(errors, []);
+    return metrics;
+  } finally {
+    await page.close();
+    await site.close();
+  }
+}
+
+const executablePath = [process.env.BROWSER_PATH, process.env.PROGRAMFILES + "/Google/Chrome/Application/chrome.exe",
+  process.env["PROGRAMFILES(X86)"] + "/Microsoft/Edge/Application/msedge.exe", "/usr/bin/chromium", "/usr/bin/google-chrome"]
+  .find(p => p && existsSync(p));
+const browser = await chromium.launch({ executablePath, headless: true });
+try {
+  const baseline = process.argv.find(arg => arg.startsWith("--baseline="))?.slice("--baseline=".length);
+  const before = baseline && await benchmark(browser, path.resolve(baseline), false);
+  const after = await benchmark(browser, path.join(root, "dist"), true);
+  console.log("Loopback Chromium, 200 ms per API request. Route times include a painted frame.");
+  console.table(Object.fromEntries(Object.entries(after).map(([metric, value]) => [metric,
+    before ? { before: before[metric], after: value } : { after: value }])));
+} finally {
+  await browser.close();
+}

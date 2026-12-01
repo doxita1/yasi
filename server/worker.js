@@ -1,5 +1,16 @@
 import { handleApi } from "./api.js";
 import { runScheduledNotifications } from "./notifications.js";
+
+function assetCacheControl(path) {
+  if (path === "/index.html") return "public, max-age=0, must-revalidate";
+  if (/^\/assets\/(?:app-[A-Z0-9]+\.(?:js|css)|chunk-[A-Z0-9]+\.js)$/i.test(path))
+    return "public, max-age=31536000, immutable";
+  if (/^\/assets\/(?:wallpapers\/|.*\.svg$)|\.(?:mp3|wav|ogg|webp|png|jpe?g)$/i.test(path))
+    return "public, max-age=604800, stale-while-revalidate=2592000";
+  if (/\.(?:json|css)$/i.test(path))
+    return "public, max-age=3600, stale-while-revalidate=86400";
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     await runScheduledNotifications(env, new Date(controller.scheduledTime));
@@ -12,6 +23,11 @@ export default {
     if (!["GET", "HEAD"].includes(request.method))
       return new Response("Method not allowed", { status: 405 });
     if (url.pathname === "/") url.pathname = "/index.html";
-    return env.ASSETS.fetch(new Request(url, request));
+    const response = await env.ASSETS.fetch(new Request(url, request));
+    const policy = assetCacheControl(url.pathname);
+    if (!policy || (!response.ok && response.status !== 304)) return response;
+    const cached = new Response(response.body, response);
+    cached.headers.set("cache-control", policy);
+    return cached;
   },
 };

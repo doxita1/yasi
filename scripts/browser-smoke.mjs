@@ -144,8 +144,18 @@ try {
   await flush(p);
   await open(m, "day/2");
   assert.equal(await m.locator("[data-pace]").inputValue(), "20");
+  const activeDraft = await m.locator("[data-plan]").elementHandle();
+  await activeDraft.focus();
   await p.locator("[data-pace]").selectOption("30");
   await flush(p);
+  assert.equal(await m.evaluate(async () => {
+    const sync = await import("/sync.js");
+    await sync.refreshSync({ force: true });
+    return sync.getState().profile.dailyMinutes;
+  }), 30);
+  assert.ok(await activeDraft.evaluate(el => el.isConnected && document.activeElement === el),
+    "Remote changes preserve the mounted editor and its focus");
+  await activeDraft.evaluate(el => el.blur());
   const screenshotRoot = process.env.YASI_QA_SHOTS;
   if (screenshotRoot)
     await p.screenshot({
@@ -187,10 +197,11 @@ try {
   await flush(p);
   await open(p, "day/2");
   await p.locator("#main details summary").click();
-  assert.match(
-    await p.locator('a[href="#/learn/2/work"]').innerText(),
-    /已完成/,
-  );
+  // The day paints from memory first. The peer's completion arrives on the
+  // mounted page after background reconciliation, with details still open.
+  const peerLesson = p.locator('a[href="#/learn/2/work"]');
+  await peerLesson.filter({ hasText: "已完成" }).waitFor();
+  assert.match(await peerLesson.innerText(), /已完成/);
   const saved = await p.evaluate(
     async () => await (await fetch("/api/state")).json(),
   );

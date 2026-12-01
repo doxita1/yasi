@@ -59,12 +59,24 @@ export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) 
     const text = event.target.value;
     saveDraft(draftKey(),text);
     if (!record.updatedAt || record.finished?.includes(number)) store({part:number,finished:(record.finished || []).filter(n => n !== number),completed:false});
+    updateEditor(text);
+  };
+  function updateEditor(text) {
     root.querySelector("[data-paper-coach]").disabled = !text.trim();
     const done = root.querySelector("[data-paper-writing-done]");
-    done.disabled = !text.trim(); done.textContent = "标为已完成";
+    const finished = record.finished?.includes(number);
+    done.disabled = finished || !text.trim(); done.textContent = finished ? "本题已完成" : "标为已完成";
     root.querySelector("[data-paper-words]").textContent = `${wordCount(text)} 词`;
-    root.querySelector("[data-paper-draft-status]").textContent = "已保存草稿";
-  };
+    root.querySelector("[data-paper-draft-status]").textContent = text ? "已保存草稿" : "";
+  }
+  function refreshDraft() {
+    const field = root.querySelector("[data-paper-draft]");
+    const text = getDraft(draftKey()) || "";
+    if (root.ownerDocument.activeElement === field || field.value === text) return;
+    record = getState().attempts[key] || record;
+    field.value = text;
+    updateEditor(text);
+  }
   root.onclick = event => {
     const b = event.target.closest("button");
     if (!b) return;
@@ -80,6 +92,8 @@ export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) 
     }
   };
   draw();
+  root.ownerDocument?.defaultView?.addEventListener("remotesync", refreshDraft);
+  return () => root.ownerDocument?.defaultView?.removeEventListener("remotesync", refreshDraft);
 }
 
 export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote}) {

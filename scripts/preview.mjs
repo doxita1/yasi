@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkOpenAINetwork, handleApi } from "../server/api.js";
+import { localD1 } from "../server/local-d1.mjs";
 import { runScheduledNotifications } from "../server/notifications.js";
 import { previewWebhookTransport } from "./notification-webhook.mjs";
 import { startProxyChild } from "./preview-network.mjs";
@@ -87,29 +88,7 @@ const env = {
   AI_VAULT_KEY: await readFile(keyFile, "utf8"),
   NOTIFICATION_TRANSPORT: previewWebhookTransport,
   NOTIFICATION_SITE_URL: process.env.NOTIFICATION_SITE_URL,
-  DB: {
-    prepare(query) {
-      const s = sql.prepare(query);
-      return {
-        bind: (...a) => ({
-          run: () => s.run(...a),
-          first: () => s.get(...a) || null,
-          all: () => ({ results: s.all(...a) }),
-        }),
-      };
-    },
-    batch(statements) {
-      sql.exec("BEGIN");
-      try {
-        const v = statements.map((s) => s.run());
-        sql.exec("COMMIT");
-        return v;
-      } catch (e) {
-        sql.exec("ROLLBACK");
-        throw e;
-      }
-    },
-  },
+  DB: localD1(sql),
   BUCKET: {
     async head(k) {
       return stat(path.join(data, k)).catch(() => null);
@@ -188,6 +167,7 @@ const server = http
           "origin",
           "sec-fetch-site",
           "x-yasi-account",
+          "x-yasi-include-state",
         ])
           if (typeof req.headers[name] === "string")
             headers.set(name, req.headers[name]);

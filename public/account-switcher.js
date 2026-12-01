@@ -209,10 +209,11 @@ export function mountAccountSwitcher(root) {
     try {
       let session;
       if (action === "reconcile") {
-        const response = await accountFetch("/api/session", { cache: "no-store" });
+        const response = await accountFetch("/api/session", {
+          cache: "no-store", headers: { "X-Yasi-Include-State": "1" },
+        });
         if (!response.ok) throw new Error(response.status === 401 ? "sign_in_required" : "service_unavailable");
-        session = await response.json();
-        await switchAccountInPlace(session);
+        session = await switchAccountInPlace(await response.json());
       } else {
         session = await changeAccount(action, data);
       }
@@ -283,6 +284,7 @@ export function mountAccountSwitcher(root) {
     stale.hidden = true;
     refresh();
   }, options);
+  window.addEventListener("accountmetadata", refresh, options);
   const unsubscribe = subscribe(state => {
     for (const node of document.querySelectorAll("[data-account-sync]")) node.textContent = syncLabels[state.syncStatus] || "正在同步";
   });

@@ -1,11 +1,7 @@
 import { esc, icon } from "./icons.js";
 import { getAccountInfo } from "./sync.js";
-const tabs = {
-  overview: "数据总览",
-  users: "用户管理",
-  activity: "登录与注册流水",
-  whitelist: "白名单与访问控制",
-};
+import { accountFetch } from "./account-request.js";
+import { createAdminShell, skeleton, tabs } from "./admin-shell.js";
 const metrics = {
   totalUsers: "用户总数",
   activeLast7d: "近七天活跃",
@@ -104,7 +100,7 @@ function entryCards(entries) {
     entries
       .map(
         (e) =>
-          `<article class="admRow"><div><strong>${esc(e.identifier)}</strong> <span class="adTag">${e.entryType === "email" ? "ChatGPT 邮箱" : "站内账号"}</span> <span class="adTag">${e.userExists ? "已出现" : "尚未出现"}</span><small>${e.enabled ? "已启用" : "已暂停"} · 添加人 ${esc(e.addedBy || "—")} · 最近活跃 ${date(e.lastActiveAt)}</small></div><input aria-label="条目备注" data-note maxlength="120" value="${esc(e.note)}">${btn("note", "保存备注", e.id)}${btn(e.enabled ? "pause" : "enable", e.enabled ? "暂停" : "启用", e.id)}${btn("remove", "删除", e.id)}</article>`,
+          `<article class="admRow"><div><strong>${esc(e.identifier)}</strong> <span class="adTag">${e.entryType === "email" ? "ChatGPT 邮箱" : "站内账号"}</span> <span class="adTag">${e.userExists ? "已出现" : "尚未出现"}</span><small>${e.enabled ? "已启用" : "已暂停"} · 添加人 ${esc(e.addedBy || "—")} · 最近活跃 ${date(e.lastActiveAt)}</small></div><input aria-label="条目备注" data-note="${esc(e.id)}" maxlength="120" value="${esc(e.note)}">${btn("note", "保存备注", e.id)}${btn(e.enabled ? "pause" : "enable", e.enabled ? "暂停" : "启用", e.id)}${btn("remove", "删除", e.id)}</article>`,
       )
       .join("") || empty
   );
@@ -147,99 +143,192 @@ function csv(users) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-function mountAdmin(main, section) {
-  const tab = Object.hasOwn(tabs, section) ? section : "overview",
-    root = document.createElement("section"),
-    abort = new AbortController();
-  root.className = "adminStudio";
-  main.append(root);
-  let data,
-    mode,
-    filter = "all",
-    query = "",
-    sort = "recent",
-    offset = 0,
-    serial = 0,
-    timer;
-  const api = async (path, method = "GET", payload) => {
-    const res = await fetch("/api/admin/" + path, {
-        method,
-        signal: abort.signal,
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: payload === undefined ? undefined : JSON.stringify(payload),
-      }),
-      result = await res.json();
+const tabCache = new Map();
+let cacheOwner, openTab;
+
+const ownerOf = account => JSON.stringify([account.hostEmail, account.userId]);
+
+function revokeAccess() {
+  tabCache.clear();
+  cacheOwner = null;
+  openTab?.clearProtectedData();
+}
+window.addEventListener("accountstale", revokeAccess);
+window.addEventListener("accountwillchange", revokeAccess);
+window.addEventListener("accountchange", () => {
+  const account = getAccountInfo();
+  if (cacheOwner && (!account.isSuperAdmin || cacheOwner !== ownerOf(account))) revokeAccess();
+});
+
+function invalidateTabs() {
+  tabCache.clear();
+  return openTab?.load();
+}
+
+function mountAdmin(main, section, root = createAdminShell(main, section)) {
+  const account = getAccountInfo();
+  const owner = ownerOf(account);
+  if (owner !== cacheOwner) {
+    tabCache.clear();
+    cacheOwner = owner;
+  }
+  const area = root.querySelector("[data-body]");
+  const policyPill = root.querySelector("[data-policy]");
+  const dialog = root.querySelector("dialog");
+  const abort = new AbortController();
+  const preferences = {};
+  let tab, controls, data, displayedPath, lastMarkup, serial = 0, timer;
+
+  async function api(path, method = "GET", payload) {
+    const res = await accountFetch("/api/admin/" + path, {
+      method,
+      signal: method === "GET" ? abort.signal : undefined,
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+    });
+    if ((res.status === 401 || res.status === 403) && cacheOwner === owner) revokeAccess();
+    const result = await res.json();
     if (!res.ok) throw Error(result.error);
     return result;
-  };
-  const notice = (text) => {
-    const out = root.querySelector(".admNotice");
-    if (out) out.textContent = text;
-  };
+  }
+  const notice = (text) => { root.querySelector(".admNotice").textContent = text; };
   const error = (err) => {
     if (!abort.signal.aborted) notice("操作未完成：" + err.message);
   };
-  function queryString() {
-    return new URLSearchParams({
-      q: query,
-      type: filter,
-      sort,
-      offset,
-    }).toString();
-  }
-  async function results() {
-    const current = ++serial;
-    if (tab === "whitelist") {
-      root.querySelector("[data-results]").innerHTML = entryCards(
-        data.entries.filter(
-          (e) =>
-            (filter === "all" || e.enabled === (filter === "enabled")) &&
-            [e.identifier, e.note].some((s) =>
-              s.toLowerCase().includes(query.toLowerCase()),
-            ),
-        ),
-      );
-      return;
+
+  function renderRows(html) {
+    if (lastMarkup === html) return;
+    const list = area.querySelector("[data-results]");
+    const focused = document.activeElement;
+    const restoreFocus = list.contains(focused);
+    const notes = [...list.querySelectorAll("[data-note]")].filter(input => input.value !== input.defaultValue);
+    lastMarkup = html;
+    list.innerHTML = html;
+    // A background refresh can arrive while a row note is being edited.
+    for (const input of notes) {
+      const next = list.querySelector(`[data-note="${CSS.escape(input.dataset.note)}"]`);
+      if (next) next.value = input.value;
     }
-    const next = await api(tab + "?" + queryString());
-    if (serial !== current) return;
+    if (restoreFocus) {
+      let next;
+      if (focused.hasAttribute("data-note"))
+        next = list.querySelector(`[data-note="${CSS.escape(focused.dataset.note)}"]`);
+      else if (focused.dataset.action) {
+        const value = CSS.escape(focused.dataset.value);
+        next = list.querySelector(`[data-action="${focused.dataset.action}"][data-value="${value}"]`)
+          || list.querySelector(`[data-value="${value}"]`);
+      }
+      next?.focus({ preventScroll: true });
+      if (next?.hasAttribute("data-note")) next.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+    }
+  }
+
+  function renderEntries() {
+    if (!data) return;
+    const { filter, query } = controls;
+    const needle = query.toLowerCase();
+    renderRows(entryCards(data.entries.filter(e =>
+      (filter === "all" || e.enabled === (filter === "enabled")) &&
+      [e.identifier, e.note].some(value => value.toLowerCase().includes(needle))
+    )));
+  }
+
+  function paint(next, path) {
+    const previous = data;
     data = next;
-    root.querySelector("[data-results]").innerHTML =
-      tab === "users" ? userCards(data.users) : timeline(data.events);
-  }
-  async function draw() {
-    mode = await api("whitelist");
-    data = mode;
-    root.innerHTML = `<header class="admHead"><small>SUPER ADMIN　 /　拾阶英语</small><h1>管理后台</h1><div class="admTools"><span>${esc(getAccountInfo().hostEmail)}</span><span>${mode.settings.whitelistEnabled ? "白名单模式已开启" : "开放访问中"}</span>${btn("refresh", "↻ 刷新")}</div></header><nav class="admTabs" aria-label="管理后台导航">${Object.entries(
-      tabs,
-    )
-      .map(
-        ([key, title]) =>
-          `<a href="#/admin${key === "overview" ? "" : "/" + key}" ${tab === key ? 'aria-current="page"' : ""}>${title}</a>`,
-      )
-      .join(
-        "",
-      )}</nav><div class="admNotice" role="status"></div><div data-body></div><dialog class="admDialog" aria-label="用户详情"></dialog>`;
-    const area = root.querySelector("[data-body]");
+    displayedPath = path;
+    const policy = tab === "whitelist" ? data.settings : data.accessPolicy;
+    policyPill.textContent = policy.whitelistEnabled ? "白名单模式已开启" : "开放访问中";
     if (tab === "overview") {
-      data = await api("overview");
-      area.innerHTML = overview(data);
-      return;
+      const html = overview(data);
+      if (html !== lastMarkup) area.innerHTML = html;
+      lastMarkup = html;
+    } else if (tab === "whitelist") {
+      const form = area.querySelector("[data-form=settings]");
+      if (!form) {
+        area.innerHTML = whitelist(data);
+        area.querySelector("[data-search]").value = controls.query;
+        area.querySelector("[data-entry-filter]").value = controls.filter;
+      } else {
+        const { mode, message } = form.elements;
+        if (mode.value === (previous.settings.whitelistEnabled ? "on" : "off"))
+          mode.value = policy.whitelistEnabled ? "on" : "off";
+        if (message.value === message.defaultValue) message.value = policy.blockedMessage;
+        message.defaultValue = policy.blockedMessage;
+      }
+      renderEntries();
+    } else {
+      renderRows(tab === "users" ? userCards(data.users) : timeline(data.events));
+      if (tab === "users") area.querySelector("[data-action=csv]").disabled = false;
+      else {
+        area.querySelector("[data-action=prev]").disabled = controls.offset === 0;
+        area.querySelector("[data-action=next]").disabled = data.events.length < 80;
+      }
     }
-    if (tab === "whitelist") area.innerHTML = whitelist(mode);
-    else
-      area.innerHTML = `<section class="admPanel"><small>${tab === "users" ? "MEMBER DIRECTORY" : "ACTIVITY JOURNAL"}</small><h2>${tabs[tab]}</h2><div class="admFilters">${chips(tab === "users" ? filters : { all: "全部", ...labels }, filter)}</div><div class="admLine"><input data-search aria-label="搜索" placeholder="搜索用户或登录标识">${tab === "users" ? `<select data-sort aria-label="排序"><option value="recent">最近活跃</option><option value="registered">注册时间</option><option value="activity">学习活动量</option></select>${btn("csv", "导出 CSV")}` : ""}</div><div data-results></div>${tab === "activity" ? btn("prev", "上一页") + btn("next", "下一页") : ""}</section>`;
-    root.querySelector("[data-search]").value = query;
-    if (tab === "users") root.querySelector("[data-sort]").value = sort;
-    if (tab === "whitelist")
-      root.querySelector("[data-entry-filter]").value = filter;
-    await results();
   }
-  async function detail(owner) {
+
+  async function load() {
+    clearTimeout(timer);
+    const requestId = ++serial;
+    const { query, filter, sort, offset } = controls;
+    const path = tab === "users" || tab === "activity"
+      ? tab + "?" + new URLSearchParams({ q: query, type: filter, sort, offset })
+      : tab;
+    const cached = tabCache.get(path);
+    if (cached && cached !== data) paint(cached, path);
+    else if (displayedPath !== path && !cached) {
+      const list = area.querySelector("[data-results]");
+      if (list) {
+        list.innerHTML = skeleton;
+        data = null;
+        displayedPath = null;
+        lastMarkup = null;
+        area.querySelectorAll("[data-action=csv], [data-action=prev], [data-action=next]").forEach(button => { button.disabled = true; });
+      }
+    }
+    try {
+      const next = await api(path);
+      if (requestId !== serial || abort.signal.aborted) return;
+      cacheOwner = owner;
+      tabCache.set(path, next);
+      // Bound retained searches when a directory is filtered repeatedly.
+      if (tabCache.size > 48) tabCache.delete(tabCache.keys().next().value);
+      paint(next, path);
+    } catch (err) {
+      if (requestId !== serial || abort.signal.aborted) return;
+      const placeholder = area.querySelector(".admSkeleton");
+      placeholder?.remove();
+      error(err);
+    }
+  }
+
+  function selectTab(section, fetchData = true) {
+    serial++;
+    clearTimeout(timer);
+    tab = Object.hasOwn(tabs, section) ? section : "overview";
+    controls = preferences[tab] ??= { filter: "all", query: "", sort: "recent", offset: 0 };
+    data = null;
+    displayedPath = null;
+    lastMarkup = null;
+    if (dialog.open) dialog.close();
+    notice("");
+    for (const link of root.querySelectorAll("[data-tab]")) {
+      if (link.dataset.tab === tab) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    if (tab === "users" || tab === "activity") {
+      area.innerHTML = `<section class="admPanel"><small>${tab === "users" ? "MEMBER DIRECTORY" : "ACTIVITY JOURNAL"}</small><h2>${tabs[tab]}</h2><div class="admFilters">${chips(tab === "users" ? filters : { all: "全部", ...labels }, controls.filter)}</div><div class="admLine"><input data-search aria-label="搜索" placeholder="搜索用户或登录标识">${tab === "users" ? `<select data-sort aria-label="排序"><option value="recent">最近活跃</option><option value="registered">注册时间</option><option value="activity">学习活动量</option></select>${btn("csv", "导出 CSV")}` : ""}</div><div data-results></div>${tab === "activity" ? btn("prev", "上一页") + btn("next", "下一页") : ""}</section>`;
+      area.querySelector("[data-search]").value = controls.query;
+      area.querySelectorAll("[data-action=csv], [data-action=prev], [data-action=next]").forEach(button => { button.disabled = true; });
+      if (tab === "users") area.querySelector("[data-sort]").value = controls.sort;
+    } else area.innerHTML = skeleton;
+    if (fetchData) void load();
+  }
+  async function detail(owner, trigger) {
     const d = await api("users/" + encodeURIComponent(owner)),
-      dialog = root.querySelector("dialog"),
       u = d.user;
+    if (!trigger.isConnected) return;
     const fields = {
       sessions: "有效会话",
       progress: "最近学习记录",
@@ -280,46 +369,49 @@ function mountAdmin(main, section) {
       .join("")}`;
     dialog.showModal();
   }
+  async function busy(button, label, task) {
+    if (button.hasAttribute("aria-busy")) return;
+    const original = button.textContent;
+    button.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
+    button.textContent = label;
+    try {
+      await task();
+    } catch (err) {
+      if (button.isConnected) error(err);
+    } finally {
+      button.textContent = original;
+      button.removeAttribute("aria-busy");
+      button.removeAttribute("aria-disabled");
+    }
+  }
+
   root.onclick = async (e) => {
     const el = e.target.closest("button");
     if (!el) return;
-    try {
-      if (el.dataset.filter) {
-        filter = el.dataset.filter;
-        offset = 0;
-        root
-          .querySelectorAll("[data-filter]")
-          .forEach((ch) => ch.setAttribute("aria-pressed", String(ch === el)));
-        return await results();
-      }
-      const act = el.dataset.action,
-        v = el.dataset.value;
-      if (!act) return;
-      if (act === "close") return root.querySelector("dialog").close();
-      if (act === "detail") return await detail(v);
-      if (act === "refresh") return await draw();
-      if (act === "csv") return csv(data.users);
-      if (act === "next" || act === "prev") {
-        if (act === "next" && data.events.length < 80) return;
-        offset = Math.max(0, offset + (act === "next" ? 80 : -80));
-        return await results();
-      }
-      if (
-        ["remove", "revoke"].includes(act) &&
-        !confirm(
-          act === "remove"
-            ? "确认移除此白名单条目？"
-            : "确认使此账号的所有会话下线？",
-        )
-      )
-        return;
-      el.disabled = true;
+    if (el.dataset.filter) {
+      controls.filter = el.dataset.filter;
+      controls.offset = 0;
+      for (const chip of area.querySelectorAll("[data-filter]")) chip.setAttribute("aria-pressed", String(chip === el));
+      return load();
+    }
+    const act = el.dataset.action, v = el.dataset.value;
+    if (!act) return;
+    if (act === "close") return dialog.close();
+    if (act === "detail") return busy(el, "载入中…", () => detail(v, el));
+    if (act === "refresh") return busy(el, "刷新中…", invalidateTabs);
+    if (act === "csv") return csv(data.users);
+    if (act === "next" || act === "prev") {
+      controls.offset = Math.max(0, controls.offset + (act === "next" ? 80 : -80));
+      return load();
+    }
+    if (["remove", "revoke"].includes(act) && !confirm(act === "remove"
+      ? "确认移除此白名单条目？" : "确认使此账号的所有会话下线？")) return;
+
+    const originatingTab = tab;
+    await busy(el, act === "note" ? "保存中…" : "处理中…", async () => {
       if (act === "revoke")
-        await api(
-          "users/" + encodeURIComponent(v) + "/revoke-sessions",
-          "POST",
-          {},
-        );
+        await api("users/" + encodeURIComponent(v) + "/revoke-sessions", "POST", {});
       else if (act === "remove")
         await api("whitelist/" + encodeURIComponent(v), "DELETE");
       else if (act.startsWith("add"))
@@ -328,39 +420,38 @@ function mountAdmin(main, section) {
           identifier: v,
         });
       else
-        await api(
-          "whitelist/" + encodeURIComponent(v),
-          "PATCH",
-          act === "note"
-            ? { note: el.closest("article").querySelector("[data-note]").value }
-            : { enabled: act === "enable" },
-        );
-      await draw();
-      notice("已保存。");
-    } catch (err) {
-      error(err);
-    } finally {
-      el.disabled = false;
-    }
+        await api("whitelist/" + encodeURIComponent(v), "PATCH", act === "note"
+          ? { note: el.closest("article").querySelector("[data-note]").value }
+          : { enabled: act === "enable" });
+      if (tab === originatingTab) notice("已保存。");
+      await invalidateTabs();
+    });
   };
   root.oninput = (e) => {
     if (!e.target.matches("[data-search]")) return;
-    query = e.target.value;
-    offset = 0;
+    controls.query = e.target.value;
+    controls.offset = 0;
+    if (tab === "whitelist") return renderEntries();
+    // Ignore reads for a previous query even during the debounce interval.
+    serial++;
     clearTimeout(timer);
-    timer = setTimeout(() => results().catch(error), 150);
+    timer = setTimeout(load, 150);
   };
   root.onchange = (e) => {
-    if (e.target.matches("[data-sort]")) sort = e.target.value;
-    else if (e.target.matches("[data-entry-filter]")) filter = e.target.value;
-    else return;
-    results().catch(error);
+    if (e.target.matches("[data-sort]")) {
+      controls.sort = e.target.value;
+      controls.offset = 0;
+      void load();
+    } else if (e.target.matches("[data-entry-filter]")) {
+      controls.filter = e.target.value;
+      renderEntries();
+    }
   };
-  root.onsubmit = async (e) => {
+  root.onsubmit = (e) => {
     e.preventDefault();
-    const form = e.target,
-      values = Object.fromEntries(new FormData(form));
-    try {
+    const form = e.target;
+    const values = Object.fromEntries(new FormData(form));
+    return busy(form.querySelector("button"), "保存中…", async () => {
       let msg = "设置已保存。";
       if (form.dataset.form === "settings")
         await api("whitelist/settings", "PUT", {
@@ -370,31 +461,34 @@ function mountAdmin(main, section) {
       else {
         const result = await api("whitelist", "POST", {
           entryType: values.kind,
-          identifiers: values.identifiers
-            .split(/[,，\n]+/)
-            .map((v) => v.trim())
-            .filter(Boolean),
+          identifiers: values.identifiers.split(/[,，\n]+/).map(v => v.trim()).filter(Boolean),
           note: values.note,
         });
-        msg =
-          "新增 " +
-          result.results.filter((r) => r.status === "added").length +
-          " 条，其余为重复或永久条目。";
+        if (form.elements.identifiers.value === values.identifiers) form.elements.identifiers.value = "";
+        if (form.elements.note.value === values.note) form.elements.note.value = "";
+        msg = "新增 " + result.results.filter(r => r.status === "added").length + " 条，其余为重复或永久条目。";
       }
-      await draw();
-      notice(msg);
-    } catch (err) {
-      error(err);
-    }
+      if (form.isConnected) notice(msg);
+      await invalidateTabs();
+    });
   };
-  draw().catch((err) => {
-    if (!abort.signal.aborted)
-      root.textContent = "管理后台暂时无法载入：" + err.message;
-  });
-  return () => {
+
+  function clearProtectedData() {
+    for (const key of Object.keys(preferences)) delete preferences[key];
+    selectTab(tab, false);
+    area.querySelector(".admSkeleton")?.remove();
+    dialog.replaceChildren();
+    policyPill.textContent = "访问受限";
+    notice("当前账号的管理访问权限已变更。");
+  }
+  openTab = { load, clearProtectedData };
+  selectTab(section);
+  function dispose() {
     clearTimeout(timer);
     abort.abort();
+    if (openTab?.load === load) openTab = null;
     root.remove();
-  };
+  }
+  return Object.assign(dispose, { selectTab });
 }
 export { mountAdmin };

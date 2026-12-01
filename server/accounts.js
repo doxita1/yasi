@@ -91,22 +91,24 @@ export async function resolveAccountContext(request, env, hostUser, includeProfi
   return makeContext(hostUser, primary, sessions, selected);
 }
 
+export function sessionPayload(context) {
+  const { activeAccountId, activeOwner, hostUserId, accounts } = context;
+  return {
+    authenticated: !!activeOwner,
+    userId: activeOwner || null,
+    hostUserId,
+    activeAccountId,
+    accounts,
+    ...(context.hostEmail ? { hostEmail: context.hostEmail } : {}),
+    ...(context.isSuperAdmin
+      ? { isSuperAdmin: true, ...(context.hostFullName ? { hostFullName: context.hostFullName } : {}) }
+      : {}),
+  };
+}
+
 export function accountResponse(context, status = 200, url) {
-  const { activeAccountId, activeOwner, hostUserId, accounts, sessions } = context;
-  const response = json(
-    {
-      authenticated: !!activeOwner,
-      userId: activeOwner || null,
-      hostUserId,
-      activeAccountId,
-      accounts,
-      ...(context.hostEmail ? { hostEmail: context.hostEmail } : {}),
-      ...(context.isSuperAdmin
-        ? { isSuperAdmin: true, ...(context.hostFullName ? { hostFullName: context.hostFullName } : {}) }
-        : {}),
-    },
-    status,
-  );
+  const { activeAccountId, sessions } = context;
+  const response = json(sessionPayload(context), status);
   if (url) {
     const vault = sessions.length ? [activeAccountId, ...sessions.map(entry => entry.token)].join(".") : "";
     response.headers.append("Set-Cookie", vaultName + "=" + vault +

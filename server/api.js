@@ -1,7 +1,7 @@
 import { adminApi, allowed, audit, enforce, hostIdentity, policy, restrictedSession, visit } from './admin.js';
 import { RequestError, fail, json, bytesLimited, body, stmt, rows, one, now, requireMethod, digest, seal, unseal } from "./api-shared.js";
 import { handleNotificationApi, handleNotificationDispatch } from "./notifications.js";
-import { accountResponse, handleAccountApi, resolveAccountContext } from "./accounts.js";
+import { handleAccountApi, resolveAccountContext, sessionPayload } from "./accounts.js";
 import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
 import { callAIProvider, checkProviderNetwork, validateBaseUrl, validateModelId, validateProviderKey } from "./ai-providers.js";
 
@@ -61,24 +61,21 @@ function validateModelOptions(data) {
   if (data.fastMode !== undefined && typeof data.fastMode !== "boolean")
     fail(400, "invalid_fast_mode");
 }
-async function accountModelSelection(db, user) {
-  const selection = await one(db, `SELECT
+const selectionSQL = `SELECT
     (SELECT provider FROM ai_selection WHERE owner=?1) AS provider,
-    (SELECT json_extract(value,'$.coachDepth') FROM progress WHERE owner=?1 AND k='profile') AS depth`, user);
+    (SELECT json_extract(value,'$.coachDepth') FROM progress WHERE owner=?1 AND k='profile') AS depth`;
+const preferencesSQL = "SELECT provider, model, deep_model, reasoning_effort, fast_mode, base_url, (secret IS NOT NULL) AS configured FROM ai_config WHERE owner = ?";
+
+function modelSelection(selection) {
   return {
     provider: selection?.provider || "ark",
     depth: modelDepths.includes(selection?.depth) ? selection.depth : null,
   };
 }
-async function settings(db, user) {
-  const [preferences, selected] = await Promise.all([
-    rows(
-      db,
-      "SELECT provider, model, deep_model, reasoning_effort, fast_mode, base_url, (secret IS NOT NULL) AS configured FROM ai_config WHERE owner = ?",
-      user,
-    ),
-    accountModelSelection(db, user),
-  ]);
+async function accountModelSelection(db, user) {
+  return modelSelection(await one(db, selectionSQL, user));
+}
+function formatSettings(preferences, selection) {
   const providers = Object.fromEntries(
     Object.entries(AI_MODEL_OPTIONS).map(([name, defaults]) => [
       name,
@@ -107,34 +104,25 @@ async function settings(db, user) {
         baseUrl: pref.base_url || "",
       };
   }
-  return { ...selected, providers };
+  return { ...modelSelection(selection), providers };
+}
+async function settings(db, user) {
+  const [preferences, selection] = await db.batch([
+    stmt(db, preferencesSQL, user),
+    stmt(db, selectionSQL, user),
+  ]);
+  return formatSettings(preferences.results, selection.results[0]);
 }
 async function getState(db, user) {
-  const [progress, attempts, drafts, conflicts, audio, config] =
-    await Promise.all([
-      rows(db, "SELECT k,value FROM progress WHERE owner = ?", user),
-      rows(
-        db,
-        "SELECT value FROM attempts WHERE owner = ? ORDER BY created_at,id",
-        user,
-      ),
-      rows(
-        db,
-        "SELECT k,text,revision,updated_at AS updatedAt FROM drafts WHERE owner = ?",
-        user,
-      ),
-      rows(
-        db,
-        "SELECT k,id,text,base_revision AS baseRevision,updated_at AS updatedAt FROM draft_conflicts WHERE owner = ? ORDER BY updated_at,id",
-        user,
-      ),
-      rows(
-        db,
-        "SELECT id,type,size,created_at AS createdAt FROM recordings WHERE owner = ? ORDER BY created_at,id",
-        user,
-      ),
-      settings(db, user),
-    ]);
+  const [progress, attempts, drafts, conflicts, audio, preferences, selection] = (await db.batch([
+    stmt(db, "SELECT k,value FROM progress WHERE owner = ?", user),
+    stmt(db, "SELECT value FROM attempts WHERE owner = ? ORDER BY created_at,id", user),
+    stmt(db, "SELECT k,text,revision,updated_at AS updatedAt FROM drafts WHERE owner = ?", user),
+    stmt(db, "SELECT k,id,text,base_revision AS baseRevision,updated_at AS updatedAt FROM draft_conflicts WHERE owner = ? ORDER BY updated_at,id", user),
+    stmt(db, "SELECT id,type,size,created_at AS createdAt FROM recordings WHERE owner = ? ORDER BY created_at,id", user),
+    stmt(db, preferencesSQL, user),
+    stmt(db, selectionSQL, user),
+  ])).map(result => result.results);
   const savedDrafts = Object.create(null);
   for (const { k, ...draft } of drafts)
     savedDrafts[k] = { ...draft, conflicts: [] };
@@ -147,7 +135,7 @@ async function getState(db, user) {
     ),
     drafts: savedDrafts,
     audio,
-    settings: config,
+    settings: formatSettings(preferences, selection[0]),
   };
 }
 async function attempt(request, db, user) {
@@ -705,10 +693,12 @@ export async function handleApi(request, env) {
     const context = await resolveAccountContext(request, env, hostUser, path === "/api/session" || accountRoute);
     Object.assign(context, hostIdentity(request, hostUser));
     if (!env.DB) fail(503, "database_unavailable");
+    const expectedOwner = request.headers.get("X-Yasi-Account");
     if (path.startsWith("/api/admin/")) {
       if (!context.activeOwner) fail(401, "sign_in_required");
       if (!context.isSuperAdmin) fail(403, "forbidden");
       if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
+      if (expectedOwner !== null && expectedOwner !== context.activeOwner) fail(409, "account_changed");
       await visit(env.DB, context);
       return await adminApi(request, url, env.DB, context);
     }
@@ -726,13 +716,17 @@ export async function handleApi(request, env) {
       if (path !== "/api/session")
         await enforce(env.DB, context, path === "/api/accounts/register" ? null : username);
     }
-    if (path === "/api/session")
-      return context.activeOwner ? accountResponse(context) : json({ authenticated: false });
+    if (path === "/api/session") {
+      if (!context.activeOwner) return json({ authenticated: false });
+      const session = sessionPayload(context);
+      if (request.headers.get("X-Yasi-Include-State") === "1")
+        session.state = await getState(env.DB, context.activeOwner);
+      return json(session);
+    }
     const user = context.activeOwner;
     const credentialRoute = method === "POST" && (path === "/api/accounts/register" || path === "/api/accounts/login");
     if (!user && !credentialRoute && !(context.settings.whitelistEnabled && path==='/api/accounts/logout')) fail(401, "sign_in_required");
     if (!["GET", "HEAD"].includes(method)) verifyOrigin(request, url);
-    const expectedOwner = request.headers.get("X-Yasi-Account");
     const restrictedCredential = expectedOwner === '' && (credentialRoute || path==='/api/accounts/logout') && !await allowed(env.DB,context,username);
     if (path !== "/api/accounts" && !restrictedCredential && expectedOwner !== null && expectedOwner !== user)
       fail(409, "account_changed");

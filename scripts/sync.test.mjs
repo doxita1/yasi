@@ -24,9 +24,9 @@ function mockBrowser(t, fetchApi, snapshot, session = () => ({ authenticated: tr
   }
   // A scheduled flush must not complete writes on behalf of the call under test.
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  t.mock.method(globalThis, "fetch", (path, options) =>
+  t.mock.method(globalThis, "fetch", async (path, options) =>
     path === "/api/session"
-      ? Response.json(session())
+      ? Response.json(await session(options))
       : fetchApi(path, options),
   );
 }
@@ -74,6 +74,170 @@ test("flushSync waits for a progress write replaced while its request is in flig
   ]);
   release.resolve();
   await checked;
+});
+
+test("unchanged inline state is silent and forced and scheduled refreshes share one read", async t => {
+  const account = { authenticated: true, userId: "wave2" };
+  const value = { day: 2, completed: true };
+  let remote = { progress: { "attempt.work": value } };
+  const requests = [];
+  mockBrowser(t, path => assert.fail("Unexpected request " + path), undefined, options => {
+    requests.push(options.headers.get("X-Yasi-Include-State"));
+    return { ...account, state: remote };
+  });
+  const sync = await import("../public/sync.js?inlineState");
+  await sync.initSync();
+  assert.deepEqual(sync.getAccountInfo(), account);
+  const initialSavedAt = sync.getState().savedAt;
+  const saves = t.mock.method(localStorage, "setItem");
+  const emitted = t.mock.fn(), merged = t.mock.fn();
+  sync.subscribe(emitted);
+  window.addEventListener("remotesync", merged);
+  remote = { progress: { "attempt.work": { completed: true, day: 2 } } };
+  const first = sync.refreshSync();
+  assert.equal(sync.refreshSync(), first);
+  assert.deepEqual(requests, ["1"], "route calls observe the cooldown");
+  assert.equal(sync.refreshSync({ force: true }), first);
+  await first;
+  assert.deepEqual(requests, ["1", "1"]);
+  assert.equal(sync.getState().savedAt, initialSavedAt);
+  assert.equal(saves.mock.callCount(), 0);
+  assert.equal(emitted.mock.callCount(), 0);
+  assert.equal(merged.mock.callCount(), 0);
+
+  remote.progress["attempt.work"].day = 3;
+  const trailing = sync.refreshSync();
+  t.mock.timers.tick(2500);
+  await trailing;
+  assert.deepEqual(requests, ["1", "1", "1"]);
+  assert.equal(sync.getState().attempts.work.day, 3);
+  assert.equal(merged.mock.callCount(), 1);
+  assert.equal(emitted.mock.callCount(), 1);
+  assert.equal(saves.mock.callCount(), 1);
+  t.mock.timers.tick(5000);
+  assert.deepEqual(requests, ["1", "1", "1"]);
+});
+
+test("a reconnect snapshot cannot overwrite writes acknowledged during its request", async t => {
+  const account = { authenticated: true, userId: "wave2" };
+  const old = { completed: false, day: 1 };
+  const stale = { ...account, state: { progress: { "attempt.lesson": old } } };
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  let reads = 0;
+  mockBrowser(t, (path, options) => {
+    if (path === "/api/attempts") return Response.json({});
+    assert.equal(path, "/api/progress/attempt.lesson");
+    return Response.json({ value: JSON.parse(options.body).value });
+  }, undefined, async () => {
+    if (++reads > 1) { started.resolve(); await release.promise; }
+    return stale;
+  });
+  const sync = await import("../public/sync.js?snapshotRace");
+  await sync.initSync();
+  const refresh = sync.refreshSync({ force: true });
+  await started.promise;
+  const latest = sync.saveAttempt("lesson", { completed: true });
+  await sync.flushSync();
+  assert.equal(reads, 2, "writes use account-pinned requests directly");
+  assert.deepEqual(sync.getState().queue, {});
+  release.resolve();
+  await refresh;
+  assert.deepEqual(sync.getState().attempts.lesson, latest);
+});
+
+test("vault changes recheck an in-flight identity and cosmetic changes keep the mounted route", async t => {
+  let name = "First", reads = 0;
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  mockBrowser(t, path => assert.fail("Unexpected request " + path), undefined, async () => {
+    const session = { authenticated: true, userId: "alice", accounts: [{ displayName: name }], state: {} };
+    if (++reads === 2) { started.resolve(); await release.promise; }
+    return session;
+  });
+  const sync = await import("../public/sync.js?vaultRace");
+  await sync.initSync();
+  const ownerChange = t.mock.fn();
+  const metadataChange = Promise.withResolvers();
+  window.addEventListener("accountchange", ownerChange);
+  window.addEventListener("accountmetadata", metadataChange.resolve);
+  const refresh = sync.refreshSync({ force: true });
+  await started.promise;
+  name = "Second";
+  for (let i = 0; i < 2; i++)
+    window.dispatchEvent(Object.assign(new Event("storage"), { key: "yasi-study-v1:vault-changed" }));
+  release.resolve();
+  await refresh;
+  await metadataChange.promise;
+  assert.equal(reads, 3);
+  assert.equal(sync.getAccountInfo().accounts[0].displayName, "Second");
+  assert.equal(ownerChange.mock.callCount(), 0);
+
+  const key = "yasi-study-v1:state:account:alice";
+  const newer = JSON.stringify({ savedAt: "2099-01-01T00:00:00.000Z", attempts: { work: { completed: true } } });
+  localStorage.setItem(key, newer);
+  await sync.switchAccountInPlace({ authenticated: true, userId: "bob", state: {} });
+  assert.equal(localStorage.getItem(key), newer, "externally switching a drained account leaves the newer tab's cache intact");
+});
+
+test("account snapshots coalesce in IndexedDB and checkpoint on hide and flush", async t => {
+  const writes = [];
+  const snapshots = new Map();
+  const handle = { transaction() {
+    const tx = { objectStore: () => ({
+      get(key) {
+        const req = { result: snapshots.get(key) };
+        queueMicrotask(() => { req.onsuccess?.(); tx.oncomplete(); });
+        return req;
+      },
+      put(snapshot, scope) {
+        snapshots.set(scope, snapshot);
+        writes.push({ scope, state: JSON.parse(snapshot) });
+        return {};
+      },
+    }) };
+    return tx;
+  } };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: { open() {
+    const req = { result: handle };
+    queueMicrotask(() => req.onsuccess());
+    return req;
+  } } });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "indexedDB", previous);
+    else delete globalThis.indexedDB;
+  });
+  mockBrowser(t, () => Response.json({ revision: 1 }), undefined,
+    () => ({ authenticated: true, userId: "wave2", state: {} }));
+  const sync = await import("../public/sync.js?debounce");
+  await sync.initSync();
+  const tick = async ms => { t.mock.timers.tick(ms); await new Promise(resolve => setImmediate(resolve)); };
+  sync.saveDraft("test", "a");
+  await tick(250);
+  sync.saveDraft("test", "ab");
+  await tick(349);
+  assert.equal(writes.length, 0);
+  assert.equal(JSON.parse(localStorage.getItem("yasi-study-v1:state:account:wave2")).drafts.test.text, "ab");
+  await tick(1);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].state.drafts.test.text, "ab");
+  sync.saveDraft("test", "abc");
+  window.dispatchEvent(new Event("pagehide"));
+  await tick(0);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1].state.drafts.test.text, "abc");
+  sync.saveDraft("test", "abcd");
+  await sync.flushSync();
+  assert.equal(writes.length, 3);
+  assert.equal(writes[2].scope, "account:wave2");
+  assert.equal(writes[2].state.drafts.test.text, "abcd");
+
+  const key = "account:wave2";
+  t.mock.method(localStorage, "setItem", () => { throw Error("Unavailable"); });
+  sync.saveDraft("test", "delayed");
+  const newer = JSON.stringify({ savedAt: "2099-01-01T00:00:00.000Z", drafts: { test: { text: "other tab" } } });
+  snapshots.set(key, newer);
+  await tick(350);
+  assert.equal(snapshots.get(key), newer, "a delayed IDB checkpoint preserves the newer tab's snapshot");
 });
 
 test("an account change during a draft PUT preserves the old queue until its owner returns", async t => {

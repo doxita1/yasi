@@ -18,7 +18,7 @@ function themeCards(compact) {
 function wallpaperCards() {
   return Object.entries(WALLPAPERS).map(([key, item]) => `<button type="button" class="wallChoice" data-wallpaper-choice="${key}" aria-pressed="false">
     <span class="wallThumb" aria-hidden="true">${item.url
-      ? `<img src="${item.url}" alt="" loading="lazy" style="object-position:${item.objectPosition}">`
+      ? `<img src="/assets/wallpapers/thumbnails/${key}.webp" alt="" loading="lazy" decoding="async" style="object-position:${item.objectPosition}">`
       : key === "custom" ? `<span class="wallUploadGlyph">＋</span>` : ""}</span>
     <strong>${item.label}</strong>
   </button>`).join("");
