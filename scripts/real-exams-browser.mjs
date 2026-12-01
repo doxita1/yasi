@@ -24,9 +24,50 @@ async function importAnswers(page,data) {
     name:"my-progress.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data)),
   });
 }
+async function verifyHostedAudio(browser, base) {
+  const page = await browser.newPage();
+  const host = "https://study.example.test";
+  const previewRequests = [], writes = [];
+  try {
+    await page.route(host + "/**", async route => {
+      const request = route.request(), url = new URL(request.url());
+      if (url.pathname.startsWith("/api/local-exam-audio/")) previewRequests.push(url.pathname);
+      if (request.method() !== "GET") writes.push(url.pathname);
+      await route.fulfill({response: await page.request.get(base + url.pathname + url.search)});
+    });
+    const transcript = host + "/#/transcript/pastpapers/cam17-a/1/part/1";
+    await page.route(url => url.origin === host && url.pathname === "/real-exams/cam17-a.json",
+      route => route.abort("failed"), {times:1});
+    await page.goto(transcript);
+    await page.getByRole("alert").filter({hasText:"听力原文暂时无法加载"}).waitFor();
+    await page.getByRole("button", {name:"重新加载"}).click();
+    await page.locator(".ts-manuscript").waitFor();
+    await page.goto(host + "/#/transcript/pastpapers/unknown/1");
+    await page.getByRole("alert").filter({hasText:"没有找到这份听力原文"}).waitFor();
+    await page.goto(host + route + "listening");
+    await page.getByText("支持导入自备原版听力 MP3 随卷播放。", {exact:true}).waitFor();
+    assert.equal(await page.locator("[data-paper-audio]").count(),0);
+    const sample = new URL("../public/input-audio/corpus-0-0.mp3", import.meta.url);
+    await page.locator("[data-paper-track]").setInputFiles({
+      name:"learner-part-one.mp3", mimeType:"audio/mpeg", buffer:await readFile(sample),
+    });
+    await page.waitForFunction(() => document.querySelector("[data-paper-audio]")?.duration > 0);
+    assert.match(await page.locator("[data-paper-audio]").getAttribute("src"),/^blob:/);
+    await page.locator("[data-open-transcript]").click();
+    await page.getByRole("heading", {name:/剑17/}).waitFor();
+    assert.match(await page.locator(".ts-console audio").getAttribute("src"),/^blob:/);
+    await page.locator('.ts-parts a[href$="/part/2"]').click();
+    await page.locator('.ts-parts a[href$="/part/2"][aria-current="page"]').waitFor();
+    assert.equal(await page.locator(".ts-console audio").isVisible(),false);
+    assert.ok(await page.getByRole("button", {name:"朗读本段原文"}).isVisible());
+    assert.deepEqual(previewRequests,[]);
+    assert.deepEqual(writes,[]);
+  } finally { await page.close(); }
+}
+
 async function verifyLocalMount(page, base) {
-  const index = await (await fetch(base + "/real-exams/index.json")).json();
-  const relative = index.books.find(b => b.id === "cam17-a").tests[0].audio["2"];
+  const sources = JSON.parse(await readFile(new URL("./real-exam-sources.json", import.meta.url), "utf8"));
+  const relative = sources.audio["cam17-a"]["1"]["2"];
   const source = path.join("E:/yasi",relative);
   if (!existsSync(source)) return;
   const temporary = await mkdtemp(path.join(os.tmpdir(),"ielts-folder-selection-"));
@@ -166,10 +207,10 @@ export async function verifyCatalogSources(page,base) {
   await sheets.first().waitFor({state:"attached"});
   assert.equal(await sheets.count(),19);
   await sheets.first().locator(":scope > summary").click();
-  assert.match(await sheets.first().locator("code").innerText(),/^E:\\yasi\\/);
+  assert.equal(await supplements.locator("code").count(),0);
   const sheetReading = sheets.first().locator('[data-supplement-pages="reading"]');
   await sheetReading.locator(":scope > summary").click();
-  assert.match(await sheetReading.locator("h3").first().innerText(),/100/);
+  assert.match(await sheetReading.locator("h3").first().innerText(),/对应原卷第 100 页/);
   assert.match(await sheets.first().locator('[data-supplement-pages="writing"] h3').first().textContent(),/111/);
   assert.match(await sheets.nth(1).locator('[data-supplement-pages="reading"] h3').nth(1).textContent(),/47.*右页/);
   const pageImage = sheetReading.locator("img").first();
@@ -204,8 +245,8 @@ export async function verifyCatalogSources(page,base) {
   await page.goto(base + "/#/pastpapers/cam16-a/1/speaking");
   await page.locator("[data-output-part]").first().waitFor();
   assert.match(await page.locator(".re-caption").first().innerText(),/G 类共用/);
-  await page.locator(".re-origin summary").first().click();
-  assert.match(await page.locator(".re-origin code").first().innerText(),/G类/);
+  assert.match(await page.locator(".re-source").innerText(),/对应原卷第 \d+/);
+  assert.equal(await page.locator(".real-exams code").count(),0);
 }
 
 export async function verifyRealExams(browser, base) {
@@ -219,15 +260,15 @@ export async function verifyRealExams(browser, base) {
     }
     const p = await desktop.newPage(), m = await mobile.newPage();
     p.setDefaultTimeout(12000); m.setDefaultTimeout(12000);
+    await verifyHostedAudio(browser,base);
     await verifyTypesetting(p,base);
     await p.goto(base + "/#/pastpapers");
-    await p.locator("[data-paper-quality] > summary").click();
-    await p.locator("[data-quality-section]").first().waitFor();
-    const totals = p.locator(".re-verified tbody tr");
-    await totals.first().waitFor();
-    assert.equal(await totals.count(),26);
-    assert.equal(await totals.filter({hasText:"剑17 A"}).locator("td").last().innerText(),"100%");
-    assert.equal(await totals.filter({hasText:"剑1 A"}).locator("td").last().innerText(),"—");
+    const summary = p.locator("[data-paper-progress]");
+    assert.match(await summary.textContent(), /已完成 0 \/ 182 套听读真题/);
+    assert.match(await summary.textContent(), /已练历年大作文 0 \/ 281 题/);
+    assert.deepEqual(await summary.getByRole("progressbar").evaluateAll(bars =>
+      bars.map(bar => [bar.value, bar.max])), [[0, 182], [0, 281]]);
+    assert.equal(await p.locator("[data-paper-quality], [data-quality-book]").count(),0);
     await p.locator("[data-paper-book]").selectOption("17");
     await p.locator("[data-paper-track]").selectOption("A");
     await p.locator("[data-paper-skill]").selectOption("reading");
@@ -251,8 +292,7 @@ export async function verifyRealExams(browser, base) {
     await p.locator('[data-re-font="1"]').click();
     assert.equal(await flush(p),true);
     await m.goto(base + "/#/pastpapers");
-    await m.locator("[data-paper-quality] > summary").click();
-    await m.locator(".re-verified tbody tr").first().waitFor();
+    await m.locator("[data-paper-progress]").waitFor();
     await verifyMobileThemes(m);
     await m.goto(base + route + "reading");
     assert.equal(await answer(m,1).inputValue(),"population");
@@ -320,6 +360,11 @@ export async function verifyRealExams(browser, base) {
     await p.locator("[data-paper-coach]").click();
     assert.equal(await p.locator("[data-coach-input]").inputValue(),draft);
     assert.match(await p.locator(".coach-help").first().innerText(),/Task 2/);
+    await m.goto(base + "/#/pastpapers");
+    await m.waitForFunction(() => {
+      const text = document.querySelector("[data-paper-progress]")?.innerText;
+      return text?.includes("2 / 182") && text.includes("1 / 281");
+    });
     await m.goto(essayLink);
     await m.waitForFunction(text => document.querySelector("[data-paper-draft]")?.value === text, draft);
     assert.equal(await m.locator("[data-paper-draft]").inputValue(),draft);

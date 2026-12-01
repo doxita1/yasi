@@ -72,6 +72,23 @@ async function verifyReading(page, base) {
   await search.fill("sCHWarTz");
   assert.equal(await cards.count(), 1);
   assert.equal(await cards.first().getAttribute("href"), "#/reading/ted-r7-choice-paradox");
+  await page.evaluate(async () => {
+    const { attempts } = (await import("/sync.js")).getState();
+    attempts["test-remote-reading"] = {
+      readingSet: "ted-r7-choice-paradox", startedAt: "2030-03-01", completed: true, correct: 10, total: 13,
+    };
+    window.dispatchEvent(new Event("remotesync"));
+  });
+  assert.equal(await search.inputValue(), "sCHWarTz");
+  assert.equal(await page.locator("[data-filter=ted]").getAttribute("aria-pressed"), "true");
+  assert.match(await cards.first().innerText(), /10\s*\/\s*13/);
+  assert.match(await cards.first().innerText(), /714 词/);
+  assert.match(await cards.first().innerText(), /17 分钟 · 13 题/);
+  assert.match(await page.locator("[data-reading-completed]").innerText(), /[1-9]\d* \/ 32 篇/);
+  await page.evaluate(async () => {
+    delete (await import("/sync.js")).getState().attempts["test-remote-reading"];
+    window.dispatchEvent(new Event("remotesync"));
+  });
   assert.equal(await page.locator("[data-filter=deep] [data-count]").textContent(), "0");
   await page.locator("[data-filter=deep]").click();
   assert.ok(await page.locator("[data-search-empty]").isVisible());
@@ -117,7 +134,7 @@ async function verifyReading(page, base) {
   await page.locator('[data-act="exit-study"]').click();
   assert.equal(await page.evaluate(() => window.lastTedMedia.paused), true);
   await page.locator('[data-act="start-timed"]').click();
-  assert.equal(await page.locator("[data-remaining]").innerText(), "20:00");
+  assert.equal(await page.locator("[data-remaining]").innerText(), set.minutes + ":00");
   assert.equal(await page.locator("[data-reading-audio], [data-read-translation], [data-act=study]").count(), 0);
   await page.locator('[data-act="submit"]').first().click();
   await page.locator('[data-act="confirm"]').click();

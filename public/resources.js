@@ -48,7 +48,7 @@ const sources = [
     id: "exam",
     title: "IELTS Ready",
     org: "British Council · 备考工具",
-    note: "先用官方样题熟悉指令，再到 IELTS Ready 按薄弱题型补练。回到站内做一轮限时模拟，在学习报告里对照前后的错题和作答样本。练纸笔时，可用本地「雅思考试答题卡」核对题号、拼写和字数。",
+    note: "先用官方样题熟悉指令，再到 IELTS Ready 按薄弱题型补练。回到站内做一轮限时模拟，在学习报告里对照前后的错题和作答样本。练纸笔时，可配合官方纸质答题卡核对题号、拼写与字数。",
     url: "https://takeielts.britishcouncil.org/prepare/ielts-ready",
     practice: ["mocks", "进入站内限时模拟"],
   },

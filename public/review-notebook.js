@@ -1,3 +1,13 @@
+import { icon } from "./icons.js";
+import { readingsForTrack } from "./reading-lab.js";
+
+export function reviewStarterActions(track) {
+  const [passage] = readingsForTrack(track === "general" ? "general" : "academic");
+  return `<div class="reviewStarterActions"><a class="btn green" href="#/reading/${passage.id}">${icon("book", 15)} 开始限时阅读</a>
+    <a class="btn" href="#/words/start">${icon("words", 15)} 练一组核心词汇</a>
+    <a class="miniAction" href="#/guide">看新手指南 →</a></div>`;
+}
+
 export const fromStudio = row =>
   /^(?:sentences|realenglish|translation|pastpapers)\/[a-z0-9/-]+$/.test(row.labRoute || "") ||
   (/^q[1-6]$/.test(row.drillId) && /^accuracy\/\d+$/.test(row.labRoute)) ||

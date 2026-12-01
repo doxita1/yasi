@@ -38,7 +38,7 @@ export function renderAppearancePicker({ compact = false } = {}) {
       <h3 class="appearanceSubhead">${compact ? "主页壁纸" : "主页壁纸与氛围"}</h3>
       <div class="wallChoices" role="group" aria-label="主页壁纸">${wallpaperCards()}</div>
       <div class="wallCustomActions">
-        <label class="wallUpload">${icon("layers", 15)} 上传本机图片<input type="file" data-wallpaper-upload accept="image/jpeg,image/png,image/webp"></label>
+        <label class="wallUpload">${icon("layers", 15)} 上传自定义壁纸<input type="file" data-wallpaper-upload accept="image/jpeg,image/png,image/webp"></label>
         <button type="button" data-wallpaper-clear hidden>清除自定义壁纸</button>
         <span role="status" data-wallpaper-status></span>
       </div>
@@ -84,7 +84,7 @@ export function bindAppearancePicker(container) {
       revision++;
       try {
         clearCustomWallpaper();
-        status.textContent = "已清除本机壁纸。";
+        status.textContent = getAppearance().wallpaper === "london" ? "已恢复默认壁纸。" : "已清除自定义壁纸。";
         file.focus();
       } catch (error) { status.textContent = error.message; }
     }
@@ -99,7 +99,7 @@ export function bindAppearancePicker(container) {
       const data = await compressWallpaper(image);
       if (revision !== request) return;
       saveCustomWallpaper(data);
-      status.textContent = "已在本机保存。";
+      status.textContent = "自定义壁纸已暂存于浏览器。";
     } catch (error) {
       if (revision === request) status.textContent = error.message;
     }

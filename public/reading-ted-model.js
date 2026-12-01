@@ -3,7 +3,7 @@ import { passage } from "./reading-model.js";
 // Paragraph pairs keep the narration, evidence and translation in the same order.
 export function tedReading(id, title, metadata, pairs, groups, expressions) {
   return {
-    ...passage(id, title, "academic", pairs.map(([en]) => en), groups, metadata.zhTitle),
+    ...passage(id, title, "academic", pairs.map(([en]) => en), groups, metadata.zhTitle, metadata.level),
     collection: "ted",
     ted: {
       ...metadata,

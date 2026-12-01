@@ -6,8 +6,8 @@ import { back } from "./real-exams.js";
 import { graphic, nativeText, originScan } from "./real-exams-print.js";
 
 const wordCount = text => (text.match(/\b[A-Za-z0-9]+(?:[’'-][A-Za-z0-9]+)*\b/g) || []).length;
-const source = (path, item) => `<details class="re-origin"><summary>原书出处</summary><code>E:\\yasi\\${esc(path.replaceAll("/","\\"))}</code>
-  ${item.sourcePages?.length ? `<p>PDF 第 ${item.sourcePages.map(esc).join("、")} 页</p>` : ""}</details>`;
+const sourcePage = item => item.sourcePages?.length
+  ? `<p class="re-caption">对应原卷第 ${item.sourcePages.map(esc).join("、")} 页</p>` : "";
 const tabs = (items, current, label) => `<div class="re-tabs" role="group" aria-label="${label}">${items.map(item =>
   `<button class="btn" data-output-part="${item.number}" aria-pressed="${current === item.number}">${label} ${item.number}</button>`).join("")}</div>`;
 
@@ -31,7 +31,7 @@ function speakingCopy(part) {
     return nativeText(line);
   }).join("");
 }
-export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) {
+export function mountWriting(root, {tasks,title,key,route,category}) {
   let record = getState().attempts[key] || {}, number = record.part || tasks[0].number;
   const active = () => tasks.find(task => task.number === number) || tasks[0];
   const draftKey = () => `${key}:task${number}`;
@@ -47,7 +47,7 @@ export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) 
       ${originScan(task)}
       ${hasSample ? `<details class="re-sample"><summary>${task.comment ? "原书范文与考官评语" : "原书范文"}</summary><div class="re-copy re-sample-text" lang="en">${nativeText(task.sample)}</div>
       ${task.comment ? `<h3>考官评语</h3><div class="re-copy re-comment" lang="en">${nativeText(task.comment)}</div>` : ""}${originScan({figures:task.sampleFigures})}</details>` : ""}
-      ${source(sourcePath, task)}</section><section class="panel re-editor">
+      ${sourcePage(task)}</section><section class="panel re-editor">
         <label for="real-essay-draft">我的作文</label><textarea id="real-essay-draft" data-paper-draft lang="en" placeholder="Write your response here…">${esc(text)}</textarea>
         <div class="re-word-count"><span data-paper-words>${wordCount(text)} 词</span><span data-paper-draft-status role="status">${text ? "已保存草稿" : ""}</span></div>
         <div class="re-actions"><button class="btn green" data-paper-coach${text.trim() ? "" : " disabled"}>${icon("spark",16)} 送入 AI 私教精批</button>
@@ -96,7 +96,7 @@ export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) 
   return () => root.ownerDocument?.defaultView?.removeEventListener("remotesync", refreshDraft);
 }
 
-export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote}) {
+export function mountSpeaking(root, {parts,title,key,route,sourceNote}) {
   const scope = getAccountScope();
   let number = getState().attempts[key]?.part || parts[0].number;
   let disposed = false, recorder, captureBusy = false, timer, phase = "", deadline = 0;
@@ -126,7 +126,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
     const n = number;
     let stream;
     try {
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Error("当前浏览器无法录音，请使用支持麦克风的本机或 HTTPS 页面。");
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Error("当前浏览器无法录音，请使用支持麦克风的浏览器重试。");
       stream = await navigator.mediaDevices.getUserMedia({audio:true});
       if (disposed || n !== number || scope !== getAccountScope()) { stream.getTracks().forEach(t => t.stop()); return; }
       const rec = new MediaRecorder(stream), chunks = [];
@@ -146,7 +146,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
           const recordings = {...history,[n]:[...(history[n] || []),{id,at:new Date().toISOString()}]};
           store({recordings,completed:parts.every(p => recordings[p.number]?.length)});
           note = "录音已保存。";
-        } catch (error) { note = error.message || "录音保存失败。"; }
+        } catch { note = "未能保存这段录音，请检查浏览器存储空间后重试。"; }
         finally {
           recorder = undefined; captureBusy = false;
           if (!disposed) { draw(); message(note); }
@@ -157,7 +157,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
     } catch (error) {
       stream?.getTracks().forEach(t => t.stop());
       recorder = undefined; captureBusy = false;
-      if (!disposed) { draw(); message(error.name === "NotAllowedError" ? "浏览器未授予麦克风权限。" : error.message); }
+      if (!disposed) { draw(); message(error.name === "NotAllowedError" ? "请允许浏览器使用麦克风，然后重新开始录音。" : "暂时无法开始录音，请检查麦克风连接后重试。"); }
     }
   }
   function draw() {
@@ -167,7 +167,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
     const recordings = record().recordings?.[number] || [];
     root.innerHTML = `${back}<header class="re-head"><h1>${esc(title)}</h1></header>${sourceNote ? `<p class="re-caption">${esc(sourceNote)}</p>` : ""}${tabs(parts,number,"Part")}
       <div class="re-spread re-speaking"><section class="panel re-source"><h2>Part ${number}</h2>
-      <div class="re-copy ${number === 2 ? "re-cue-card" : "re-speaking-prompt"}" lang="en">${speakingCopy(part)}</div>${originScan(part)}${source(sourcePath,part)}</section>
+      <div class="re-copy ${number === 2 ? "re-cue-card" : "re-speaking-prompt"}" lang="en">${speakingCopy(part)}</div>${originScan(part)}${sourcePage(part)}</section>
       <section class="panel re-record"><h2>口语练习</h2>
       ${number === 2 ? `<div class="re-prep"><strong data-speaking-clock>${phase ? "" : "准备 1:00 · 作答 2:00"}</strong>
       <div class="re-actions"><button class="btn" data-speaking-start>开始准备</button><button class="btn" data-speaking-talk>开始两分钟作答</button></div></div>` : ""}
@@ -199,7 +199,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
           urls.add(url); audio.controls = true; audio.src = url; b.replaceWith(audio);
           await audio.play().catch(() => {});
         }
-      } catch (error) { b.disabled = false; message(error.message); }
+      } catch { b.disabled = false; message("未能读取这段录音，请再次点击播放。"); }
     }
   };
   draw();

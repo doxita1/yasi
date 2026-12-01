@@ -188,7 +188,7 @@ function barStatus() {
       synced: "进度已同步",
       pending: "等待同步",
       offline: "待联网同步",
-      local: "本机保存",
+      local: "暂存于浏览器",
       "storage-error": "存储异常",
     }[s] || "正在同步")
   );
@@ -428,7 +428,7 @@ function shell() {
     monthDay(new Date(), true) +
     "</span>" +
     '<div data-account-switcher></div>' +
-    '</div></header><main class="content" id="main" tabindex="-1"></main></div></div>';
+    '</div></header><main class="content" id="main" tabindex="-1"></main><footer class="studioFooter">拾阶英语 · IELTS Studio</footer></div></div>';
   const sideTheme = document.querySelector(".sideTheme");
   function updateThemeLabel() {
     const label = THEME_LABELS[getAppearance().theme];
@@ -742,9 +742,10 @@ async function render({ navigation = false, remote = false } = {}) {
     if (run !== version) return;
     console.error(error);
     main.innerHTML =
-      '<section class="panel panelBody"><h2 class="cardTitle">这一页暂时无法载入</h2><p class="pageNote">刷新后可再次打开，已保存的练习会保留。</p>' +
+      '<section class="panel panelBody"><h2 class="cardTitle">这一页暂时无法载入</h2><p class="pageNote">请检查网络连接，再试一次。已保存的练习会保留。</p><div class="inlineBtns"><button class="btn green" type="button" data-retry-page>重新加载</button>' +
       btn("home", "返回工作台") +
-      "</section>";
+      "</div></section>";
+    main.querySelector("[data-retry-page]").onclick = () => location.reload();
   } finally {
     if (run === version && remote)
       main.querySelectorAll("details").forEach((el, index) => { if (openDetails[index]) el.open = true; });

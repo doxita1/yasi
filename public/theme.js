@@ -64,7 +64,7 @@ export function saveCustomWallpaper(dataUrl) {
   try {
     localStorage.setItem(customKey, dataUrl);
   } catch {
-    throw new Error("浏览器无法保存壁纸，请检查本地存储权限或释放空间后再试。");
+    throw new Error("浏览器无法保存壁纸，请检查存储权限或释放空间后再试。");
   }
   if (getAppearance().wallpaper === "custom") apply(getAppearance(), true);
   else setAppearance({ wallpaper: "custom" });
@@ -74,7 +74,7 @@ export function clearCustomWallpaper() {
   try {
     localStorage.removeItem(customKey);
   } catch {
-    throw new Error("未能清除壁纸，请检查浏览器的本地存储权限。");
+    throw new Error("未能清除壁纸，请检查浏览器的存储权限。");
   }
   if (getAppearance().wallpaper === "custom") setAppearance({ wallpaper: "london" });
   else apply(getAppearance(), true);

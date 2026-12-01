@@ -185,7 +185,7 @@ export function mountCoach(container) {
     const info = AI_MODEL_OPTIONS[provider];
     bar.querySelector("[data-coach-provider]").innerHTML = availableProviders.length
       ? availableProviders.map((id) => option(id, engineName(id), provider)).join("")
-      : option("", "本地分析", "");
+      : option("", "内置智能分析", "");
     bar.querySelector("[data-coach-depth]").value = depth;
     const effort = bar.querySelector("[data-coach-effort]");
     const efforts = info?.reasoningEfforts || ["auto"];
@@ -199,7 +199,7 @@ export function mountCoach(container) {
     let status = "正在读取账号配置…";
     if (configLoaded) {
       const name = provider ? engineName(provider) + " 未配置" : "连接 AI 教练";
-      status = preferences?.configured ? engineName(provider) + " 已配置" : name + " · 本地分析可用";
+      status = preferences?.configured ? engineName(provider) + " 已配置" : name + " · 内置免费分析可用";
     }
     bar.querySelector("[data-coach-engine]").textContent = status;
     bar.querySelector("[data-coach-model]").textContent = provider
@@ -262,7 +262,7 @@ export function mountCoach(container) {
       '<div class="coach-source">' +
       icon(note?.cloud ? "spark" : "leaf", 15) +
       esc(
-        note?.cloud ? cloudSource(note.cloud) : "本地学习手记",
+        note?.cloud ? cloudSource(note.cloud) : "智能学习手记",
       ) +
       "</div>"
     );
@@ -293,7 +293,7 @@ export function mountCoach(container) {
         : "") +
       (note.raw
         ? renderAIResponse(note.raw) +
-          '<h3 class="coach-local-title">本地对照</h3>'
+          '<h3 class="coach-local-title">内置分析对照</h3>'
         : "") +
       renderFeedback(report, { phraseButton }) +
       (links.length
@@ -516,10 +516,10 @@ export function mountCoach(container) {
         }).then(aiResponse);
       if (cloud && !snippet(cloud.text)) throw Error("empty_response");
       if (!provider && configError)
-        warning = "暂时无法确认模型配置，已使用本地分析。";
+        warning = "暂时无法确认模型配置，已使用内置智能分析。";
     } catch (error) {
       cloud = null;
-      warning = aiErrorText(error) + " 已显示本地反馈。";
+      warning = aiErrorText(error) + " 已显示内置诊断反馈。";
     }
     if (!active || id !== turnId) return;
     if (current === "conversation") {
@@ -527,7 +527,7 @@ export function mountCoach(container) {
       chats[sceneId].push({
         input,
         ...answer,
-        source: cloud ? cloudSource(cloud) : "本地陪练",
+        source: cloud ? cloudSource(cloud) : "内置情景陪练",
         warning,
       });
       drafts.conversation = "";

@@ -38,6 +38,7 @@ def read_crop(task):
 def build(library, tessdata):
     corrections = json.loads(gzip.decompress((HERE / "real-exam-passage-ocr.json.gz").read_bytes()))
     ledger = json.loads((HERE / "real-exam-passage-pages.json").read_text("utf8"))
+    paths = json.loads((HERE / "real-exam-sources.json").read_bytes())["books"]
     pages = {}
     crops = set()
     for shard in sorted(SHARDS.glob("cam*.json")):
@@ -55,12 +56,12 @@ def build(library, tessdata):
             if speaking.get("sourceFormat") == "legacy":
                 # The task card in a double spread is on the right, matching
                 # the crop in real_exam_productive.speaking_parts().
-                archives["speaking"] = {"sourcePath": book["sourcePath"], "pages": [
+                archives["speaking"] = {"pages": [
                     {"number": part["sourcePages"][0], "figure": part["figure"], "text": part.get("prompt"),
                      "side": "R" if book["id"] == "cam2-a" else None}
                     for part in speaking["parts"]]}
             for skill, archive in archives.items():
-                with pymupdf.open(library / archive["sourcePath"]) as doc:
+                with pymupdf.open(library / paths[book["id"]]) as doc:
                     for frame in archive["pages"]:
                         if frame.get("text"):
                             pages[frame["figure"]] = frame["text"]

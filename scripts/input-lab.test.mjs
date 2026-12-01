@@ -24,6 +24,7 @@ test("160 listening questions retain two sets per exam Part and add eight TED se
   assert.equal(listeningSets.length, 16);
   assert.equal(new Set(listeningSets.map(s => s.id)).size, 16);
   assert.equal(listeningSets.flatMap(s => s.questions).length, 160);
+  assert.ok(new Set(listeningSets.map(s => s.minutes)).size >= 3);
   for (const part of [1, 2, 3, 4])
     assert.equal(listeningSets.filter(s => s.part === part).length, 2);
   const marks = JSON.parse(
@@ -36,6 +37,7 @@ test("160 listening questions retain two sets per exam Part and add eight TED se
     assert.equal(starts.length, set.turns.length);
     assert.equal(starts[0], 0);
     assert.ok(duration > 120, set.id);
+    assert.ok(Number.isInteger(set.minutes) && set.minutes > duration / 60 && set.minutes <= 20, set.id);
     assert.ok(starts.every((s, i) => Number.isFinite(s) && s < duration && (!i || s > starts[i - 1])));
     const file = path.join(publicRoot, "input-audio", set.id + ".mp3");
     assert.ok((await stat(file)).size > 600000, set.id);
@@ -59,9 +61,10 @@ test("160 listening questions retain two sets per exam Part and add eight TED se
 
 test("original listening sets, timing and lexical modules retain their contents and ordering", async () => {
   const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-  const original = listeningSets.slice(0, 4);
+  const originalContent = listeningSets.map(({ minutes, ...content }) => content);
+  const original = originalContent.slice(0, 4);
   const timing = JSON.parse(await readFile(path.join(publicRoot, "input-audio/marks.json")));
-  const originalEight = listeningSets.slice(0, 8);
+  const originalEight = originalContent.slice(0, 8);
   assert.equal(digest(originalEight), "ec8e2035b410bd480b605fdaf48c8c38e89255b88efa49ef8bec78187daf94f2");
   assert.equal(digest(Object.fromEntries(originalEight.map(s => [s.id, timing[s.id]]))),
     "c85bc78ff7d76538d669324be872b2a0b9324d1270ca99d69bc338a1e8161b82");

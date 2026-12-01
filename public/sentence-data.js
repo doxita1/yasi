@@ -638,7 +638,7 @@ export const sentences = [
   ], "联合国、欧盟等国际机构已开始制定涉及儿童玩耍权利的政策，并考虑这些政策对休闲设施和教育项目的影响。", [
     word("bodies", "机构", "body 在此指有组织的团体，复数 bodies"), word("implications", "可能带来的影响", "implicate 涉及、暗示 → implication 含义、可能的影响；-ion 构成名词"), word("facilities", "设施", "facility 设施 → facilities，辅音字母 + y 结尾的名词变复数时 y 改为 ies"),
   ], "implications", "consider 后面表示潜在影响的复数名词，常与 for 搭配。", "把原句的两项行动扩成三项，检查每个 to 后的动词是否都能接回 agreed。The council agreed to extend the park's opening hours, to repair the path used by wheelchair users and to provide a quiet space for children who find crowds overwhelming."),
-    source: { label: "Cambridge IELTS 14 Academic · Test 1 · Reading Passage 1 · The importance of children's play（本地语法讲义第十讲）" } },
+    source: { label: "Cambridge IELTS 14 Academic · Test 1 · Reading Passage 1 · The importance of children's play" } },
   { ...reading("单一故事忽略了什么", [
     core("The single story creates stereotypes,"), logic("and"), core("the problem"), modifier("with stereotypes"), core("is not"), clause("that they are untrue,"), logic("but"), clause("that they are incomplete."),
   ], "单一叙事制造刻板印象。刻板印象的问题在于，它们呈现的只是部分事实。", [

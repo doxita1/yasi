@@ -509,6 +509,14 @@ summary:focus-visible {
 .mainarea {
   min-width: 0;
 }
+.studioFooter {
+  margin: 0 clamp(22px, 3vw, 52px);
+  padding: 14px 0 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: 500 .75rem var(--letter);
+  letter-spacing: .05em;
+}
 .topbar {
   height: 68px;
   display: flex;
@@ -1917,4 +1925,58 @@ button:active:not(:disabled), .pill:active, a[href]:active {
   .navLink {
     height: 30px;
   }
+}
+
+[data-desk-goals-slot]:empty, [data-desk-sync-slot]:empty, [data-desk-guide]:empty { display: none; }
+.deskGoals {
+  padding: clamp(16px, 1.8vw, 25px);
+  border-color: var(--desk-rule);
+  background: linear-gradient(110deg, var(--green-soft) -48%, var(--surface) 66%);
+}
+.deskGoals header, .deskGoalTitle, .deskGoalActions, .deskGoalGroup > div,
+.deskSyncPrompt, .reviewStarterActions { display: flex; align-items: center; }
+.deskGoals header { justify-content: space-between; gap: 12px; }
+.deskGoalTitle { gap: 10px; }
+.deskGoalTitle svg, .deskEmptyIcon {
+  flex-shrink: 0; color: var(--green); background: var(--green-soft); border-radius: 8px;
+}
+.deskGoalTitle svg { width: 33px; height: 33px; padding: 6px; }
+.deskGoalTitle h2 { margin: 0; font: 680 clamp(1.12rem, 1.8vw, 1.48rem)/1.35 var(--serif); }
+.deskNoticeClose {
+  display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px;
+  cursor: pointer; border: 0; border-radius: 50%; color: var(--muted); background: transparent;
+}
+.deskNoticeClose:hover { color: var(--ink); background: var(--surface-2); }
+.deskGoalFields { display: flex; flex-wrap: wrap; gap: 13px clamp(18px, 3.1vw, 48px); margin: 15px 0 17px; }
+.deskGoalGroup { min-width: 0; padding: 0; margin: 0; border: 0; }
+.deskGoalGroup legend { margin-bottom: 5px; padding: 0; color: var(--muted); font-size: .78rem; font-weight: 600; }
+.deskGoalGroup > div { gap: 5px; flex-wrap: wrap; }
+.deskGoalGroup label { position: relative; cursor: pointer; }
+.deskGoalGroup input {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
+.deskGoalGroup span {
+  display: block; min-width: 42px; padding: 5px 11px; text-align: center; border-radius: 6px;
+  font-size: .82rem; font-weight: 550; font-variant-numeric: tabular-nums;
+  color: var(--muted); border: 1px solid var(--line-strong); background: var(--surface);
+}
+.deskGoalGroup input:checked + span {
+  color: var(--green); border-color: var(--green); background: var(--green-soft);
+  box-shadow: inset 0 0 0 1px var(--green); font-weight: 700;
+}
+.deskGoalGroup label:hover span { border-color: var(--green); }
+.deskGoalGroup input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+.deskGoalActions, .reviewStarterActions { gap: 9px 16px; flex-wrap: wrap; }
+.deskGoalActions .btn, .reviewStarterActions .btn { min-height: 35px; padding: 7px 13px; }
+.deskSyncPrompt { gap: 7px 12px; padding: 8px 14px; border: 1px solid var(--desk-rule); border-radius: 9px; color: var(--green); background: var(--green-soft); }
+.deskSyncPrompt p { flex: 1; margin: 0; color: var(--ink); font-size: .83rem; }
+.deskSyncPrompt .miniAction { border: 0; padding: 5px 0; background: transparent; white-space: nowrap; cursor: pointer; }
+.deskEmpty { text-align: center; padding-block: clamp(25px, 4vw, 44px); }
+.deskEmptyIcon { display: inline-grid; place-items: center; width: 43px; height: 43px; margin-bottom: 12px; }
+.reviewStarterActions { justify-content: center; margin-top: 16px; }
+@media (max-width: 640px) {
+  .deskGoalFields { gap: 12px 16px; }
+  .deskSyncPrompt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .deskSyncPrompt .miniAction { grid-area: 2 / 2; justify-self: start; }
+  .deskSyncPrompt .deskNoticeClose { grid-area: 1 / 3; align-self: start; }
 }

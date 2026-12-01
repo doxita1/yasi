@@ -150,9 +150,9 @@ export function mountPlanView(container) {
     if (!showSync) return;
     notice.textContent = ({
       synced: "计划已同步，今日任务已更新。",
-      local: "计划已保存到本机，今日任务已更新。",
-      offline: "已保存到本机，网络恢复后将同步。",
-      "storage-error": "浏览器无法保存到本机，请检查存储权限。",
+      local: "计划暂存于浏览器，今日任务已更新。",
+      offline: "暂存于浏览器，网络恢复后将同步。",
+      "storage-error": "计划未能保存，请检查浏览器的存储权限后重试。",
     })[state.syncStatus] || "今日任务已更新，正在同步计划…";
   }
   form.addEventListener("input", edit);

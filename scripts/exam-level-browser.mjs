@@ -154,7 +154,7 @@ async function testContexts(browser, mobileBrowser, base) {
     assert.equal(await p.locator('[data-par="A"] mark').innerText(), marked);
     await goQuestion(p, 1);
     await p.waitForFunction(
-      () => document.querySelector("[data-remaining]")?.textContent !== "20:00",
+      initial => document.querySelector("[data-remaining]")?.textContent !== initial, set.minutes + ":00",
     );
     await act(p, "pause").click();
     await p
@@ -172,7 +172,7 @@ async function testContexts(browser, mobileBrowser, base) {
     );
     assert.equal(await m.locator("[data-count]").innerText(), "1 / 13");
     assert.match(await nthText(m, 0).getAttribute("class"), /flagged/);
-    assert.notEqual(await m.locator("[data-remaining]").innerText(), "20:00");
+    assert.notEqual(await m.locator("[data-remaining]").innerText(), set.minutes + ":00");
     await goQuestion(m, 0);
     assert.equal(
       await pg(m)

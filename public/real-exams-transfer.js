@@ -22,7 +22,7 @@ export async function downloadPaperProgress(bookId,testNo,skill,paper,record) {
 export async function readPaperProgress(file,bookId,testNo,skill,paper) {
   if (!file || file.size > maxBytes) invalid("进度文件超过 512 KB。");
   let data;
-  try { data = JSON.parse(await file.text()); } catch { invalid("无法读取 JSON 进度文件。"); }
+  try { data = JSON.parse(await file.text()); } catch { invalid("无法读取这份进度文件，请选择从本卷导出的文件。"); }
   if (!object(data) || data.format !== format || data.version !== version) invalid("进度文件格式或版本不受支持。");
   if (data.bookId !== bookId || data.testNo !== testNo || data.skill !== skill) invalid("文件所属书册、Test 或科目与当前试卷不一致。");
   if (!object(data.responses) || !object(data.marks) || typeof data.submitted !== "boolean") invalid("进度缺少有效的作答或划线。");

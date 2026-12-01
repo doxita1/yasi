@@ -90,4 +90,5 @@ export const iceCores = passage(
     ], 1),
   ],
   "南极冰芯的双重年代、古气候重建与模型检验",
+  "雅思 7.5+",
 );

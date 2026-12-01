@@ -2,13 +2,16 @@ import { pacingHtml, bindPacing } from "./pacing.js";
 import { icon, esc } from "./icons.js";
 import { getDay, weekTitles } from "./curriculum.js";
 import { readingSets } from "./reading-lab.js";
+import { listeningSets } from "./input-listening.js";
+import { canonicalInputUnit } from "./input-routes.js";
 import { grammarUnits } from "./advanced-grammar.js";
 import { units } from "./material-lessons.js";
 import { getAppearance, resolveWallpaper } from "./theme.js";
 import { renderAppearancePicker, bindAppearancePicker } from "./appearance-picker.js";
 import { trainingCounts, outputTitle, studioSections } from "./training-catalog.js";
 import { scenarios } from "./lesson-scenarios.js";
-import { getAccountScope, getState, saveAttempt, saveDraft, getDraft, subscribe } from "./sync.js";
+import { getAccountInfo, getAccountScope, getState, saveAttempt, saveDraft, getDraft, subscribe, updateProfile } from "./sync.js";
+import { reviewStarterActions } from "./review-notebook.js";
 import { buildSmartPlan, objectiveScore } from "./smart-planner.js";
 import { paperExpressHtml, trainingOverviewHtml, bindHomeLibrary } from "./home-library.js";
 import { warmupPanel, roadmapPanel, discoveryPanel, bindHomeWidgets } from "./home-widgets.js";
@@ -207,6 +210,10 @@ const deskSkills = {
 };
 const memoryChoices = new Map();
 const choiceKey = () => "yasi-desk-v1:" + getAccountScope();
+const practiceMinutesByRoute = new Map([
+  ...readingSets.map(set => ["#/reading/" + set.id, set.minutes]),
+  ...listeningSets.map((set, index) => ["#/listening/" + canonicalInputUnit("listening", index), set.minutes]),
+]);
 
 function readChoices(date) {
   const key = choiceKey();
@@ -237,6 +244,12 @@ function dailyDesk() {
     const existing = tasks.findIndex((row) => row.href === task.href);
     const like = tasks.findIndex((row) => row.skill === task.skill && !row.completed);
     const finished = { ...task, completed: true };
+    // Older saved tasks only contained the generic time allocation. Current records
+    // keep both the full estimate and the time explicitly allocated to a short session.
+    if (!task.practiceMinutes && practiceMinutesByRoute.has(task.href)) {
+      finished.practiceMinutes = practiceMinutesByRoute.get(task.href);
+      finished.minutes = finished.practiceMinutes;
+    }
     if (existing >= 0) tasks[existing] = finished;
     else if (like >= 0) tasks[like] = finished;
     else if (tasks.length < 5) {
@@ -337,14 +350,64 @@ function mistakeCountText(review) {
   return cases ? "已收录 " + cases + " 条待复盘的考点。" : "读听练习和首页热身的错题会收在这里。";
 }
 
+const dismissedNotices = new Set();
+const noticeKey = name => "yasi-home-notice:" + getAccountScope() + ":" + name;
+function wasDismissed(name) {
+  try { return localStorage.getItem(noticeKey(name)) === "1" || dismissedNotices.has(noticeKey(name)); }
+  catch { return dismissedNotices.has(noticeKey(name)); }
+}
+function dismissNotice(name) {
+  const key = noticeKey(name);
+  dismissedNotices.add(key);
+  try { localStorage.setItem(key, "1"); } catch {}
+}
+const needsOnboarding = state => state.profile.track === "undecided" && !wasDismissed("goals");
+function needsSyncPrompt(state) {
+  return !getAccountInfo().authenticated && !wasDismissed("sync") &&
+    (Object.keys(state.attempts).length > 0 || Object.keys(state.review).length > 0 ||
+     Object.keys(state.focusSessions).length > 0 || Object.values(state.drafts).some(draft => draft?.text?.trim()));
+}
+const guideLink = () => aLink("guide", "初次考雅思？先看新手指南 " + icon("arrow", 14), "miniAction");
+function goalChips(name, legend, options, selected) {
+  return `<fieldset class="deskGoalGroup"><legend>${legend}</legend><div>${options.map(([value, label]) =>
+    `<label><input type="radio" name="${name}" value="${esc(value)}" ${value === selected ? "checked" : ""} required><span>${esc(label)}</span></label>`
+  ).join("")}</div></fieldset>`;
+}
+const numericGoals = [
+  ["targetBand", "目标总分", [6, 6.5, 7, 7.5], value => Number(value).toFixed(1)],
+  ["dailyMinutes", "每天可用时间", [20, 30, 45, 60], value => value + " 分钟"],
+];
+function savedGoalChips(profile, [name, legend, presets, label]) {
+  const selected = Number(profile[name]);
+  const choices = [...new Set([...presets, selected])].sort((a, b) => a - b);
+  return goalChips(name, legend, choices.map(n => [n, label(n)]), selected);
+}
+function onboardingCard(profile) {
+  return `<form class="panel deskGoals" data-home-goals aria-labelledby="desk-goals-title">
+    <header><div class="deskGoalTitle">${icon("compass", 24)}<h2 id="desk-goals-title">30 秒定制你的备考目标</h2></div>
+      <button class="deskNoticeClose" type="button" data-dismiss-notice="goals" aria-label="关闭备考目标设置">${icon("close", 16)}</button></header>
+    <div class="deskGoalFields">
+      ${goalChips("track", "考试方向", [["academic", "A 类学术"], ["general", "G 类培训"]], "academic")}
+      ${numericGoals.map(goal => savedGoalChips(profile, goal)).join("")}
+    </div><div class="deskGoalActions"><button class="btn green" type="submit">保存并生成专属计划 ${icon("arrow", 15)}</button>
+      <a class="miniAction" href="#/guide">雅思小白先看新手指南 →</a></div></form>`;
+}
+function guestSyncBar() {
+  return `<aside class="deskSyncPrompt" aria-label="学习进度同步">
+    ${icon("stack", 18)}<p>访客进度已暂存于浏览器。登录后，新练习可免费跨设备同步。</p>
+    <button class="miniAction" type="button" data-home-login>登录开启云同步 ${icon("arrow", 14)}</button>
+    <button class="deskNoticeClose" type="button" data-dismiss-notice="sync" aria-label="关闭云同步提醒">${icon("close", 15)}</button></aside>`;
+}
+
 export function deskHtml() {
   const snapshot = dailyDesk(), pending = resumeList(), store = getState();
   const day = currentStudyDay();
-  const sync = { synced: "进度已同步", pending: "等待同步", offline: "待联网同步", local: "本机保存", "storage-error": "存储异常" }[store.syncStatus] || "正在同步";
+  const sync = { synced: "进度已同步", pending: "等待同步", offline: "待联网同步", local: "暂存于浏览器", "storage-error": "浏览器暂时无法保存" }[store.syncStatus] || "正在同步";
+  const showGoals = needsOnboarding(store);
   const submitted = attempts().filter((a) => a.labRoute && !a.planTransfer && a.completed);
   const { correct, graded } = totalScore(submitted);
   return `<header class="pageHead deskHeader"><div><span class="eyebrow">IELTS STUDY DESK</span><h1>雅思备考工作台</h1>
-    ${aLink("guide", "初次考雅思？先看新手指南 " + icon("arrow", 14), "miniAction")}</div>
+    <span data-desk-guide>${showGoals ? "" : guideLink()}</span></div>
     <div class="deskHeaderActions">
       <button type="button" class="homeAppearanceToggle" data-home-appearance-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="home-appearance">${icon("sun", 16)} 主题 · 壁纸</button>
       <section role="dialog" aria-labelledby="home-appearance-title" class="homeAppearancePopover" id="home-appearance" data-home-appearance-popover hidden>
@@ -353,7 +416,9 @@ export function deskHtml() {
         ${aLink("settings/appearance", "全部外观设置 " + icon("arrow", 14), "miniAction")}
       </section>${aLink("plan", icon("settings", 15) + " 智能计划", "miniAction")}
       <span class="syncPill" id="syncStatus"><i class="dot"></i> ${sync}</span></div></header>
-    <div class="deskLayout"><div class="deskOpening"><section class="deskBanner trainingHero" data-desk-banner>${deskBanner(snapshot, pending)}</section>
+    <div class="deskLayout"><div data-desk-goals-slot>${showGoals ? onboardingCard(store.profile) : ""}</div>
+      <div data-desk-sync-slot>${needsSyncPrompt(store) ? guestSyncBar() : ""}</div>
+      <div class="deskOpening"><section class="deskBanner trainingHero" data-desk-banner>${deskBanner(snapshot, pending)}</section>
         ${warmupPanel}</div>
       ${roadmapPanel}
       <div class="deskPractice"><section class="panel deskTodo" data-desk-tasks>${deskChecklist(snapshot.tasks)}</section>
@@ -380,6 +445,48 @@ export function bindDesk(container) {
   const unbindPacing = bindPacing(container, dayPlan);
   const events = new AbortController(), options = { signal: events.signal };
   const select = (s) => container.querySelector(s);
+  const goalsSlot = select("[data-desk-goals-slot]"), syncSlot = select("[data-desk-sync-slot]");
+  function refreshNotices(state, previousProfile) {
+    const showGoals = needsOnboarding(state);
+    if (showGoals !== Boolean(goalsSlot.firstElementChild)) {
+      goalsSlot.innerHTML = showGoals ? onboardingCard(state.profile) : "";
+      select("[data-desk-guide]").innerHTML = showGoals ? "" : guideLink();
+    } else if (showGoals && previousProfile) {
+      for (const goal of numericGoals) {
+        const [name] = goal;
+        if (previousProfile[name] !== state.profile[name]) {
+          const field = goalsSlot.querySelector(`input[name="${name}"]`).closest("fieldset");
+          field.outerHTML = savedGoalChips(state.profile, goal);
+        }
+      }
+    }
+    const showSync = needsSyncPrompt(state);
+    if (showSync !== Boolean(syncSlot.firstElementChild)) syncSlot.innerHTML = showSync ? guestSyncBar() : "";
+  }
+  container.addEventListener("submit", event => {
+    if (!event.target.matches("[data-home-goals]")) return;
+    event.preventDefault();
+    const data = new FormData(event.target), targetBand = Number(data.get("targetBand"));
+    updateProfile({ track: data.get("track"), targetBand, dailyMinutes: Number(data.get("dailyMinutes")),
+      minBand: Math.min(targetBand, getState().profile.minBand) });
+    const tasks = select("[data-desk-tasks] .cardTitle");
+    tasks.tabIndex = -1;
+    tasks.focus();
+  }, options);
+  container.addEventListener("click", event => {
+    const control = event.target.closest("[data-dismiss-notice], [data-home-login]");
+    if (!control) return;
+    if (control.hasAttribute("data-home-login")) {
+      window.dispatchEvent(new Event("accountlogin"));
+    } else {
+      dismissNotice(control.dataset.dismissNotice);
+      refreshNotices(getState());
+      select(".heroActions a")?.focus({preventScroll: true});
+    }
+  }, options);
+  window.addEventListener("storage", event => {
+    if (event.key === noticeKey("goals") || event.key === noticeKey("sync")) refreshNotices(getState());
+  }, options);
   const toggle = select("[data-home-appearance-toggle]");
   const popover = select("[data-home-appearance-popover]");
   const picker = select("[data-home-picker]");
@@ -430,6 +537,7 @@ export function bindDesk(container) {
   const settingsKey = (p) => JSON.stringify([p.planMode, p.planStartDate, p.examDate, p.focusSkills, p.startDate, p.track, p.targetBand, p.minBand, p.dailyMinutes]);
   let profile = getState().profile, key = settingsKey(profile);
   const unsubscribe = subscribe((state) => {
+    refreshNotices(state, profile);
     refreshLibrary();
     select("[data-desk-mistake-count]").textContent = mistakeCountText(state.review);
     const nextKey = settingsKey(state.profile);
@@ -621,8 +729,8 @@ export function mistakesHtml() {
           )
           .join("") +
         "</div>"
-      : '<section class="panel panelBody"><h2 class="cardTitle">还没有已记录的错题</h2><p class="pageNote">先做一篇限时阅读，交卷后错题会出现在这里。</p>' +
-        button("reading", "选择阅读材料", true) +
+      : '<section class="panel panelBody deskEmpty"><span class="deskEmptyIcon">' + icon("book", 24) + '</span><h2 class="cardTitle">从第一篇练习开始积累错题</h2><p class="pageNote">做一篇限时阅读。交卷后，你可以从这里回到错题，找到支持答案的原文。</p>' +
+        reviewStarterActions(store.profile.track) +
         "</section>")
   );
 }

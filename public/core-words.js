@@ -419,7 +419,7 @@ export function mountCoreWords(
     results.innerHTML =
       `<p class="pageNote cw-count" role="status">共 ${eligible.length} 条` +
       (errors || examIndex ? "" : examIndex === null
-        ? " · 出处索引暂未载入，已显示本地词库。"
+        ? " · 出处索引暂未载入，已展示核心词库。"
         : " · 正在读取真题出处…") + "</p>" +
       (eligible.length ? "" :
         "<p>" +

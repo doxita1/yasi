@@ -47,7 +47,7 @@ const stageIcons = ["leaf", "layers", "chart", "flag"];
 function stageDescription({ id, parts }) {
   if (id === 1) return `<a href="#/words">四级 ${parts[0].total} 词</a> · ${parts[1].total} 单元基础语法 · L0 汉译英`;
   if (id === 2) return `雅思核心词头 · ${parts[1].total} 类长难句 · 友好级 TED 精听`;
-  return id === 3 ? "限时读听 · 写作二稿 · 口语追问 · 资料精练" : "本地剑雅真题库 · 三轮全真模考";
+  return id === 3 ? "限时读听 · 写作二稿 · 口语追问 · 资料精练" : "剑雅真题库 · 三轮全真模考";
 }
 function stageHtml(stage) {
   const counts = stage.parts.map(p => `<li><span>${esc(p.label)}</span><b>${p.done} / ${p.total || "—"}</b></li>`).join("");

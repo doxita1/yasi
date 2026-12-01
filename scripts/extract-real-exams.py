@@ -1,4 +1,4 @@
-﻿"""Build the local real-exam catalogue from source PDFs. Paths in output are relative.
+﻿"""Build learner-facing exam assets and a separate source manifest for offline QA.
 
 python scripts/extract-real-exams.py --root E:/yasi
 Use --reuse-lr-cache only for incremental local development with previously audited
@@ -31,8 +31,8 @@ BASE = Path(__file__).resolve().parents[1]
 CACHE = BASE / '.local' / 'wave13-sources'
 SKILLS = ('listening','reading','writing','speaking')
 EARLY_NOTES = {
-    'cam1-a': '早期试卷采用旧题数和评分格式。听力在第 40 题之后仍有题号，阅读答案跨多页并夹有评分说明。听读保留原书索引。',
-    'cam2-a': '原书每张 PDF 页横排两张印刷页。听读答案横跨多个独立栏，尚未逐题校准；可按本地路径查阅原书。',
+    'cam1-a': '本册采用早期题制，可按原卷页码查阅听力与阅读，熟悉题型和作答要求。',
+    'cam2-a': '本册采用早期题制。听力与阅读保留原卷的左右页顺序，可逐页查阅题目和原文。',
 }
 
 # Half-open page intervals; Cambridge 2 has two printed leaves per PDF page.
@@ -78,6 +78,14 @@ def archive_text(page, rect, top=0):
     return '\n\n'.join(paragraphs)
 
 
+def reference_note(book, reason):
+    if book in EARLY_NOTES:
+        return EARLY_NOTES[book]
+    question = re.search(r'Q(\d+)', reason)
+    label = f'第 {question[1]} 题' if question else '个别题目'
+    return f'原卷{label}的答案与题目选项不一致。本卷供逐页阅读与核对。'
+
+
 def original_pages(path, root, book, tests, issues, out, render_figure=figure):
     """Make quarantined material available without exposing a grading form."""
     reasons={(i.get('test'),i.get('skill')):i['reason'] for i in issues}
@@ -98,7 +106,7 @@ def original_pages(path, root, book, tests, issues, out, render_figure=figure):
                 else:
                     pages=[(k,'') for k in range(first,stop)]
                 reason=reasons[(n,skill)]
-                item={'reason':reason,'sourcePath':path.relative_to(root).as_posix(),'pages':[]}
+                item={'reason':reference_note(book, reason),'pages':[]}
                 for number,side in pages:
                     page=doc[number-1]
                     rect=pymupdf.Rect(page.rect)
@@ -278,8 +286,13 @@ def assemble(options, out):
     titles=load(BASE/'scripts/real-exam-titles.json')
     supplements=extract_supplements(root,sources,out,archive_text)
     apply_supplements(supplements)
+    provenance = {'books': {}, 'audio': {}, 'essays': {}, 'supplements': {}}
+    for paper in supplements['papers']:
+        provenance['supplements'][paper['id']] = paper.pop('sourcePath')
     save(out/'supplements.json',supplements)
     essays=extract_essays(root)
+    for essay in essays:
+        provenance['essays'][str(essay['year'])] = essay.pop('sourcePath')
     save(out/'essays-2015-2020.json',{'essays':essays})
     all_books={}
     issues=[]
@@ -326,7 +339,7 @@ def assemble(options, out):
             item={'number':t['number']}
             for sk in ('listening','speaking'):
                 if sk in t:
-                    item[sk]=dict(t[sk],sourceBook=origin,sourcePath=sources[origin].relative_to(root).as_posix())
+                    item[sk]=dict(t[sk],sourceBook=origin)
             if 'audioscripts' in t: item['audioscripts']=t['audioscripts']
             for sk in ('reading','writing'):
                 issues.append(dict(book=target,test=t['number'],skill=sk,reason='A 类原书此科为扫描页，可在本地扫描版索引查阅。'))
@@ -336,15 +349,20 @@ def assemble(options, out):
         volume=int(re.search(r'\d+',book)[0]); cat=book[-1]; source=sources[book].relative_to(root).as_posix()
         summary={'id':book,'number':volume,'category':cat.upper(),
                  'title':f'剑桥雅思 {volume} '+('Academic' if cat=='a' else 'General Training'),
-                 'shard':book+'.json','sourcePath':source,'tests':[]}
+                 'shard':book+'.json','tests':[]}
+        provenance['books'][book] = source
+        provenance['audio'][book] = {}
         if book in EARLY_NOTES: summary['sourceNote']=EARLY_NOTES[book]
         if cat=='a' and volume in (16,18):
-            summary['sourceNote']=f'听力和口语采用剑 {volume} General Training 的同卷原题。A 类阅读和写作可查阅本地扫描版。'
+            summary['sourceNote']=f'听力和口语采用剑 {volume} General Training 的同卷原题。'
         for ordinal,t in enumerate(tests):
             n=t['number']
             counts={sk:len(t.get(sk,{}).get(key,[])) for sk,key in zip(SKILLS,['questions','questions','tasks','parts'])}
             tracks=test_audio(audio,volume,cat,n)
-            entry={'number':n,'counts':counts,'audio':tracks}
+            provenance['audio'][book][str(n)] = tracks
+            fingerprints = {part: {'name': Path(track).name, 'size': (root / track).stat().st_size}
+                            for part, track in tracks.items()}
+            entry={'number':n,'counts':counts,'audio':fingerprints}
             if t.get('readOnly'):
                 entry['readOnly']={sk:{'reason':body['reason']} for sk,body in t['readOnly'].items()}
             entry['titles']=[]
@@ -357,17 +375,18 @@ def assemble(options, out):
             summary['tests'].append(entry)
         apply_book(book,tests)
         apply_reading_proofs(book,tests)
-        save(out/(book+'.json'),{'id':book,'sourcePath':source,'tests':tests})
+        save(out/(book+'.json'),{'id':book,'tests':tests})
         summaries.append(summary)
     save(out/'archive-reading-text.json', {f['figure']: f['text'] for tests in all_books.values()
         for t in tests for f in t.get('readOnly',{}).get('reading',{}).get('pages',[])})
     # An index is the final write. The site never points to a partially written JSON file.
     scans=scan_list(root,shelf,scanned,audio)
     summaries.sort(key=lambda b: (-b['number'], -sum(bool(t['counts']['reading']) for t in b['tests']), b['id']))
-    index={'schemaVersion':1,'books':summaries,'scans':scans,
+    provenance['scans'] = scans
+    save(out/'sources.json', provenance)
+    index={'schemaVersion':2,'books':summaries,
            'supplements':{'shard':'supplements.json','count':len(supplements['papers'])},
-           'essays':{'shard':'essays-2015-2020.json','count':len(essays),'years':dict(Counter(q['year'] for q in essays))},
-           'qualityReport':'quality-report.json'}
+           'essays':{'shard':'essays-2015-2020.json','count':len(essays),'ids':[q['id'] for q in essays],'years':dict(Counter(q['year'] for q in essays))}}
     save(out/'quality-report.json',{'issues':issues,'books':[{'id':b['id'],'totals':{sk:sum(t['counts'][sk] for t in b['tests']) for sk in SKILLS}} for b in summaries]})
     save(out/'counts.json', {'papers':sum(any(t['counts'].values()) for b in summaries for t in b['tests']), 'essays':len(essays)})
     save(out/'index.json',index)
@@ -393,7 +412,12 @@ def build(options):
         own_name=re.compile(r'cam\d+-[ag]-(?:p\d+-\d+-\d+\.png|t\d+-[ws]\d+\.webp|(?:original|sample)-p\d+[lr]?\.webp)')
         for file in (stage/'figures').glob('*'):
             if file.name not in referenced and own_name.fullmatch(file.name): file.unlink()
-        subprocess.run(['node', str(BASE/'scripts/verify-real-exams.mjs'), '--dir', str(stage), '--record'],check=True)
+        subprocess.run(['node', str(BASE/'scripts/verify-real-exams.mjs'), '--dir', str(stage),
+                        '--sources', str(stage/'sources.json'), '--report', str(stage/'quality-report.json'), '--record'],check=True)
+        internal = BASE/'scripts' if target == BASE/'public/real-exams' else target.parent
+        prefix = 'real-exam-' if internal == BASE/'scripts' else target.name + '-'
+        for name in ('sources.json', 'quality-report.json'):
+            (stage/name).replace(internal/(prefix + name))
         target.mkdir(exist_ok=True)
         manifest=stage/'index.json'
         for file in sorted(stage.rglob('*')):
@@ -402,6 +426,8 @@ def build(options):
                 dst.parent.mkdir(exist_ok=True,parents=True)
                 file.replace(dst)
         manifest.replace(target/'index.json')
+        # An upgraded output directory may still contain the previous public QA report.
+        (target/'quality-report.json').unlink(missing_ok=True)
         for file in (target/'figures').glob('*'):
             if file.name not in referenced and own_name.fullmatch(file.name): file.unlink()
 

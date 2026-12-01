@@ -20,6 +20,88 @@ async function openHome(page, base) {
   await page.locator(`${warmup} [data-warmup-option]`).first().waitFor();
 }
 
+async function verifyRestoredPracticeMinutes(page) {
+  const reading = readingSets.find(set => set.track === "general"), listening = listeningSets[0];
+  const ted = readingSets.find(set => set.ted);
+  const saved = [
+    { skill: "reading", href: "#/reading/" + reading.id, title: reading.title, minutes: 20 },
+    { skill: "listening", href: "#/listening/1", title: listening.title, minutes: 20 },
+    { skill: "realenglish", href: "#/reading/" + ted.id, title: ted.title, minutes: 3, practiceMinutes: ted.minutes },
+  ];
+  await page.evaluate(async saved => {
+    const { getAccountScope, localDate, saveAttempt } = await import("/sync.js");
+    const entered = saved.map((task, slot) => {
+      const route = task.href.slice(2);
+      saveAttempt("restored:" + route, { labRoute: route, completed: true, completedAt: new Date().toISOString() });
+      return { slot, task: { ...task, id: task.href, reason: "今日练习" } };
+    });
+    localStorage.setItem("yasi-desk-v1:" + getAccountScope(), JSON.stringify({ date: localDate(), batch: 0, checked: [], entered }));
+  }, saved);
+  await page.reload();
+  for (const [i, expected] of [reading.minutes, listening.minutes, 3].entries()) {
+    const row = page.locator('.deskTask[data-complete="true"]').filter({ has: page.locator(`a[href="${saved[i].href}"]`) });
+    assert.equal((await row.locator(".deskTaskMeta > span:last-child").innerText()).trim(), expected + " 分钟");
+  }
+}
+
+export async function verifyHomeGoalsAndGuest(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    const goals = page.locator("[data-home-goals]"), sync = page.locator(".deskSyncPrompt");
+    async function switchPreview(account) {
+      await context.addCookies([{ name: "yasi-preview", value: account, url: base }]);
+      await page.goto(base + "/");
+      await openHome(page, base);
+    }
+    await switchPreview("a");
+    await goals.getByRole("button", { name: "关闭备考目标设置" }).click();
+    await switchPreview("b");
+    await goals.waitFor();
+    await switchPreview("a");
+    assert.equal(await goals.count(), 0, "Onboarding dismissal follows the active account");
+    await switchPreview("signedout");
+    assert.equal(await sync.count(), 0, "A new guest has no sync reminder");
+    await goals.getByLabel("G 类培训").check();
+    await page.locator("[data-pace]").selectOption("15");
+    assert.ok(await goals.getByLabel("15 分钟", { exact: true }).isChecked(), "Existing custom pacing remains selectable");
+    assert.ok(await goals.getByLabel("G 类培训").isChecked(), "Adjusting pace preserves the track choice");
+    await goals.getByLabel("6.0", { exact: true }).check();
+    await goals.getByLabel("45 分钟", { exact: true }).check();
+    await goals.getByRole("button", { name: "保存并生成专属计划" }).click();
+    assert.equal(await goals.count(), 0);
+    assert.equal(await page.locator("[data-pace]").inputValue(), "45");
+    const profile = await page.evaluate(async () => (await import("/sync.js")).getState().profile);
+    assert.equal(profile.track, "general");
+    assert.equal(profile.targetBand, 6);
+    assert.equal(profile.minBand, 6);
+    assert.ok(await page.locator('[data-desk-banner] a[href^="#/reading/gt-"]').count());
+    for (const path of ["review", "mistakes"]) {
+      await page.goto(base + "/#/" + path);
+      const actions = page.locator(".reviewStarterActions");
+      await actions.waitFor();
+      assert.match(await actions.getByRole("link", { name: "开始限时阅读" }).getAttribute("href"), /^#\/reading\/gt-/);
+      assert.equal(await actions.getByRole("link", { name: "练一组核心词汇" }).getAttribute("href"), "#/words/start");
+      assert.equal(await actions.getByRole("link", { name: /看新手指南/ }).getAttribute("href"), "#/guide");
+    }
+    await page.goto(base + "/#/day/1");
+    await page.locator("[data-plan]").fill("Review the answer in context.");
+    await openHome(page, base);
+    await sync.getByRole("button", { name: "登录开启云同步" }).click();
+    const login = page.locator("[data-account-form=login]");
+    await login.waitFor();
+    await page.keyboard.press("Escape");
+    await login.waitFor({ state: "detached" });
+    await sync.getByRole("button", { name: "关闭云同步提醒" }).click();
+    await page.reload();
+    await page.locator(".trainingInventory").waitFor();
+    assert.equal(await sync.count(), 0, "Guest dismissal persists after reloading");
+    assert.equal(await goals.count(), 0, "A saved plan keeps the onboarding card closed");
+    await verifyRestoredPracticeMinutes(page);
+    console.log("PASS · Account-scoped goal setup, G-track plan, restored practice durations, review starters and guest sync prompt.");
+  } finally { await context.close(); }
+}
+
 async function follow(page, link, destination) {
   const hash = await link.getAttribute("href");
   assert.ok(hash?.startsWith("#/"), "Every training link has an internal destination");
@@ -261,6 +343,7 @@ async function verifyCet4Discovery(page, base) {
 
 export async function verifyWave15Home(browser) {
   await withIsolatedPreview(async base => {
+    await verifyHomeGoalsAndGuest(browser, base);
     const desktop = await browser.newContext({ viewport: { width: 1440, height: 960 } });
     const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     try {

@@ -23,7 +23,7 @@ const practiceWeights = {
   sprint30: [7, 3, 2], boost60: [5, 4, 2], steady90: [4, 3, 3],
   full26w: [4, 4, 3], lifelong: [3, 2, 5],
 };
-const sessionCaps = { reading: 20, listening: 25, writing: 40, speaking: 20, grammar: 20,
+const sessionCaps = { reading: 24, listening: 25, writing: 40, speaking: 20, grammar: 20,
   vocabulary: 15, review: 15, realenglish: 20, mock: 60 };
 const skillNames = {
   vocabulary: "词汇", listening: "听力", reading: "阅读", writing: "写作",
@@ -75,7 +75,7 @@ export function planTimeline(profile = {}, now = new Date()) {
     stageIndex, stage: milestones[stageIndex].name, milestones };
 }
 
-const unit = (href, title) => ({ href: "#/" + href, title });
+const unit = (href, title, practiceMinutes) => ({ href: "#/" + href, title, ...(practiceMinutes ? { practiceMinutes } : {}) });
 const expansion = [
   sentences.map((s) => unit("sentences/read/" + s.id, s.title)),
   debates.map((d) => unit("realenglish/debates/" + d.id, d.title)),
@@ -83,9 +83,9 @@ const expansion = [
 ];
 const friendlyTed = {
   listening: listeningSets.flatMap((s, i) => s.ted?.level.includes("CET-4")
-    ? [unit("listening/" + canonicalInputUnit("listening", i), "TED 精听 · " + s.ted.zhTitle)] : []),
+    ? [unit("listening/" + canonicalInputUnit("listening", i), "TED 精听 · " + s.ted.zhTitle, s.minutes)] : []),
   reading: readingsForTrack("academic").filter(s => s.ted?.level.includes("CET-4"))
-    .map(s => unit("reading/" + s.id, "TED 精读 · " + s.ted.zhTitle)),
+    .map(s => unit("reading/" + s.id, "TED 精读 · " + s.ted.zhTitle, s.minutes)),
 };
 // Monday to Sunday. The extra listening and reading days share the learner's daily time budget.
 const weeklyExtension = [...expansion, friendlyTed.listening, friendlyTed.reading, expansion[0], expansion[1]];
@@ -97,8 +97,8 @@ function catalogue(track) {
     }
   }
   return {
-    reading: readingsForTrack(track).map((s) => unit("reading/" + s.id, s.title)),
-    listening: listeningSets.map((s, i) => unit("listening/" + canonicalInputUnit("listening", i), s.title)),
+    reading: readingsForTrack(track).map((s) => unit("reading/" + s.id, s.title, s.minutes)),
+    listening: listeningSets.map((s, i) => unit("listening/" + canonicalInputUnit("listening", i), s.title, s.minutes)),
     writing: [...writing.values()],
     speaking: speakingBank().map((s) => unit("speaking/0/" + s.id, s.title)),
     grammar: grammarUnits.map(([title], i) => unit("accuracy/" + (i + 1), title)),
@@ -384,13 +384,28 @@ function choose(items, skill, done, offset) {
   return pool[mod(offset, pool.length)];
 }
 function distributeTime(tasks, goal) {
-  const total = tasks.reduce((sum, t) => sum + t.weight, 0);
+  // Reserve complete passages when the day has room. A shorter day gets an
+  // explicitly labelled partial session and keeps at least a minute per task.
+  const reserved = new Map();
   let left = goal;
-  return tasks.map(({ weight, ...task }, i) => {
-    const minutes = i === tasks.length - 1 ? left :
-      Math.max(1, Math.min(left - tasks.length + i + 1, Math.round(goal * weight / total)));
+  for (const task of tasks) {
+    if (!task.practiceMinutes || task.practiceMinutes > left - (tasks.length - reserved.size - 1)) continue;
+    reserved.set(task, task.practiceMinutes);
+    left -= task.practiceMinutes;
+  }
+  const flexible = tasks.filter(task => !reserved.has(task));
+  const pool = left, totalWeight = flexible.reduce((sum, task) => sum + task.weight, 0);
+  let remaining = flexible.length;
+  return tasks.map(task => {
+    const { weight, ...entry } = task;
+    if (reserved.has(task)) return { ...entry, minutes: reserved.get(task) };
+    remaining--;
+    const share = remaining ? Math.max(1, Math.min(left - remaining, Math.round(pool * weight / totalWeight))) : left;
+    const minutes = Math.min(share, task.practiceMinutes || sessionCaps[task.skill]);
     left -= minutes;
-    return { ...task, minutes: Math.min(minutes, sessionCaps[task.skill]) };
+    const reason = task.practiceMinutes && minutes < task.practiceMinutes
+      ? task.reason + " · 分段练习，整组 " + task.practiceMinutes + " 分钟" : task.reason;
+    return { ...entry, reason, minutes };
   });
 }
 

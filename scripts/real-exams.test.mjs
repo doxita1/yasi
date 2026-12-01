@@ -11,6 +11,7 @@ import { referenceBand } from "../public/real-exams-results.js";
 import { verifyProductiveSource } from "./real-exam-productive-source.mjs";
 
 const read = name => JSON.parse(readFileSync(new URL("../public/real-exams/"+name+".json",import.meta.url),"utf8"));
+const internal = name => JSON.parse(readFileSync(new URL("./real-exam-" + name + ".json", import.meta.url), "utf8"));
 test("full-paper IDP thresholds distinguish listening, Academic reading and General reading", () => {
   assert.deepEqual([32,33,35,39,40].map(n => referenceBand(n,"reading","A")),
     ["Band 7.0","Band 7.5","Band 8.0","Band 9.0","Band 9.0"]);
@@ -38,7 +39,7 @@ test("every indexed paper agrees with its separate edition-bound key; test all a
     assert.equal(b.speaking,legacy ? 4 : 12,b.book);
   }
   assert.equal(results.reduce((s,b) => s+b.checked,0),7280);
-  const record=read("quality-report").verification;
+  const record=internal("quality-report").verification;
   assert.equal(record.papers,182);
   assert.equal(record.checked,7280);
   assert.deepEqual(record.textCoverage,textCoverage);
@@ -149,22 +150,22 @@ test("on the source computer every catalogue path resolves to its local PDF or a
   skip: !existsSync("E:/yasi")
 },()=>{
   const idx = read("index");
+  const sources = internal("sources");
   const check = rel => assert.ok(existsSync(path.join("E:/yasi",rel)),rel);
   for (const book of idx.books) {
-    check(book.sourcePath);
+    check(sources.books[book.id]);
     for (const t of book.tests) {
       assert.deepEqual(Object.keys(t.audio),["1","2","3","4"],book.id+" T"+t.number);
-      Object.values(t.audio).forEach(check);
+      Object.values(sources.audio[book.id][t.number]).forEach(check);
     }
   }
-  idx.scans.forEach(s => {check(s.sourcePath);s.audioPaths.forEach(check);});
-  const sources = new Set(read("essays-2015-2020").essays.map(e=>e.sourcePath));
-  assert.equal(sources.size,6);sources.forEach(check);
+  sources.scans.forEach(s => {check(s.sourcePath);s.audioPaths.forEach(check);});
+  const essays = new Set(Object.values(sources.essays));
+  assert.equal(essays.size,6);essays.forEach(check);
 });
 
 test("preview only streams indexed MP3 bytes, supports seeking and rejects illegal routes",async()=>{
-  const index = read("index");
-  const rel = index.books.find(b=>b.id==="cam17-a").tests[0].audio["1"];
+  const rel = internal("sources").audio["cam17-a"]["1"]["1"];
   await withIsolatedPreview(async base=>{
     const route="/api/local-exam-audio/";
     for (const raw of ["missing/1/1","cam17-a/0/1","cam17-a/1/5","cam17-a/1/%2e%2e","../index.html","cam17-a%2F1%2F1","cam17-a/1/1.mp3"]) {

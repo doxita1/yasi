@@ -71,7 +71,7 @@ export function paperExpressHtml() {
   return `<section class="panel homeLibrary" data-home-library aria-labelledby="home-library-title">
     <header class="homeLibraryHead"><h2 class="cardTitle" id="home-library-title">${icon("book", 21)} 剑雅真题库直通车</h2>
       <a class="miniAction" href="#/pastpapers">全部真题 ${icon("arrow", 14)}</a></header>
-    <div data-paper-content><p class="pageNote" role="status">正在读取本地真题目录…</p></div></section>`;
+    <div data-paper-content><p class="pageNote" role="status">正在加载剑雅真题目录…</p></div></section>`;
 }
 
 function paperContent(stats, shortcuts) {

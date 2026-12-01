@@ -23,13 +23,14 @@ if __name__ == '__main__':
     parser.add_argument('--root', type=Path, default=Path('E:/yasi'))
     args = parser.parse_args()
     index = json.loads((scripts.parent / 'public/real-exams/index.json').read_bytes())
+    paths = json.loads((scripts/'real-exam-sources.json').read_bytes())['books']
     records = {}
     with TemporaryDirectory(prefix='yasi-productive-proof-') as directory:
         for book in index['books']:
             book_id = book['id']
             if book_id not in WRITING_STARTS:
                 continue  # Academic 16/18 share the General speaking source.
-            pdf = args.root / book['sourcePath']
+            pdf = args.root / paths[book_id]
             with pdf.open('rb') as source:
                 edition = hashlib.file_digest(source, 'sha256').hexdigest()
             numbers = [test['number'] for test in book['tests']]

@@ -1,4 +1,5 @@
 import { accountFetch } from "./account-request.js";
+import { isLocalPreview } from "./ai-response.js";
 import { esc, icon } from "./icons.js";
 import { flushSync, getAccountScope } from "./sync.js";
 
@@ -17,12 +18,12 @@ async function request(suffix = "", method = "GET", body) {
     method, cache: "no-store", credentials: "same-origin",
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }).catch(() => { throw Error("暂时连不上学习室，请检查网络后重试。"); });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401) throw Error("请登录当前账号后重试。");
     if (data?.error === "account_changed") throw Error("当前账号已切换，请刷新页面。");
-    throw Error(data?.message || `请求失败（HTTP ${response.status}），请稍后重试。`);
+    throw Error(data?.message && /[\u3400-\u9fff]/.test(data.message) ? data.message : "推送服务暂时无法处理请求，请稍后重试。");
   }
   if (!data || typeof data !== "object") throw Error("学习室接口未返回有效结果，请刷新并确认登录状态。");
   return data;
@@ -159,7 +160,7 @@ const emailSteps = [
   {
     title: "开启定时推送", field: "enabled", action: "前往启用定时推送开关",
     text: `<p>打开表单顶部的<b>「启用定时推送」</b>，选择时间（如 08:30）、时区（默认 Asia/Shanghai）、推送星期和日报内容，再保存。</p>
-      <p>云端学习室已开启定时调度。若想自行控制或备份触发时间，可在「自动化定时触发」中设置 GitHub Actions 或 Windows 计划任务。</p>`,
+      <p>云端学习室会按设定时间自动发送。你可以在「最近推送记录」查看当日的投递结果。</p>`,
   },
 ];
 
@@ -234,7 +235,9 @@ function panel(config, dispatchUrl) {
         <output class="formStatus" aria-live="polite"></output>
       </form>
     </section>
-    <section class="panel panelBody automationPanel"><h2 class="cardTitle">${icon("clock", 18)} 自动化定时触发</h2>
+    <section class="panel panelBody automationPanel"><h2 class="cardTitle">${icon("clock", 18)} ${isLocalPreview() ? "定时投递" : "云端自动投递"}</h2>
+      <p class="pageNote">${isLocalPreview() ? "保持学习室运行，日报会按已保存的星期、时间和时区发送。" : "启用定时推送并保存后，云端会按你选择的星期、时间和时区发送日报。关闭浏览器后也能收到。"}</p>
+      <details${isLocalPreview() ? " open" : ""}><summary>自定义定时触发方式</summary>
       <p class="pageNote">外部定时任务向下方地址发送 POST 请求，使用专属令牌授权。学习室会按保存的星期和时间投递。</p>
       <label class="field">触发地址<input data-copy-field="url" readonly value="${esc(dispatchUrl)}"></label>
       <div class="inlineBtns"><button class="btn" type="button" data-copy="url">复制地址</button>
@@ -246,10 +249,11 @@ function panel(config, dispatchUrl) {
         <p class="pageNote">将以下内容保存到默认分支的 <code>.github/workflows/ielts-daily.yml</code>。修改推送时间或时区后，请同步更新任务。</p>
         <textarea readonly aria-label="GitHub Actions YAML" data-copy-field="github"></textarea><button class="btn" type="button" data-copy="github">复制 GitHub Actions YAML</button>
       </details>
-      <details><summary>Windows 计划任务</summary><p class="pageNote" data-task-note></p><p class="pageNote">使用当前 Windows 账号在 PowerShell 粘贴执行，再输入专属令牌。令牌由 Windows 加密保存在本机。如网关要求访问令牌，请设置用户环境变量 <code>YASI_SITE_ACCESS_TOKEN</code>。</p>
+      ${isLocalPreview() ? `<details><summary>Windows 计划任务</summary><p class="pageNote" data-task-note></p><p class="pageNote">使用当前 Windows 账号在 PowerShell 粘贴执行，再输入专属令牌。令牌由 Windows 加密保存。如网关要求访问令牌，请设置用户环境变量 <code>YASI_SITE_ACCESS_TOKEN</code>。</p>
         <textarea readonly aria-label="Windows PowerShell 命令" data-copy-field="windows"></textarea><button class="btn" type="button" data-copy="windows">复制 PowerShell 命令</button>
-      </details>
+      </details>` : ""}
       <output class="formStatus" data-automation-status aria-live="polite"></output>
+      </details>
     </section>
     <section class="panel panelBody notificationPreview" data-notification-preview hidden><h2 class="cardTitle">今日日报预览</h2>
       <p class="pageNote" data-mail-subject></p><iframe title="学习日报邮件预览" sandbox="" referrerpolicy="no-referrer"></iframe>
@@ -283,6 +287,7 @@ export function mountNotifications(root) {
   }
   function refreshAutomation() {
     q('[data-copy-field="github"]').value = githubWorkflow(config);
+    if (!isLocalPreview()) return;
     q('[data-copy-field="windows"]').value = powershellTask(config, url, windowsTask);
     const local = new Intl.DateTimeFormat().resolvedOptions().timeZone === zoneName(config.timezone);
     q("[data-task-note]").textContent = local
@@ -294,7 +299,7 @@ export function mountNotifications(root) {
     root.innerHTML = '<p class="pageNote" role="status">正在读取当前账号的推送设置…</p>';
     try {
       const data = await request();
-      windowsTask = await taskName(url);
+      if (isLocalPreview()) windowsTask = await taskName(url);
       if (!active) return;
       config = data.config;
       root.innerHTML = panel(config, url);

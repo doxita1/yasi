@@ -53,6 +53,20 @@ const chips = (options, active) =>
     )
     .join("");
 const empty = "<p>暂无符合条件的记录。</p>";
+const failureMessages = new Map(Object.entries({
+  sign_in_required: "登录状态已过期，请重新登录。",
+  forbidden: "当前账号没有管理权限，请确认登录账号。",
+  whitelist_required: "当前账号没有访问权限，请联系管理员。",
+  account_changed: "登录账号已切换，请刷新后重试。",
+  not_found: "这条记录已不存在，请刷新列表。",
+  local_only: "仅站内账号支持强制下线。",
+  invalid_text: "填写的文字过长或格式有误，请修改后重试。",
+  invalid_mode: "请选择有效的访问模式后重试。",
+  invalid_entries: "请填写要加入白名单的邮箱或用户名，再次提交。",
+  invalid_identifier: "访问标识有误，请核对邮箱或站内用户名。",
+  cannot_remove_super_admin: "超级管理员始终保有访问权。",
+  invalid_update: "修改内容无效，请核对后再次保存。",
+}));
 function timeline(list) {
   return (
     list
@@ -189,12 +203,14 @@ function mountAdmin(main, section, root = createAdminShell(main, section)) {
     });
     if ((res.status === 401 || res.status === 403) && cacheOwner === owner) revokeAccess();
     const result = await res.json();
-    if (!res.ok) throw Error(result.error);
+    if (!res.ok) throw Error(result?.error);
     return result;
   }
   const notice = (text) => { root.querySelector(".admNotice").textContent = text; };
   const error = (err) => {
-    if (!abort.signal.aborted) notice("操作未完成：" + err.message);
+    if (abort.signal.aborted) return;
+    notice(failureMessages.get(err.message) || "暂时无法完成操作，请检查网络后重试。");
+    root.querySelector(".admNotice").insertAdjacentHTML("beforeend", btn("refresh", "重新读取"));
   };
 
   function renderRows(html) {
@@ -288,6 +304,7 @@ function mountAdmin(main, section, root = createAdminShell(main, section)) {
       }
     }
     try {
+      if (root.querySelector(".admNotice button")) notice("");
       const next = await api(path);
       if (requestId !== serial || abort.signal.aborted) return;
       cacheOwner = owner;

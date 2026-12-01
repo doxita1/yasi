@@ -3,7 +3,7 @@ export { isSharedBlock };
 import { aiResponse, aiErrorText, renderAIResponse } from "./ai-response.js";
 import { getDay } from "./curriculum.js";
 import { findWordByTerm } from "./core-word-bank.js";
-import { fromStudio, inNotebook } from "./review-notebook.js";
+import { fromStudio, inNotebook, reviewStarterActions } from "./review-notebook.js";
 import { accountFetch as fetch } from "./account-request.js";
 import {
   getState,
@@ -143,9 +143,9 @@ function statusText(state) {
   return (
     {
       synced: "已同步到账号",
-      pending: "已存本机 · 等待同步",
-      offline: "已存本机 · 可重试同步",
-      local: "已保存在此浏览器",
+      pending: "暂存于浏览器 · 等待同步",
+      offline: "暂存于浏览器 · 可重试同步",
+      local: "暂存于浏览器",
       "storage-error": "浏览器未能持久保存",
     }[state.syncStatus] || "已保存"
   );
@@ -1431,15 +1431,15 @@ export function mountReview(container, { onNavigate, onUpdate } = {}) {
             ? "没有匹配的词语"
             : total
               ? "今天的到期词已复习完"
-              : "你的复习题会收在这里") +
+              : "从今天想记住的一个词开始") +
           "</h2><p>" +
           (query
             ? "换一个英文短语或中文关键词。"
             : total
               ? "也可以切换到全部项目，提前练习。"
-              : "完成词汇练习或答错专项题目后，可以在这里复习。") +
+              : "练一组核心词汇，或在阅读中点词加入复习本。下次回来，就能在这里回想词义、练习用法。") +
           "</p>" +
-          (!query ? button("home", "回到今日学习", "ep-small") : "") +
+          (query ? "" : total ? button("home", "回到今日学习", "ep-small") : reviewStarterActions(getState().profile.track)) +
           "</div>") +
       "</div></section></main>";
   }

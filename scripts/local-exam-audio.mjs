@@ -2,7 +2,7 @@ import path from "node:path";
 import { open, readFile, realpath } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 
-const catalogue = new URL("../public/real-exams/index.json", import.meta.url);
+const catalogue = new URL("./real-exam-sources.json", import.meta.url);
 const prefix = "/api/local-exam-audio/";
 
 export async function serveLocalExamAudio(req, res, library = "E:/yasi") {
@@ -16,9 +16,7 @@ export async function serveLocalExamAudio(req, res, library = "E:/yasi") {
   try {
     const [, bookId, testNo, partNo] = params;
     const index = JSON.parse(await readFile(catalogue, "utf8"));
-    const book = index.books.find(b => b.id === bookId);
-    const record = book?.tests.find(t => t.number === Number(testNo));
-    const rel = record?.audio?.[partNo];
+    const rel = index.audio[bookId]?.[testNo]?.[partNo];
     if (typeof rel !== "string" || !/\.mp3$/i.test(rel) || /[:\\\x00]/.test(rel) ||
         rel.split("/").some(s => !s || s === "." || s === "..")) return fail(404);
     const root = await realpath(library);

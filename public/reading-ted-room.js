@@ -9,7 +9,7 @@ export function tedReadingInfo({ ted }) {
       <span>${esc(ted.level)}</span><span>${esc(ted.topic)}</span></div>
     <h2 lang="en">${esc(ted.talkTitle)}</h2>
     <p>${esc(ted.zhTitle)} · <span lang="en">${esc(ted.speaker)}</span></p>
-    <p class="tedReadCredit">基于真实 TED 演讲核心观点与结构编创的精读训练版，配有本地合成朗读。</p>
+    <p class="tedReadCredit">根据 TED 演讲的核心观点编写，配有双语精读文稿与逐段同步朗读音频。</p>
     <a class="miniAction" href="${esc(ted.watchUrl)}" target="_blank" rel="noopener noreferrer">去 ${publisher} 看原版演讲 ↗</a>
     ${ted.sourceUrl ? `<a class="miniAction" href="${esc(ted.sourceUrl)}" target="_blank" rel="noopener noreferrer">TED 官方收录 ↗</a>` : ""}
   </section>`;

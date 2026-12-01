@@ -401,7 +401,7 @@ export function mountOutputLab(
     return (
       '<div class="ol-conflict"><h3>两台设备保留了不同文本</h3><div class="ol-dual"><div>' +
       para(conflict.local) +
-      btn("conflict:local", "采用本机版本") +
+      btn("conflict:local", "采用浏览器中的草稿") +
       "</div><div>" +
       para(conflict.remote) +
       btn("conflict:remote", "采用另一版本") +
@@ -546,7 +546,7 @@ export function mountOutputLab(
   function feedback() {
     const data = record.feedback?.[draftId()];
     return data
-      ? '<section class="ol-panel"><h3>' + (data.local ? '本地写作诊断' : 'AI 参考反馈') + '</h3><div class="ol-copy">' +
+      ? '<section class="ol-panel"><h3>' + (data.local ? '内置写作诊断' : 'AI 参考反馈') + '</h3><div class="ol-copy">' +
           renderAIResponse(data.text) +
           "</div><small>" +
           (data.local
@@ -662,7 +662,7 @@ export function mountOutputLab(
     }
     const C = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!C) {
-      msg("此浏览器没有听写接口。录音回听和手动转述仍可使用。");
+      msg("此浏览器暂不支持语音转写。你可以回听录音，也可以手动整理发言。");
       return;
     }
     const recognizer = new C(),
@@ -807,7 +807,7 @@ export function mountOutputLab(
       await playing.play();
       msg("正在回听录音。");
     } catch {
-      msg("本机无法播放这段音频。");
+      msg("暂时无法播放这段录音，请重新打开后再试。");
     }
   }
   async function askCoach() {

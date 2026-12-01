@@ -4,6 +4,8 @@ import {
   readingSets,
   readingsForTrack,
   readingFormatTags,
+  readingCatalogueProgress,
+  readingIdForAttempt,
 } from "./reading-lab.js";
 import { esc, icon } from "./icons.js";
 import { getState, saveAttempt, saveReview } from "./sync.js";
@@ -26,7 +28,7 @@ const wordCount = (v) =>
 const timestamp = () => new Date().toISOString();
 const recordList = (set) =>
   Object.entries(getState().attempts)
-    .filter(([, a]) => a.readingSet === set.id)
+    .filter(([, a]) => readingIdForAttempt(a) === set.id)
     .sort((a, b) => String(b[1].startedAt).localeCompare(a[1].startedAt));
 function maxWords(group) {
   if (group.maxWords) return group.maxWords;
@@ -85,15 +87,7 @@ function marked(text, parts, evidence) {
     withNotes(start + evidence.length, text.length);
 }
 
-function readingCard(set) {
-  const records = recordList(set);
-  const latest = records[0]?.[1];
-  const scored = records
-    .map(([, attempt]) => attempt)
-    .filter((a) => a.completed && Number.isInteger(a.correct))
-    .sort((a, b) =>
-      String(b.completedAt || b.startedAt).localeCompare(a.completedAt || a.startedAt),
-    )[0];
+function readingCard(set, { latest, scored }) {
   const total = allQuestions(set).length;
   const state = latest?.completed ? "completed" : latest ? "active" : "new";
   const [status, action] = {
@@ -105,10 +99,11 @@ function readingCard(set) {
     <div class="sectionRow">${set.ted ? '<span class="tedReadBadge">TED 深度精读</span>' : `<span class="roundNum">${set.track === "general" ? "GENERAL TRAINING" : "ACADEMIC READING"}</span>`}
       <span class="practiceStatus" data-state="${state}">${status}</span></div>
     <h2 lang="en">${esc(set.title)}</h2><p>${esc(set.subtitle)}</p>
-    ${set.ted ? `<div class="tedReadByline"><strong lang="en">${esc(set.ted.speaker)}</strong><span class="tedReadLevel">${esc(set.ted.level)}</span><span>${esc(set.ted.topic)}</span></div>` : ""}
+    ${set.ted ? `<div class="tedReadByline"><strong lang="en">${esc(set.ted.speaker)}</strong><span>${esc(set.ted.topic)}</span></div>` : ""}
+    <div class="readingCardMeta"><span class="tedReadLevel">${esc(set.difficulty)}</span><span>${set.wordCount} 词</span></div>
     <div class="readingTypes">${readingFormatTags(set).map((tag) => `<span>${esc(tag)}</span>`).join("")}</div>
     <div class="readingCardFoot"><span class="mutedRow">${set.minutes} 分钟 · ${total} 题</span>
-      ${scored ? `<span class="readingScore">最近得分 <b>${scored.correct} / ${scored.total ?? total}</b></span>` : ""}
+      ${scored ? `<span class="readingScore">最近得分 <b>${scored.correct} / ${scored.total ?? scored.graded ?? total}</b></span>` : ""}
       <b class="readingAction">${action} →</b></div></a>`;
 }
 
@@ -119,12 +114,25 @@ const normalizeSearch = text => text.normalize("NFKD").replace(/\p{M}/gu, "").to
 
 function mountReadingCatalogue(container, track) {
   const searchLabel = "搜索标题、讲者、话题或题型";
+  let progress = readingCatalogueProgress(getState().attempts);
+  const minutes = readingSets.map(set => set.minutes);
+  const deep = readingsForTrack("deep");
+  const general = readingsForTrack("general").sort((a, b) => a.minutes - b.minutes);
+  const challenges = deep.filter(set => set.difficulty !== "雅思 6.5").sort((a, b) => b.minutes - a.minutes);
+  const shelves = [deep.filter(set => set.difficulty === "雅思 6.5"), general, challenges, readingsForTrack("ted")];
+  const browseOrder = Array.from({ length: Math.max(...shelves.map(shelf => shelf.length)) },
+    (_, index) => shelves.map(shelf => shelf[index]).filter(Boolean)).flat();
   const searchText = new Map(readingSets.map(set => [set, normalizeSearch([
     set.id, set.title, set.subtitle, set.ted?.speaker, set.ted?.talkTitle, set.ted?.zhTitle,
-    set.ted?.topic, set.ted?.level, ...readingFormatTags(set), ...set.groups.map(g => g.title),
+    set.ted?.topic, set.difficulty, ...readingFormatTags(set), ...set.groups.map(g => g.title),
   ].join(" "))]));
   container.innerHTML = `<header class="pageHead"><div><span class="eyebrow">IELTS READING</span>
     <h1>阅读训练</h1><p>整篇限时作答。交卷后可逐题对照同义替换与原文证据。</p></div></header>
+    <section class="readingProgress" aria-label="阅读进度">
+      <div><strong data-reading-completed></strong><span data-reading-accuracy></span></div>
+      <progress max="${readingSets.length}" aria-label="已完成阅读篇数"></progress>
+      <p>覆盖 ${readingsForTrack("deep").length} 篇深度长文 / ${readingsForTrack("ted").length} 篇 TED / ${readingsForTrack("general").length} 篇 G 类<span>每篇 ${Math.min(...minutes)}–${Math.max(...minutes)} 分钟</span></p>
+    </section>
     <div class="readingBrowse"><div class="filters" role="group" aria-label="阅读方向">${Object.entries(readingFilters)
       .map(([key, label]) => `<button class="pill" data-filter="${key}">${label} · <span data-count></span></button>`)
       .join("")}</div><label class="readingSearch">${icon("search", 17)}
@@ -134,18 +142,24 @@ function mountReadingCatalogue(container, track) {
   const input = container.querySelector("[data-reading-search]");
   const cards = container.querySelector("[data-reading-cards]");
   const empty = container.querySelector("[data-search-empty]");
+  function renderProgress() {
+    container.querySelector("[data-reading-completed]").textContent = `已完成 ${progress.completed} / ${readingSets.length} 篇`;
+    container.querySelector("[data-reading-accuracy]").textContent = "平均正确率 " +
+      (progress.accuracy === null ? "—" : progress.accuracy + "%");
+    container.querySelector(".readingProgress progress").value = progress.completed;
+  }
   function render() {
     const terms = normalizeSearch(input.value).split(/\s+/).filter(Boolean);
     const matching = new Set(readingSets.filter(set => terms.every(term => searchText.get(set).includes(term))));
     for (const button of container.querySelectorAll("[data-filter]")) {
       const key = button.dataset.filter;
-      const matches = readingsForTrack(key).filter(set => matching.has(set));
+      const matches = (key === "all" ? browseOrder : readingsForTrack(key)).filter(set => matching.has(set));
       button.querySelector("[data-count]").textContent = matches.length;
       const selected = key === track;
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", String(selected));
       if (selected) {
-        cards.innerHTML = matches.map(readingCard).join("");
+        cards.innerHTML = matches.map(set => readingCard(set, progress.bySet.get(set.id))).join("");
         empty.hidden = matches.length > 0;
       }
     }
@@ -156,12 +170,22 @@ function mountReadingCatalogue(container, track) {
     track = button.dataset.filter;
     render();
   }
+  function refreshProgress() {
+    const focused = cards.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+    progress = readingCatalogueProgress(getState().attempts);
+    renderProgress();
+    render();
+    if (focused) Array.from(cards.querySelectorAll("a")).find(a => a.getAttribute("href") === focused)?.focus({ preventScroll: true });
+  }
+  renderProgress();
   render();
   input.addEventListener("input", render);
   container.addEventListener("click", filter);
+  window.addEventListener("remotesync", refreshProgress);
   return () => {
     input.removeEventListener("input", render);
     container.removeEventListener("click", filter);
+    window.removeEventListener("remotesync", refreshProgress);
   };
 }
 
@@ -285,7 +309,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
   function passage() {
     return (
       '<section class="readPaper panel"><div class="readTop"><b>阅读原文</b><span>' +
-      set.paragraphs.reduce((n, p) => n + wordCount(p.text), 0) +
+      set.wordCount +
       ' 词</span></div><div class="readArticle" data-passage><span class="roundNum">' +
       (set.track === "general" ? "GENERAL TRAINING" : "ACADEMIC READING") +
       '</span><h2 lang="en">' +
@@ -670,7 +694,7 @@ export function mountReadingRoom(container, { setId, question, attemptId }) {
         } catch (error) {
           if (error.code === "provider_not_configured") {
             const { analyzeSentence } = await import("./ai-coach-engine.js");
-            output.innerHTML = '<h3>本地精读 · 原文证据</h3>' +
+            output.innerHTML = '<h3>精读解析 · 原文证据</h3>' +
               renderFeedback(analyzeSentence(q.evidence)) +
               '<a class="miniAction" href="#/settings">配置 AI 教练，继续追问 →</a>';
           } else output.textContent = aiErrorText(error);

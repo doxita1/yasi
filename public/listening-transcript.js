@@ -3,7 +3,7 @@ import { listeningSets } from "./input-listening.js";
 import { canonicalInputUnit, setIndex } from "./input-routes.js";
 import { loadRealExamIndex } from "./training-catalog.js";
 import { loadShard, paperRoute, paperTitle } from "./real-exams-index.js";
-import { findLocalFile, mountLocalAudioFiles, scriptNarrator } from "./real-exams-audio.js";
+import { audioPickers, examAudioUrl, findLocalFile, importExamAudio, scriptNarrator } from "./real-exams-audio.js";
 import { tedSentences } from "./ted-segments.js";
 import { bindTedStudyAudio } from "./ted-study-audio.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
@@ -30,7 +30,7 @@ export async function loadTranscript(parts) {
       const part = test?.listening?.parts.find(row => row.number === n) ||
         { number: n, audioscript: test?.audioscripts?.[n] };
       if (part.audioscript?.trim()) return {
-        book, info, library, part, title: paperTitle(book, info.number, "listening"),
+        book, info, part, title: paperTitle(book, info.number, "listening"),
         paperKey: paperRoute(book, info.number, "listening"),
       };
     }
@@ -71,7 +71,7 @@ function panel(data) {
       ${set ? `<div class="ts-tools" role="group" aria-label="播放倍速">${[0.75,1,1.25].map(rate =>
           `<button class="pill" type="button" data-ts-rate value="${rate}" aria-pressed="${rate === 1}">${rate === 1 ? "1.0" : rate}×</button>`).join("")}
         <button class="pill" type="button" data-ts-loop aria-pressed="false" disabled>循环复读</button></div>` :
-        `<label class="btn ts-file">挂载本机 MP3<input type="file" webkitdirectory multiple accept="audio/*" data-ts-directory aria-label="选择本机听力文件夹"></label>
+        `${audioPickers("ts")}
           <button class="btn" type="button" data-ts-read ${window.speechSynthesis ? "" : "disabled"}>朗读本段原文</button>`}</div>
       <div class="ts-tools ts-options"><span class="ts-size" role="group" aria-label="原文字号">
         <button type="button" data-ts-font="-1" aria-label="减小原文字号">A−</button>
@@ -123,7 +123,7 @@ function bindPractice(root, set, signal) {
 }
 
 function bindPaper(root, data, signal) {
-  const { library, info, book, part } = data;
+  const { info, book, part } = data;
   const audio = root.querySelector("audio");
   const status = msg => { root.querySelector(".ts-status").textContent = msg; };
   const read = root.querySelector("[data-ts-read]");
@@ -137,19 +137,21 @@ function bindPaper(root, data, signal) {
   }
   function attach(mounted) {
     release();
-    const path = info.audio?.[part.number];
-    const file = findLocalFile(path, library);
+    const file = findLocalFile(book.id, info, part.number);
     if (file) url = URL.createObjectURL(file);
-    if (path) audio.src = url || `/api/local-exam-audio/${book.id}/${info.number}/${part.number}`;
-    audio.hidden = !path;
-    status(url ? "已挂载本机 MP3。" : mounted ? "所选文件夹未匹配到本段 MP3。" :
-      path ? (info.audioLayout === "full-test" ? "本机预览使用整卷录音。" : "本机预览可直接播放，也可挂载听力文件夹。") : "此段可使用浏览器英语朗读。");
+    const src = examAudioUrl(book.id, info, part.number, url);
+    if (src) audio.src = src;
+    else audio.removeAttribute("src");
+    audio.hidden = !src;
+    status(url ? "已导入本段原版听力音频。" : mounted ? "未找到对应音频，请单独选择本段 MP3。" :
+      "支持导入自备原版听力 MP3 随卷播放。" + (info.audioLayout === "full-test" ? " 本卷使用整卷录音。" : ""));
   }
   read.addEventListener("click", () => narrator.read(part.audioscript), {signal});
   audio.addEventListener("play", narrator.stop, {signal});
-  audio.addEventListener("error", () => status("当前音源无法播放，请挂载本机听力文件夹或选择英语朗读。"), {signal});
-  root.querySelector("[data-ts-directory]").addEventListener("change", event => {
-    mountLocalAudioFiles(event.target.files);
+  audio.addEventListener("error", () => status("当前录音无法播放，请导入原版 MP3，或选择朗读本段原文。"), {signal});
+  root.addEventListener("change", event => {
+    if (!event.target.matches("[data-ts-directory], [data-ts-track]") || !event.target.files.length) return;
+    importExamAudio(event.target, book.id, info, part.number);
     attach(true);
   }, {signal});
   signal.addEventListener("abort", release, {once:true});
@@ -160,7 +162,6 @@ function bindPaper(root, data, signal) {
 export function mountListeningTranscript(container, parts) {
   const root = document.createElement("section");
   root.className = "ts-page";
-  root.innerHTML = '<p role="status">正在打开听力原文…</p>';
   container.replaceChildren(root);
   const abort = new AbortController(), {signal} = abort;
   let stopDrawer, stopLens;
@@ -188,8 +189,16 @@ export function mountListeningTranscript(container, parts) {
       }
     }, {signal});
   }
-  open().catch(error => {
-    if (!signal.aborted) root.innerHTML = `<a class="ts-back" href="#/${parts[0] === "pastpapers" ? "pastpapers" : "listening"}">← 返回听力目录</a><p role="alert">${esc(error.message)}</p>`;
-  });
+  function load() {
+    root.innerHTML = '<p role="status">正在打开听力原文…</p>';
+    open().catch(error => {
+      if (signal.aborted) return;
+      const message = error.message === "没有找到这份听力原文。" ? error.message : "听力原文暂时无法加载，请检查网络连接后重试。";
+      root.innerHTML = `<a class="ts-back" href="#/${parts[0] === "pastpapers" ? "pastpapers" : "listening"}">← 返回听力目录</a>
+        <p role="alert">${esc(message)}</p><button type="button" class="btn" data-ts-retry>重新加载</button>`;
+      root.querySelector("[data-ts-retry]").addEventListener("click", load, {once:true, signal});
+    });
+  }
+  load();
   return () => { abort.abort(); stopLens?.(); stopDrawer?.(); root.remove(); };
 }

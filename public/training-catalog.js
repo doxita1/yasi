@@ -11,7 +11,7 @@ import { mockRounds } from "./mock-production.js";
 import { sentences, sentencePatterns, rootFamilies } from "./sentence-data.js";
 import { debates, idioms, dialogues } from "./real-english-data.js";
 import { translations } from "./translation-data.js";
-import { summarizeExamIndex } from "./real-exams-index.js";
+import { loadShard, summarizeExamIndex } from "./real-exams-index.js";
 
 export const studioSections = {
   sentences: ["精读与词根工坊", "book"],
@@ -70,9 +70,7 @@ export function loadRealExamCounts() {
   return realExamCounts;
 }
 export function loadRealExamIndex() {
-  realExamIndex ??= fetch("/real-exams/index.json").then(async response => {
-    if (!response.ok) throw Error("真题目录加载失败");
-    const data = await response.json();
+  realExamIndex ??= loadShard("index.json").then(data => {
     const counts = summarizeExamIndex(data);
     trainingCounts.pastpapers = counts.tests;
     trainingCounts.pastpaperQuestions = counts.questions;

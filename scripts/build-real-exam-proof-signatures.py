@@ -45,7 +45,7 @@ def build(root):
     scanner = runpy.run_path(str(HERE/'extract-audioscripts.py'))['extract_scripts']
     extractor = runpy.run_path(str(HERE/'extract-real-exams.py'))
     books = read(PUBLISHED/'index.json')['books']
-    paths = {b['id']:root/b['sourcePath'] for b in books}
+    paths = {name: root/path for name, path in read(HERE/'real-exam-sources.json')['books'].items()}
     @cache
     def scripts(name):
         with pymupdf.open(paths[name]) as pdf:
@@ -65,7 +65,7 @@ def build(root):
             name = book['id']
             # The shard supplies only the mapping of printed region IDs to questions.
             # Discard its display text before assembling the independent transcription.
-            source = root / book['sourcePath']
+            source = paths[name]
             key_file = HERE / 'real-exam-keys' / f'{name}.json'
             if key_file.is_file():
                 with source.open('rb') as stream:

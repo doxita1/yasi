@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
-import { readingSets, readingsForTrack, readingFormatTags } from "../public/reading-lab.js";
+import { readingSets, readingsForTrack, readingFormatTags, readingCatalogueProgress } from "../public/reading-lab.js";
+import { estimateReadingMinutes } from "../public/reading-model.js";
 import { evaluateReading } from "../public/reading-room.js";
 import { mockSections } from "../public/mocks.js";
 
@@ -18,8 +19,10 @@ test("The original fourteen routes retain their content and order and filters co
     "gt-01-stitch-exchange", "gt-02-relief-rota",
   ]);
   assert.equal(readingSets[0].id, "ac-01-beyond-the-counter");
-  assert.equal(createHash("sha256").update(JSON.stringify(readingSets.slice(0, 14))).digest("hex"),
-    "b987fd752625fe97ddc3ed6698a4b5ecb78ef61b5aec784b20dd3e25782bfff0");
+  const content = readingSets.slice(0, 14).map(({ id, title, subtitle, track, paragraphs, groups }) =>
+    ({ id, title, subtitle, track, paragraphs, groups }));
+  assert.equal(createHash("sha256").update(JSON.stringify(content)).digest("hex"),
+    "ef3287bd32bc8d927822dad49fd0e9a25de357ef131682936782ad976064098f");
   assert.equal(readingSets.slice(0, 14).flatMap(flatten).length, 182);
   assert.equal(readingSets.length, 32);
   assert.equal(new Set(readingSets.map((s) => s.id)).size, 32);
@@ -27,8 +30,9 @@ test("The original fourteen routes retain their content and order and filters co
   const ted = readingSets.filter(s => s.collection === "ted");
   assert.equal(ted.length, 12);
   assert.deepEqual(readingsForTrack("ted"), ted);
-  assert.equal(createHash("sha256").update(JSON.stringify(ted.slice(0, 6))).digest("hex"),
-    "d70128f1155ffd589b2c589c66df886b1535b43b5053a84fe207e9c8a44fcf3d");
+  const tedContent = ted.slice(0, 6).map(({ wordCount, difficulty, minutes, ...content }) => content);
+  assert.equal(createHash("sha256").update(JSON.stringify(tedContent)).digest("hex"),
+    "b029276eedb31c760cd05626ea7c95cbe6ad3e58c64383e996aa19e111fd6f1c");
   const deep = readingSets.filter(s => s.track === "academic" && !s.ted);
   assert.equal(deep.length, 16);
   assert.deepEqual(readingsForTrack("deep"), deep);
@@ -80,7 +84,6 @@ test("Practice passages meet their word limits and neither prose nor questions r
   const mockPhrases = new Set(mocks.flatMap((s) => [...phrases(s.text)]));
   const mockPrompts = new Set(mocks.flatMap((s) => s.questions.map((q) => normalized(q.prompt))));
   for (const s of readingSets) {
-    assert.equal(s.minutes, 20);
     assert.equal(flatten(s).length, 13, s.title);
     // General notices start with a section heading in capitals.
     const body = s.paragraphs.map((p) => p.text.replace(/^[A-Z][A-Z ,'’-]+\.\s+/, ""));
@@ -111,6 +114,41 @@ test("Practice passages meet their word limits and neither prose nor questions r
     for (const q of flatten(s))
       assert.ok(!mockPrompts.has(normalized(q.prompt)), q.id + " repeats a mock question");
   }
+});
+
+test("Passage estimates use the displayed word count, difficulty and question formats", () => {
+  assert.ok(new Set(readingSets.map(s => s.minutes)).size >= 6);
+  const mean = sets => sets.reduce((n, s) => n + s.minutes, 0) / sets.length;
+  assert.ok(mean(readingsForTrack("general")) < mean(readingsForTrack("academic")));
+  for (const set of readingSets) {
+    assert.equal(set.wordCount, words(set.paragraphs.map(p => p.text).join(" ")).length);
+    assert.equal(estimateReadingMinutes(set), set.minutes);
+    assert.ok(Number.isInteger(set.minutes) && set.minutes >= 12 && set.minutes <= 24);
+    const [low, high] = set.track === "general" ? [13, 15] : set.difficulty.startsWith("CET-4") ? [16, 18]
+      : /^雅思 7/.test(set.difficulty) ? [21, 24] : [18, 20];
+    assert.ok(set.minutes >= low && set.minutes <= high, set.id + ": " + set.minutes);
+  }
+  const sample = readingSets[0];
+  const simple = { ...sample, groups: sample.groups.map(group => ({ ...group, title: "Sentence completion" })) };
+  const complex = { ...sample, groups: sample.groups.map(group => ({ ...group, title: "Multiple choice" })) };
+  assert.ok(estimateReadingMinutes(simple) < estimateReadingMinutes(complex));
+});
+
+test("Catalogue progress counts distinct completions and scores the most recent graded attempt per passage", () => {
+  const [first, second] = readingSets;
+  const attempts = {
+    a: { readingSet: first.id, startedAt: "2026-01-01", completed: true, correct: 5, total: 13 },
+    b: { readingSet: first.id, startedAt: "2026-01-02", completed: true, correct: 11, total: 13 },
+    c: { readingSet: first.id, startedAt: "2026-01-03" },
+    d: { labRoute: "reading/" + second.id, completed: true, correct: 7 },
+    other: { readingSet: "unrelated", completed: true, correct: 13, total: 13 },
+  };
+  const progress = readingCatalogueProgress(attempts);
+  assert.equal(progress.completed, 2);
+  assert.equal(progress.accuracy, 69);
+  assert.equal(progress.bySet.get(first.id).latest, attempts.c);
+  assert.equal(progress.bySet.get(first.id).scored, attempts.b);
+  assert.equal(readingCatalogueProgress({}).accuracy, null);
 });
 
 test("Each reading response has complete feedback and an exact highlight in its source paragraph", () => {

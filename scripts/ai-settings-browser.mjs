@@ -107,7 +107,12 @@ export async function verifyAiSettings(page, base) {
     await route.fulfill({ status, json: body });
   });
   try {
+    await page.route("**/api/ai/settings", route => route.fulfill({
+      status: 503, json: { error: "service_unavailable" },
+    }), { times: 1 });
     await page.goto(base + "/#/settings/openai");
+    assert.match(await page.locator("#aiForm [role=status]").filter({ hasText: "暂不可用" }).innerText(), /请稍后重试/);
+    await page.getByRole("button", { name: "重新读取配置" }).click();
     await page.waitForFunction(
       () =>
         document.querySelector("#aiForm [name=provider]")?.value === "openai",
@@ -121,7 +126,7 @@ export async function verifyAiSettings(page, base) {
     );
     assert.match(
       await output.innerText(),
-      /本机预览网络可达.*POST \/v1\/responses.*401.*第二次尝试/,
+      /学习室网络可达.*POST \/v1\/responses.*401.*第二次尝试/,
     );
     assert.match(await output.innerText(), /测试日常模型/);
     await page.locator("[data-action=network]").click();
@@ -143,7 +148,7 @@ export async function verifyAiSettings(page, base) {
     );
     const field = page.locator("#aiForm [name=key]");
     await field.waitFor();
-    assert.match(await page.locator("#aiForm").innerText(), /本机预览/);
+    assert.match(await page.locator("#aiForm").innerText(), /尚未保存密钥|已保存密钥/);
     assert.equal(
       await page.locator("[data-action=switch-openai]").isVisible(),
       false,

@@ -77,7 +77,12 @@ try {
       );
     await learner.close();
     await page.request.get(base + "/__preview/account/admin");
+    await page.route("**/api/admin/overview", route => route.fulfill({
+      status: 503, json: { error: "service_unavailable" },
+    }), { times: 1 });
     await page.goto(base + "/#/admin");
+    assert.match(await page.locator(".admNotice").filter({ hasText: "重试" }).innerText(), /检查网络/);
+    await page.getByRole("button", { name: "重新读取" }).click();
     await page.locator(".admBars").waitFor();
     await theme("paper");
     await capture("admin-overview-paper.png");

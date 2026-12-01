@@ -52,3 +52,32 @@ export function readingFormatTags(set) {
   const labels = set.groups.map((group) => formatLabels[group.title] || group.title);
   return [...new Set(labels)];
 }
+
+export function readingIdForAttempt(attempt) {
+  return attempt?.readingSet || /^reading\/([^/]+)$/.exec(attempt?.labRoute || "")?.[1];
+}
+
+// Count one result per passage. The newest scored submission represents a retake.
+export function readingCatalogueProgress(attempts) {
+  const bySet = new Map(readingSets.map(set => [set.id, { completed: false }]));
+  for (const attempt of Object.values(attempts)) {
+    const row = bySet.get(readingIdForAttempt(attempt));
+    if (!row) continue;
+    if (!row.latest || (attempt.startedAt || "") >= (row.latest.startedAt || "")) row.latest = attempt;
+    if (!attempt.completed) continue;
+    row.completed = true;
+    if (!Number.isInteger(attempt.correct)) continue;
+    const submitted = attempt.completedAt || attempt.startedAt || "";
+    if (!row.scored || submitted >= (row.scored.completedAt || row.scored.startedAt || "")) row.scored = attempt;
+  }
+  let completed = 0, correct = 0, total = 0;
+  for (const set of readingSets) {
+    const row = bySet.get(set.id);
+    if (row.completed) completed++;
+    if (row.scored) {
+      correct += row.scored.correct;
+      total += row.scored.total || row.scored.graded || set.groups.reduce((n, g) => n + g.questions.length, 0);
+    }
+  }
+  return { bySet, completed, accuracy: total ? Math.round(correct * 100 / total) : null };
+}

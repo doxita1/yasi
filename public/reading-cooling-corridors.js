@@ -77,4 +77,5 @@ export const coolingCorridors = passage(
     ], 1),
   ],
   "从谷地冷空气到卧室通风：城市热岛、地表反照率与夜间降温廊道",
+  "雅思 7.0",
 );

@@ -14,6 +14,12 @@ const root = dirArg >= 0 ? path.resolve(process.argv[dirArg + 1]) : fileURLToPat
 const keys = fileURLToPath(new URL("./real-exam-keys/", import.meta.url));
 const json = file => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const load = name => json(path.join(root, name));
+function privateFile(option, name) {
+  const arg = process.argv.indexOf(option);
+  return arg < 0 ? fileURLToPath(new URL(name, import.meta.url)) : path.resolve(process.argv[arg + 1]);
+}
+const sources = json(privateFile("--sources", "./real-exam-sources.json"));
+const reportPath = privateFile("--report", "./real-exam-quality-report.json");
 const proof = name => JSON.parse(gunzipSync(readFileSync(new URL(name, import.meta.url))).toString());
 const readingProofs = proof("./real-exam-reading-proofs.json.gz");
 const reviewedCopy = proof("./real-exam-reviewed-copy.json.gz");
@@ -205,11 +211,11 @@ export function verifyRealExams() {
     assert.match(b.id,/^cam\d+-[ag]$/);
     assert.ok(!books.has(b.id) && !files.has(b.shard));
     books.add(b.id); files.add(b.shard);
-    safeRelative(b.shard);safeRelative(b.sourcePath);
+    safeRelative(b.shard);safeRelative(sources.books[b.id]);
     const shard = load(b.shard);
     verifyProductiveSource(shard);
     audit(displayFields(shard));
-    assert.equal(shard.id,b.id);assert.equal(shard.sourcePath,b.sourcePath);
+    assert.equal(shard.id,b.id);assert.equal(shard.sourcePath,undefined);
     assert.deepEqual(shard.tests.map(t => t.number),b.tests.map(t => t.number));
     assert.equal(new Set(shard.tests.map(t => t.number)).size,shard.tests.length);
     const counts = {book:b.id,tests:shard.tests.length,listening:0,reading:0,writing:0,speaking:0,checked:0};
@@ -236,7 +242,7 @@ export function verifyRealExams() {
         textCoverage.referencePapers++;
         verifySignature(sourcePageRows(original.pages),`${b.id} T${t.number} ${kind} reference`);
         assert.ok(!t[kind] && original.reason && original.pages?.length, `${b.id} T${t.number} ${kind}: read-only original`);
-        safeRelative(original.sourcePath);
+        assert.equal(original.sourcePath,undefined);
         for (const page of original.pages) {
           assert.ok(Number.isInteger(page.number) && page.number > 0);
           english(page.text, `${b.id} T${t.number} ${kind} p${page.number}: missing archived text`);
@@ -247,7 +253,10 @@ export function verifyRealExams() {
         }
       }
       for (const [part,mp3] of Object.entries(entry.audio ?? {})) {
-        assert.match(part,/^[1-4]$/);safeRelative(mp3);assert.match(mp3,/\.mp3$/i);
+        const original = sources.audio[b.id][t.number][part];
+        assert.match(part,/^[1-4]$/); safeRelative(original); assert.match(original,/\.mp3$/i);
+        assert.equal(mp3.name, path.posix.basename(original));
+        assert.ok(Number.isSafeInteger(mp3.size) && mp3.size > 0);
       }
       for (const [kind,field] of Object.entries({listening:"questions",reading:"questions",writing:"tasks",speaking:"parts"})) {
         const paper = t[kind], n = paper?.[field]?.length ?? 0;
@@ -297,17 +306,18 @@ export function verifyRealExams() {
   assert.deepEqual(load("archive-reading-text.json"), archivedReading, "Stale archived reference-page transcription");
   const {essays} = load(index.essays.shard);
   assert.equal(essays.length,index.essays.count);
+  assert.deepEqual(essays.map(e => e.id),index.essays.ids);
   assert.equal(new Set(essays.map(e => e.id)).size,essays.length);
   const byYear = {};
   audit(essays.map(e => [e.id,e.prompt]));
   for (const e of essays) {
     assert.ok(e.prompt.trim().length > 30 && e.topic && e.sourcePages.length && e.sourceHeading,e.id);
     assert.ok(!e.date || e.date.startsWith(e.year+"-"),e.id);
-    safeRelative(e.sourcePath);
+    safeRelative(sources.essays[e.year]);
     byYear[e.year] = (byYear[e.year] || 0) + 1;
   }
   assert.deepEqual(byYear,index.essays.years);
-  for (const scan of index.scans) {
+  for (const scan of sources.scans) {
     safeRelative(scan.sourcePath);scan.audioPaths.forEach(safeRelative);
     assert.ok(Number.isInteger(scan.textPages) && scan.pages >= scan.textPages);
   }
@@ -318,7 +328,7 @@ export function verifyRealExams() {
     assert.equal(papers.length,index.supplements.count);
     assert.equal(new Set(papers.map(p=>p.id)).size,papers.length);
     for (const paper of papers) {
-      safeRelative(paper.sourcePath);
+      safeRelative(sources.supplements[paper.id]);
       verifySignature(sourcePageRows([...paper.reading,...paper.writing]),paper.id);
       for (const pages of [paper.reading,paper.writing]) {
         assert.ok(pages.length && pages.every(p=>Number.isInteger(p.number) && p.number>0));
@@ -337,13 +347,13 @@ export function verifyRealExams() {
   assert.equal(textCoverage.referencePapers, 18, "Archived paper count");
   assert.equal(textCoverage.passages, 258, "Reading passage count");
   assert.equal(textCoverage.scripts, 416, "Scored and archived transcript count");
-  return {results,coverage,textCoverage,essays:essays.length,figures:figures.size,scans:index.scans.length};
+  return {results,coverage,textCoverage,essays:essays.length,figures:figures.size,scans:sources.scans.length};
 }
 
 if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
   const {results,...summary} = verifyRealExams();
   if (process.argv.includes("--record")) {
-    const report=load("quality-report.json");
+    const report=json(reportPath);
     report.verification={
       papers:results.reduce((sum,b)=>sum+b.listening+b.reading,0),
       checked:results.reduce((sum,b)=>sum+b.checked,0),
@@ -351,7 +361,7 @@ if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
       textCoverage:summary.textCoverage,
       books:results.map(b=>({...b,passRate:b.checked ? 1 : null})),
     };
-    const destination=path.join(root,"quality-report.json");
+    const destination=reportPath;
     const temporary=destination+`.${process.pid}.tmp`;
     writeFileSync(temporary,JSON.stringify(report)+"\n");
     renameSync(temporary,destination);

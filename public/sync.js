@@ -660,7 +660,7 @@ export async function putAudio(key, blob) {
   if (!ok) {
     memoryAudio.set(id, blob);
     if (!authenticated)
-      throw new Error("录音暂存在当前页面，浏览器未允许本机持久保存。");
+      throw new Error("录音暂存在当前页面，请允许浏览器保存数据。");
   }
   entry("audio", key, { type: blob.type });
   changed();

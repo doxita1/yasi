@@ -119,7 +119,7 @@ async function verifyCoach(page, base) {
     const fast = bar.getByRole("switch", { name: "Fast 极速" });
     const sync = bar.getByLabel("存为默认");
     await input.waitFor();
-    const localLink = bar.getByRole("link", { name: /OpenAI 未配置.*本地分析可用/ });
+    const localLink = bar.getByRole("link", { name: /OpenAI 未配置.*内置免费分析可用/ });
     await localLink.waitFor();
     assert.equal(await localLink.getAttribute("href"), "#/settings/ai");
     assert.deepEqual(await provider.locator("option").evaluateAll(nodes => nodes.map(node => node.value)), ["openai"]);
@@ -268,8 +268,18 @@ export async function verifyStudyRoom(browser, base) {
     const sidebar = page.locator(".sidebar");
     assert.ok(await sidebar.evaluate((node) => node.scrollHeight <= node.clientHeight + 1));
 
+    await page.keyboard.press("?");
+    const help = page.getByRole("region", { name: "快捷键与学习工具" });
+    assert.match(await help.innerText(), /点词查词/);
+    assert.match(await help.innerText(), /循环复读/);
+    await page.keyboard.press("Escape");
+    assert.equal(await help.isVisible(), false);
+    assert.ok(await page.locator("[data-study-help]").evaluate(el => el === document.activeElement));
+    await page.locator("[data-study-help]").click();
     await page.keyboard.press("Control+k");
     const query = page.locator("[data-study-query]");
+    await query.fill("?");
+    assert.equal(await help.isVisible(), false);
     await query.fill("conserv");
     await page.keyboard.press("ArrowDown");
     const result = page.locator('[role=option][aria-selected=true]');

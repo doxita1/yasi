@@ -14,45 +14,45 @@ import { renderStudyLinks } from "./study-links.js";
 
 const refs = [
   {
-    title: "雅思语法",
-    files: "「01.雅思语法（推荐）」内有 12 讲视频和《雅思基础语法配套课程讲义》。「07.书籍+资料」收录 Grammar in Use 系列和 Collins Grammar for IELTS。",
-    practice: "先跟第 2 讲在简单句里找主语和谓语，再用第 11 讲拆长难句。到站内改写同一意思，遇到反复出错的结构再回 Grammar in Use 找相应单元。",
+    title: "雅思语法 · Grammar in Use",
+    method: "读长句时先圈出主句的主语和谓语，再判断从句在补充谁、说明什么。改写时保留原句的时态与逻辑关系。",
+    practice: "进入语法与改写，用两种句式表达同一意思。核对答案时，先检查主谓一致，再看从句连接词。",
     links: [["accuracy", "练语法与改写"]],
   },
   {
-    title: "雅思词汇",
-    files: "「02.雅思词汇」有 11 个视频单元。「雅思词汇课程配套电子讲义」内有《雅思核心词表list》自测与答案、《雅思精准词汇讲义》和单元词汇 list。「07.书籍+资料」另有《570 个英语学术核心词汇（AWL）》。",
-    practice: "先遮住答案做自测，把读得懂却拼不出的词圈出来。按单元查讲义、听写并核对词尾，再从 AWL 选一个同词族词写句子。",
+    title: "雅思词汇 · 学术词族",
+    method: "用词族记住同一概念的名词、动词和形容词。结合例句留意搭配，再用听写检查词尾和重音。",
+    practice: "在核心词表中选一个主题，收藏容易混淆的词，再到词汇听写检验能否听出和拼对这些词。",
     links: [["words", "查练核心词表"], ["dictation", "做词汇听写"]],
   },
   {
-    title: "听力精听与语料库",
-    files: "「07.书籍+资料」中的「4.王陆语料库pdf＋自动改错excel」含《剑18雅思王听力真题语料库》、听写模板和音频。「2.精选单词书」收录《179同替=〈剑桥雅思听力考点词真经〉》，「黑眼睛系列」有听力教程及录音。",
-    practice: "先听王陆音频，用 Excel 核对拼写与复数。再从 179 同替摘一组“题干用词—录音用词”，用黑眼睛或站内整段练习听出改口后的最终答案。",
+    title: "听力精听 · 王陆语料库",
+    method: "把听不清的声音和拼不准的词分开练。精听时特别留意连读、复数词尾，以及说话人改口后的最终信息。",
+    practice: "从词汇听写开始，再做一段听力。交卷后打开原文复盘，找出题干与录音表达同一意思的两组词。",
     links: [["dictation", "复练拼写"], ["listening", "做分段听力"]],
   },
   {
-    title: "阅读真经与技巧",
-    files: "「07.书籍+资料」的「1.刘洪波雅思真经必修八本书籍高清（重点）」含《雅思阅读真经总纲》《雅思阅读考点词真经》。「2.精选单词书」有《阅读考点词真经538》，教主阅读公开课第 1 次课配有 List of headings 策略课件和录音。",
-    practice: "先看教主第 1 课，给每段写一句主旨，再按总纲做标题配对。对错题标出支持标题的句子，用 538 回查题干和原文的同义对应。",
+    title: "阅读真经 · 定位与同义替换",
+    method: "借鉴《雅思阅读真经总纲》的段落阅读法，先用一句话概括段意。做标题配对时，选能覆盖整段的标题，并留意哪些选项只复现了一个词。",
+    practice: "打开限时阅读，先做一组标题配对或判断题。核对时回到原文划出证据，记下一组题干与原文的同义表达。",
     links: [["reading", "做限时阅读"]],
   },
   {
     title: "写作 · Simon 与顾家北",
-    files: "「07.书籍+资料」的「Simon 写作视频+资料」含 Task 1、Task 2 和 Ideas_for_IELTS_topics_（simon）.pdf。「顾家北系列」内有《顾家北手把手教你雅思词伙 2.0版》和《顾家北手把手教你雅思写作剑11》。",
-    practice: "先用 Simon 的 Task 2 题目写出自己的立场，再用 Ideas 核查分论点是否切题。展开一个具体例子，最后按顾家北词伙逐项检查动词和宾语，保存二稿。",
+    method: "用 Simon 的段落结构组织立场、理由和例子，再用顾家北的词伙练习检查动宾搭配。一个具体例子应能解释本段论点。",
+    practice: "进入写作训练，选一道 Task 2 先写一个主体段。复读时圈出观点句，补足例子，再保存修订稿。",
     links: [["writing", "进入写作训练"]],
   },
   {
-    title: "口语场景与习语",
-    files: "「07.书籍+资料」有《口语场景图文学习教科书》、「雅思口语备考」中的 Golden-Idioms-for-Speaking.pdf，以及「Collins 系列」中的 Speaking for IELTS。",
-    practice: "先看一张场景图，限时描述一段亲历。挑一个适合这段经历的短语重说一次，再借 Collins 的题型练 Part 3，用理由和例子解释一个社会现象。",
+    title: "口语场景 · Speaking for IELTS",
+    method: "Part 2 用时间、地点和一个具体细节讲清经历。Part 3 延伸到更普遍的现象，用理由与例子回应追问。",
+    practice: "选一个熟悉的场景录音两分钟。回听时找到一处停顿，换成更自然的表达，再试答一道相关追问。",
     links: [["speaking", "练口语与追问"]],
   },
   {
-    title: "剑雅真题 1–20、9 分达人与官方评分标准",
-    files: "「05.剑雅真题（含视频讲解）」收录剑雅 1–20，A 类、G 类另有分目录，剑 19 有 A+G，剑 20 抢先版含四套题。另有真题精讲 PDF、新东方 4–18 视频解析和「9分达人系列」听说读写资料。「07.书籍+资料」下的「雅思官方文档」与「雅思考试答题卡」供评阅和誊写使用。",
-    practice: "先按自己的考试类别选一套未做过的真题，配答题卡计时作答。交卷后看对应卷次的精讲或视频，用 9 分达人专项复练错题，再按 WritingT1、WritingT2 或 Speaking band descriptors 核查自己的输出。下一轮用站内模考记录变化。",
+    title: "剑桥雅思真题与官方评分标准",
+    method: "用同一套题建立可比较的成绩记录。听读按题号核对证据，写作和口语则结合评分标准检查内容、组织、词汇和语法。",
+    practice: "按考试类别选一套剑雅真题，计时作答并复练错题。下一轮进入模拟考试，比较两次作答中反复出现的失分点。",
     links: [["pastpapers", "进入剑雅真题库"], ["mocks", "进入模拟考试"]],
   },
 ];
@@ -119,9 +119,9 @@ function catalogHero(attempts) {
 
 function bookshelf() {
   return `<section class="materialGuide" aria-labelledby="mat-guide-title"><h2 id="mat-guide-title" tabindex="-1">${icon("book", 23)} 经典备考资料书架与联动路线</h2>
-    <div class="sourceGrid">${refs.map(({ title, files, practice, links }, i) => `<details class="sourceItem"><summary>
+    <div class="sourceGrid">${refs.map(({ title, method, practice, links }, i) => `<details class="sourceItem"><summary>
       ${tag(shelfStages[i], "matBook")}<span>${esc(title)}</span>${icon("down", 16)}</summary>
-      <dl><dt>书目与讲义</dt><dd>${esc(files)}</dd><dt>如何练习</dt><dd>${esc(practice)}</dd></dl>
+      <dl><dt>核心方法与重点</dt><dd>${esc(method)}</dd><dt>站内推荐练法</dt><dd>${esc(practice)}</dd></dl>
       <div class="matActions">${linkPills(links)}</div></details>`).join("")}</div></section>`;
 }
 

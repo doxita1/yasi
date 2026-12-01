@@ -43,6 +43,7 @@ async function checkCatalogue(page) {
   const guideRoutes = new Set();
   for (const guide of await guides.all()) {
     await guide.locator("summary").click();
+    assert.deepEqual(await guide.locator("dt").allTextContents(), ["核心方法与重点", "站内推荐练法"]);
     const links = guide.getByRole("link");
     assert.ok(await links.count());
     for (const link of await links.all()) guideRoutes.add(await link.getAttribute("href"));

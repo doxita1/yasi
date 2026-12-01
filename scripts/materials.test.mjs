@@ -41,8 +41,10 @@ test("The published 14 scenarios, task slots, transfer prompts and models retain
 
 test("Each task has a literal passage excerpt, and each workshop has an actionable teaching and transfer sequence", () => {
   const destinations = new Set(["accuracy", "listening", "reading", "writing", "speaking", "pastpapers", "mocks", "words", "dictation"]);
+  assert.ok(new Set(units.map(u => u.minutes)).size >= 4);
   for (const u of units) {
-    assert.match(u.duration, /^(8|10|12) 分钟$/, u.id);
+    assert.ok(Number.isInteger(u.minutes) && u.minutes >= 6 && u.minutes <= 16, u.id);
+    assert.equal(u.duration, u.minutes + " 分钟");
     assert.ok(bookTags.has(u.bookTag), u.id);
     for (const item of [u.summary, u.method.rule, u.method.pitfall]) assert.match(item, /\p{Script=Han}/u, u.id);
     for (const items of [u.method.steps, u.rubric]) {

@@ -4,7 +4,7 @@ import { changeAccount, getAccountInfo, getState, subscribe, switchAccountInPlac
 
 const colors = { forest: "森林绿", sage: "鼠尾草", blue: "雾蓝", plum: "灰紫", amber: "琥珀", rose: "豆沙" };
 const primary = { id: "primary", displayName: "主账号", avatarColor: "forest", username: null };
-const syncLabels = { synced: "进度已同步", pending: "等待同步", offline: "待联网同步", local: "已存于本机", "storage-error": "存储异常" };
+const syncLabels = { synced: "进度已同步", pending: "等待同步", offline: "待联网同步", local: "暂存于浏览器", "storage-error": "浏览器暂时无法保存" };
 const errors = {
   whitelist_required: "此账号暂未加入白名单，请联系管理员。",
   username_taken: "这个用户名已经有人使用，请换一个。",
@@ -14,7 +14,7 @@ const errors = {
   invalid_username: "用户名需要 3–32 位，可用英文字母、数字、点、下划线和短横线。",
   invalid_display_name: "请输入 1–32 个字的昵称。",
   invalid_avatar_color: "请选择下方的头像颜色。",
-  account_limit: "本机已登录 8 个独立账号。请先移除一个，再添加新账号。",
+  account_limit: "快捷切换列表已满 8 个独立账号。移除一个后即可添加新账号。",
   session_required: "此账号的登录已到期，请重新登录。",
   account_changed: "本页账号已变更，请先同步到当前账号。",
   sign_in_required: "登录已到期，请重新登录站内账号或使用 ChatGPT 登录。",
@@ -59,7 +59,7 @@ function accountList(accounts, current) {
         ${avatar(account)}${identity(account)}
         ${selected ? `<span class="acctCheck">${icon("check", 13)}</span>` : ""}
       </button>${account.id === "primary" ? "" : `<button type="button" class="acctRemove" data-account-remove="${esc(account.id)}"
-        aria-label="移除 ${esc(account.displayName)}" title="在本机退出此账号">移除</button>`}
+        aria-label="移除 ${esc(account.displayName)}" title="在此浏览器退出账号">移除</button>`}
     </li>`;
   }).join("")}</ul>`;
 }
@@ -108,7 +108,7 @@ function popoverHtml() {
   const { accounts, current } = sessionView();
   if (!current) return guestEntry();
   return `${currentHeader(current)}<div class="acctSection">
-    <div class="acctSectionHead"><h2>本机已登录</h2><small>${accounts.length} 个账号</small></div>
+    <div class="acctSectionHead"><h2>快捷切换账号</h2><small>${accounts.length} 个账号</small></div>
     ${accountList(accounts, current)}${addButtons}</div>
     <footer class="acctFooter">${getAccountInfo().isSuperAdmin ? '<span class="acctAdminBadge">超级管理员</span><a href="#/admin">管理后台</a>' : ""}<a href="#/settings/accounts">${icon("settings", 15)}账号管理</a>${chatGPTLoginLink()}</footer>`;
 }
@@ -124,7 +124,7 @@ export function mountAccountSettings(root) {
     }
     root.innerHTML = `${currentHeader(current)}
       <div class="acctColumns"><div class="acctColumn">
-        <section class="panel acctCard"><div class="acctSectionHead"><h2>本机已登录</h2><small>${accounts.length} 个账号</small></div>
+        <section class="panel acctCard"><div class="acctSectionHead"><h2>快捷切换账号</h2><small>${accounts.length} 个账号</small></div>
           <p>选择账号，即可继续它的学习进度。</p>
           ${accountList(accounts, current)}${addButtons}
           ${accounts.some(account => account.id !== "primary") ? '<div class="acctCardFoot"><button type="button" data-account-all>退出全部独立账号</button></div>' : ""}
@@ -186,7 +186,7 @@ export function mountAccountSwitcher(root) {
     const register = action === "register";
     dialog.innerHTML = `<div class="acctDialogBody"><header><h2 id="acct-dialog-title">${register ? "注册新账号" : "登录已有账号"}</h2>
       <button type="button" class="acctClose" data-account-close aria-label="关闭">${icon("close", 18)}</button></header>
-      <p>${register ? "创建独立的学习记录，可在其他设备上用同一账号续练。" : "登录后，此账号会加入本机列表，之后可一键切换。"}</p>
+      <p>${register ? "创建独立的学习记录，可在其他设备上用同一账号续练。" : "登录后，此账号会加入快捷切换列表，方便下次继续学习。"}</p>
       ${credentialForm(action)}</div>`;
     dialog.showModal();
     dialog.querySelector("input").focus();
@@ -225,7 +225,7 @@ export function mountAccountSwitcher(root) {
       if (action === "password") form?.reset();
       tell(!session.authenticated ? "已返回访客模式" : switched ? "已切换至 " + account.displayName :
         action === "profile" ? "账号资料已保存" :
-        action === "password" ? "新密码已保存" : data.all ? "已退出全部独立账号" : "已从本机移除账号");
+        action === "password" ? "新密码已保存" : data.all ? "已退出全部独立账号" : "已从快捷切换列表移除账号");
     } catch (error) {
       const message = errorText(error, action);
       if (output?.isConnected) output.textContent = message;

@@ -4,7 +4,7 @@ import { gradeExam } from "./real-exams-grader.js";
 import { scoreCard } from "./real-exams-results.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 import { downloadPaperProgress, readPaperProgress, mergePaperProgress } from "./real-exams-transfer.js";
-import { findLocalFile, mountLocalAudioFiles, scriptNarrator } from "./real-exams-audio.js";
+import { audioPickers, examAudioUrl, findLocalFile, importExamAudio, scriptNarrator } from "./real-exams-audio.js";
 import { mountVocabLens, renderStudyLinks, vocabLensToggle } from "./study-links.js";
 import { back } from "./real-exams.js";
 import { nativeText, originScan } from "./real-exams-print.js";
@@ -57,7 +57,7 @@ function mergeRange(ranges, start, end) {
   }
   return merged;
 }
-export function mountObjective(root, {library, book, info, skill, paper, meta, question}) {
+export function mountObjective(root, {book, info, skill, paper, meta, question}) {
   const reading = skill === "reading";
   let record = getState().attempts[meta.key] || {};
   let currentPart = record.part || paper.parts[0].number;
@@ -149,8 +149,9 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     const part = parts.find(p => p.number === currentPart) || parts[0];
     currentPart = part.number;
     grade = submitted() ? gradeExam(questions, responses()) : undefined;
-    const localFile = reading ? null : findLocalFile(info.audio?.[currentPart], library);
+    const localFile = reading ? null : findLocalFile(book.id, info, currentPart);
     if (localFile) fileUrl = URL.createObjectURL(localFile);
+    const audioUrl = !reading && examAudioUrl(book.id, info, currentPart, fileUrl);
     const groups = paper.groups.filter(g => g.part === currentPart && questions.some(q => q.group === g.id && q.part === g.part));
     const continueRetry = record.showOriginal && record.retryNumbers?.length && !record.retrySubmitted;
     const score = grade ? scoreCard(grade, questions, {skill, category:book.category, part:currentPart, retrying:retrying(), continueRetry}) : "";
@@ -163,9 +164,9 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     const audioPane = `<section class="panel re-listen"><header class="re-controls"><span>${icon("headphones",16)} 听力录音</span>${vocabLensToggle()}</header>
       <h2 lang="en">${esc(part.title || `Part ${part.number}`)}</h2>
       ${part.text ? `<div class="re-copy" lang="en">${nativeText(part.text)}</div>` : ""}
-      ${info.audio?.[currentPart] ? `<audio data-paper-audio controls preload="metadata" src="${esc(fileUrl || `/api/local-exam-audio/${book.id}/${info.number}/${currentPart}`)}"></audio>
-      <p class="re-caption" data-audio-note>${localFile ? "已挂载本机文件" : "本机预览可直接播放"} · ${info.audioLayout === "full-test" ? "整卷录音 · " : ""}${esc(info.audio[currentPart].split(/[\\/]/).at(-1))}</p>` : '<p class="re-caption">本段未匹配到本地 MP3。</p>'}
-      <div class="re-actions"><label class="btn re-file">选择本机听力文件夹<input type="file" webkitdirectory multiple accept="audio/*" data-paper-directory aria-label="选择本机 E:\\yasi 听力文件夹加载原版 MP3"></label>
+      ${audioUrl ? `<audio data-paper-audio controls preload="metadata" src="${esc(audioUrl)}"></audio>` : ""}
+      <p class="re-caption" data-audio-note>${localFile ? "已导入本段原版听力音频。" : "支持导入自备原版听力 MP3 随卷播放。"}${info.audioLayout === "full-test" ? " 本卷使用整卷录音。" : ""}</p>
+      <div class="re-actions">${audioPickers("re")}
       ${transcript ? `<button class="btn" data-paper-read${window.speechSynthesis ? "" : " disabled"}>朗读本段原文</button>` : ""}</div>
       <a class="re-script-link" data-open-transcript href="#/transcript/pastpapers/${book.id}/${info.number}/part/${currentPart}">${icon("book",18)} Audioscript 原文复盘 ${icon("arrow",16)}</a>
       ${transcript && record.completed ? `<details class="re-transcript"><summary>Audioscript 精听原文</summary><div class="re-prompt" lang="en">${esc(transcript)}</div></details>` : ""}${originScan(part)}</section>`;
@@ -176,7 +177,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
     }).join("");
     root.innerHTML = `${back}<header class="re-head re-paper-toolbar"><h1>${esc(meta.title)}</h1>
       <div class="re-actions">${reading && !record.completed ? '<span class="re-clock" aria-label="阅读剩余时间">'+icon("clock",16)+' <b data-paper-clock>60:00</b></span>' : ""}
-      ${!reading && !submitted() && info.audio?.[currentPart] ? '<span class="re-clock">'+icon("headphones",16)+' 录音 <b data-audio-clock>0:00</b></span>' : ""}
+      ${!reading && !submitted() && audioUrl ? '<span class="re-clock">'+icon("headphones",16)+' 录音 <b data-audio-clock>0:00</b></span>' : ""}
       <span data-re-progress></span>${submitted() ? "" : submitButton}</div></header>
       ${meta.sourceNote ? `<p class="re-caption">${esc(meta.sourceNote)}</p>` : ""}
       ${score}<div data-vocab-host></div><div class="re-tabs" role="group" aria-label="试卷分段">${parts.map(p => `<button class="btn" data-paper-part="${p.number}" aria-pressed="${p.number === currentPart}">${reading ? "Passage" : "Part"} ${p.number}</button>`).join("")}</div>
@@ -185,12 +186,11 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       <footer class="panel re-nav"><h2>题号导航</h2><div class="re-jumps">${jump}</div><div class="re-actions">
       ${!submitted() ? submitButton : ""}
       ${retrying() && !submitted() ? '<button class="btn" data-paper-original>返回整卷结果</button>' : ""}
-      <span data-re-progress></span></div><details class="re-origin"><summary>原书出处</summary><code>E:\\yasi\\${esc(meta.sourcePath.replaceAll("/","\\"))}</code>
-      ${paper.answerPage ? `<p>官方答案见 PDF 第 ${paper.answerPage} 页。</p>` : ""}</details>
+      <span data-re-progress></span></div>${paper.answerPage ? `<p class="re-caption">参考答案页码：第 ${paper.answerPage} 页</p>` : ""}
       <details class="re-origin re-transfer" data-paper-transfer><summary>迁移本卷进度到其他账号</summary>
       <p>导出整卷作答和划线，在目标账号打开本卷并选择进度文件。导入会保留已有答案，补入空白作答。空白整卷收到已交卷记录时，会按本站答案重新判分。</p>
-      <div class="re-actions"><button class="btn" data-paper-export>导出进度 JSON</button>
-      <label class="btn re-file">导入本卷进度<input data-paper-import type="file" accept="application/json,.json" aria-label="导入本卷进度 JSON"></label></div>
+      <div class="re-actions"><button class="btn" data-paper-export>导出本卷进度</button>
+      <label class="btn re-file">导入本卷进度<input data-paper-import type="file" accept="application/json,.json" aria-label="选择本卷进度文件"></label></div>
       </details></footer><div data-re-history-list>${retryHistory()}</div>${renderStudyLinks({page: skill, paperKey: meta.route, part: currentPart, text: part.title + " " + (part.text || "")})}<p class="re-status" data-re-status role="status"></p>`;
     const audio = root.querySelector("[data-paper-audio]");
     stopVocab = mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), {
@@ -208,7 +208,7 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       if (playbackClock) audio.ontimeupdate = () => { playbackClock.textContent = clockText(Math.floor(audio.currentTime)); };
       audio.onerror = () => {
         const note = root.querySelector("[data-audio-note]");
-        if (note) note.textContent = "当前音源无法播放，可选择 E:\\yasi 下的听力文件夹。";
+        if (note) note.textContent = "当前录音无法播放，请导入原版 MP3，或选择朗读本段原文。";
       };
       audio.onplay = () => narrator?.stop();
     }
@@ -316,9 +316,11 @@ export function mountObjective(root, {library, book, info, skill, paper, meta, q
       } catch (error) { input.value = ""; status(error.message || "进度文件无效。"); }
       return;
     }
-    if (!event.target.matches("[data-paper-directory]")) { answer(event); return; }
-    mountLocalAudioFiles(event.target.files);
-    draw(); status(fileUrl ? "已挂载本段原版 MP3。" : "所选文件夹中未找到可唯一对应本段的 MP3。请选择 E:\\yasi 或原书的听力文件夹。");
+    if (!event.target.matches("[data-paper-directory], [data-paper-track]")) { answer(event); return; }
+    if (!event.target.files.length) return;
+    const accepted = importExamAudio(event.target, book.id, info, currentPart);
+    draw();
+    status(accepted && fileUrl ? "已导入本段原版听力音频。" : "未找到对应音频，请使用「导入原版听力音频」单独选择本段 MP3。");
   };
   const deepLink = /^q(\d+)$/.exec(question || "");
   if (deepLink && retrying()) store({showOriginal:true});

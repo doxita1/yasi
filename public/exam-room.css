@@ -102,6 +102,35 @@
   color: var(--green);
   font-weight: 650;
 }
+.readingProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5rem, 11rem);
+  align-items: center;
+  gap: 8px 20px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.readingProgress > div, .readingProgress p, .readingCardMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 15px;
+}
+.readingProgress span, .readingProgress p, .readingCardMeta {
+  color: var(--muted);
+  font-size: .82rem;
+}
+.readingProgress p { grid-column: 1 / -1; margin: 0; }
+.readingProgress progress { width: 100%; height: 6px; accent-color: var(--green); }
+.readingCardMeta { margin: auto 0 10px; }
+@media (max-width: 520px) {
+  .readingProgress { grid-template-columns: 1fr; gap: 9px; padding: 13px 15px; }
+  .readingProgress progress { order: 1; }
+}
 .readingBrowse {
   display: flex;
   align-items: center;
@@ -148,9 +177,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-}
-.readingTypes {
-  margin-top: auto;
 }
 .readingTypes span {
   border: 1px solid var(--line);

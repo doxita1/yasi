@@ -10,6 +10,26 @@
   width: 100%; min-width: 0; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line-strong); border-radius: 7px; padding: 9px 11px; font: inherit;
 }
+.re-progress-strip {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px;
+  padding: 14px 18px; margin: 0 0 14px; color: var(--muted);
+  border: 1px solid var(--desk-rule); border-radius: 10px;
+  background: var(--surface); font-size: .88rem;
+}
+.re-progress-strip > div { display: grid; gap: 7px; }
+.re-progress-strip span { display: inline-flex; align-items: center; gap: .28rem; }
+.re-progress-strip svg { margin-right: .15rem; }
+.re-progress-strip svg, .re-progress-strip strong { color: var(--green); }
+.re-progress-strip progress {
+  appearance: none; width: 100%; height: 4px; border: 0; border-radius: 4px;
+  overflow: hidden; color: var(--green); background: var(--surface-2);
+}
+.re-progress-strip progress::-webkit-progress-bar { background: var(--surface-2); }
+.re-progress-strip progress::-webkit-progress-value { background: var(--green); }
+.re-progress-strip progress::-moz-progress-bar { background: var(--green); }
+@media (max-width: 560px) {
+  .re-progress-strip { grid-template-columns: 1fr; }
+}
 .re-filters { display: grid; grid-template-columns: 1fr .85fr .85fr 1.4fr; gap: 14px; padding: 18px; }
 .re-filters label { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: .81rem; }
 .re-filters select, .re-filters input { font-size: .9rem; }
@@ -39,24 +59,14 @@
 .re-essay span, .re-essay strong { font-size: .85rem; }
 .re-essay p { margin: 0; color: var(--muted); font: 1rem/1.4 var(--serif); }
 .re-panel { padding: 18px; }
-.re-quality { margin-top: 20px; }
 .re-archive { margin-top: 12px; }
 .re-transfer .re-actions { margin-top: 10px; }
-.re-quality details, .re-history details { margin-top: 10px; }
-.re-quality p, .re-history p { font-size: .85rem; }
-.re-verified { margin: 15px 0; max-width: 100%; overflow-x: auto; }
-.re-verified table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
-.re-verified caption { text-align: left; font-weight: 650; padding-bottom: 6px; }
-.re-verified th, .re-verified td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: right; }
-.re-verified tr > :first-child { text-align: left; }
-.re-verified thead { color: var(--muted); }
-.re-quality-link { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; padding: 7px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--muted); font-size: .75rem; cursor: pointer; }
-.re-quality-link:hover { color: var(--green); }
 .real-exams summary { cursor: pointer; color: var(--green); font-weight: 600; }
 .re-scans { margin-top: 25px; }
 .re-scans details, .re-origin, .re-sample, .re-transcript { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .re-scans p, .re-origin p { margin: 6px 0; font-size: .86rem; color: var(--muted); }
-.re-scans code, .re-origin code { display: block; margin: 6px 0; font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.re-history details { margin-top: 10px; }
+.re-history p { font-size: .85rem; }
 .re-head { justify-content: space-between; margin: 8px 0 16px; }
 .re-head h1 { font: 600 clamp(1.4rem,3vw,2.2rem)/1.2 var(--serif); }
 .re-back { color: var(--green); font-size: .86rem; }

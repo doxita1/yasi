@@ -59,6 +59,19 @@ async function verifyTestChecklist(page) {
 // attempting delivery, which produces a real failure log without sending mail.
 export async function verifyNotificationSettings(page, mobile, base) {
   assert.ok(["localhost", "127.0.0.1"].includes(new URL(base).hostname));
+  // Mirror the preview under a web hostname to exercise the hosted learner view.
+  const hosted = await page.context().browser().newPage();
+  try {
+    await hosted.route("https://study.example.test/**", async route => {
+      const url = new URL(route.request().url());
+      const response = await hosted.request.get(base + url.pathname + url.search);
+      await route.fulfill({ response });
+    });
+    await hosted.goto("https://study.example.test/#/settings/notifications");
+    await hosted.getByRole("heading", { name: "云端自动投递" }).waitFor();
+    assert.equal(await hosted.locator('[data-copy-field="windows"]').count(), 0);
+    assert.doesNotMatch(await hosted.locator("#main").textContent(), /Windows|PowerShell/);
+  } finally { await hosted.close(); }
   const path = base + "/#/settings/notifications";
   await page.goto(base + "/#/settings/appearance");
   await page.locator('[name="focusMinutes"]').selectOption("45");

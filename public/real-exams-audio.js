@@ -1,19 +1,38 @@
-const cleanPath = path => path.replaceAll("\\", "/").normalize("NFC").toLowerCase();
-let mountedFiles = [];
-export function findLocalFile(path, library) {
-  if (!path || !mountedFiles.length) return;
-  const wanted = cleanPath(path);
-  const all = new Set(library.books.flatMap(book => book.tests.flatMap(test => Object.values(test.audio || {}))).map(cleanPath));
-  // A mount below the library root is safe only if its relative suffix identifies one source.
-  const matches = mountedFiles.filter(file => {
-    const name = cleanPath(file.webkitRelativePath);
-    if (name === wanted || name.endsWith("/" + wanted)) return true;
-    return wanted.endsWith("/" + name) && [...all].filter(p => p === name || p.endsWith("/" + name)).length === 1;
-  });
-  return matches.length === 1 ? matches[0] : undefined;
+import { isLocalPreview } from "./ai-response.js";
+
+const selectedTracks = new Map();
+let importedFolder = [];
+const trackKey = (bookId, info, part) => `${bookId}/${info.number}/${part}`;
+
+export function findLocalFile(bookId, info, part) {
+  const selected = selectedTracks.get(trackKey(bookId, info, part));
+  if (selected) return selected;
+  const ref = info.audio?.[part];
+  if (!ref) return;
+  return importedFolder.find(file => file.size === ref.size &&
+    file.name.normalize("NFC").toLowerCase() === ref.name.normalize("NFC").toLowerCase());
 }
-export function mountLocalAudioFiles(files) {
-  mountedFiles = [...files].filter(file => /\.mp3$/i.test(file.name));
+
+export function importExamAudio(input, bookId, info, part) {
+  const files = [...input.files].filter(file => /\.mp3$/i.test(file.name));
+  if (input.hasAttribute("webkitdirectory")) {
+    importedFolder = files;
+    selectedTracks.delete(trackKey(bookId, info, part));
+  } else if (files.length === 1) {
+    selectedTracks.set(trackKey(bookId, info, part), files[0]);
+  }
+  return files.length > 0;
+}
+
+export function audioPickers(prefix) {
+  const input = prefix === "ts" ? "ts" : "paper";
+  return `<label class="btn ${prefix}-file">导入原版听力音频<input data-${input}-track type="file" accept=".mp3,audio/mpeg" aria-label="导入本段原版听力 MP3"></label>
+    <label class="btn ${prefix}-file">批量导入整册<input data-${input}-directory type="file" webkitdirectory multiple accept=".mp3,audio/mpeg" aria-label="选择整册听力音频文件夹"></label>`;
+}
+
+export function examAudioUrl(bookId, info, part, fileUrl) {
+  if (fileUrl) return fileUrl;
+  return isLocalPreview() && info.audio?.[part] ? `/api/local-exam-audio/${bookId}/${info.number}/${part}` : "";
 }
 
 // Read the script in short chunks so that system voices can finish long parts.

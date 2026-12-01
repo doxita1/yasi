@@ -31,6 +31,19 @@
   white-space: nowrap;
 }
 .st-toolbar > .st-theme-button { padding: 0; }
+.st-toolbar > .st-help-button { font: 650 14px var(--letter); }
+.st-help-panel dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 10px 14px;
+  margin: 12px 0 3px;
+  font-size: .8rem;
+  line-height: 1.6;
+  white-space: normal;
+}
+.st-help-panel dt { font-weight: 650; color: var(--green); }
+.st-help-panel dd { margin: 0; color: var(--muted); }
 .st-toolbar kbd {
   font: 500 10px/1.4 var(--letter);
   padding: 1px 4px;

@@ -38,6 +38,15 @@ export function mountStudyToolbar(root) {
     <button type="button" class="st-timer-button" data-study-focus aria-expanded="false" aria-controls="study-focus-panel">
     ${icon("clock", 17)}<span data-focus-badge>专注</span></button>
     <button class="st-theme-button" type="button" data-study-theme></button>
+    <button type="button" class="st-help-button" data-study-help aria-label="快捷键与学习工具" title="快捷键与学习工具（?）" aria-controls="study-help-panel" aria-expanded="false">?</button>
+    <section id="study-help-panel" class="st-focus-panel st-help-panel" aria-labelledby="study-help-title" hidden>
+      <header><h2 id="study-help-title">快捷键与学习工具</h2><button class="st-icon-button" type="button" data-help-close aria-label="关闭快捷键帮助">${icon("close", 16)}</button></header>
+      <dl><dt><kbd>${shortcut.replace(" ", "+")}</kbd></dt><dd>全站检索词条和练习</dd>
+        <dt><kbd>Esc</kbd></dt><dd>关闭当前弹窗</dd>
+        <dt><kbd>?</kbd></dt><dd>打开快捷键帮助</dd>
+        <dt>点词查词</dt><dd>开启词汇高亮后，点选标记的词查看释义。</dd>
+        <dt>听读复盘</dt><dd>在精听原文页调节倍速，点选句段并开启循环复读。</dd></dl>
+    </section>
     <section id="study-focus-panel" class="st-focus-panel" aria-label="番茄专注钟" hidden>
       <header><h2>番茄专注钟</h2><button class="st-icon-button" type="button" data-focus-close aria-label="收起番茄钟">${icon("close", 16)}</button></header>
       <div class="st-focus-clock" data-focus-clock role="timer"></div>
@@ -50,10 +59,14 @@ export function mountStudyToolbar(root) {
   const q = (s) => root.querySelector(s);
   const panel = q("[data-focus-clock]").closest("section");
   const trigger = q("[data-study-focus]");
+  const helpTrigger = q("[data-study-help]");
+  const help = q("#study-help-panel");
   const themeButton = q("[data-study-theme]");
   let search, routeVersion = 0;
   async function openSearch() {
     const version = routeVersion;
+    setHelp(false);
+    setPanel(false);
     try {
       const { mountStudySearch } = await import("./study-toolbar.js");
       if (version !== routeVersion) return;
@@ -89,10 +102,20 @@ export function mountStudyToolbar(root) {
     panel.hidden = !open;
     trigger.setAttribute("aria-expanded", String(open));
     if (open) {
+      setHelp(false);
       const rect = trigger.getBoundingClientRect();
       panel.style.setProperty("--focus-top", Math.max(8, rect.bottom + 9) + "px");
       q("[data-focus-toggle]").focus({ preventScroll: true });
     } else if (focusButton) trigger.focus({ preventScroll: true });
+  }
+  function setHelp(open, restoreFocus = false) {
+    help.hidden = !open;
+    helpTrigger.setAttribute("aria-expanded", String(open));
+    if (open) {
+      setPanel(false);
+      help.style.setProperty("--focus-top", helpTrigger.getBoundingClientRect().bottom + 9 + "px");
+      q("[data-help-close]").focus({ preventScroll: true });
+    } else if (restoreFocus) helpTrigger.focus({ preventScroll: true });
   }
   function draw(now) {
     const remaining = state.endsAt ? state.endsAt - now : state.remainingMs;
@@ -138,6 +161,7 @@ export function mountStudyToolbar(root) {
   }
   function outside(e) {
     if (!panel.hidden && !panel.contains(e.target) && !trigger.contains(e.target)) setPanel(false);
+    if (!help.hidden && !help.contains(e.target) && !helpTrigger.contains(e.target)) setHelp(false);
   }
   function keydown(e) {
     if (!e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
@@ -145,6 +169,13 @@ export function mountStudyToolbar(root) {
       void openSearch();
     }
     if (e.key === "Escape" && !panel.hidden && !q("dialog[open]")) { e.preventDefault(); setPanel(false, true); }
+    if (e.key === "Escape" && !help.hidden) { e.preventDefault(); setHelp(false, true); }
+    if (e.key === "?" && !e.isComposing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !e.target.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])") &&
+        !document.querySelector("dialog[open]")) {
+      e.preventDefault();
+      setHelp(help.hidden, true);
+    }
   }
   function onStorage(e) { if (e.key === key) update(); }
   function refreshClock() { update(); }
@@ -155,10 +186,13 @@ export function mountStudyToolbar(root) {
   }
   function onRoute() {
     setPanel(false);
+    setHelp(false);
     routeVersion++;
     search?.close();
   }
   trigger.onclick = () => setPanel(panel.hidden);
+  helpTrigger.onclick = () => setHelp(help.hidden);
+  q("[data-help-close]").onclick = () => setHelp(false, true);
   themeButton.onclick = () => cycleTheme();
   q("[data-focus-close]").onclick = () => setPanel(false, true);
   q("[data-focus-toggle]").onclick = () => update(state.endsAt ? "pause" : "start");

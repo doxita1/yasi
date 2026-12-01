@@ -377,12 +377,13 @@ export function mountInputLab(
             "</h2>" + (s.ted ? '<small class="il-ted-title" lang="en">' + esc(s.ted.talkTitle) + "</small>" : "") + "<p>" +
             esc(s.subtitle || s.focus) +
             "</p><span>" +
+            (audioMode ? s.minutes + " 分钟 · " + s.questions.length + " 题 · " : "") +
             (r?.completed
               ? "查看上次练习"
               : r
                 ? "继续未完成练习"
                 : audioMode
-                  ? "10 道原创新题"
+                  ? "开始精听"
                   : "10 个核心表达") +
             " →</span></button>" +
             (audioMode ? transcriptLink(r?.labRoute?.split("/")[1] || canonicalInputUnit(mode, n)) + "</article>" : "")
@@ -432,7 +433,7 @@ export function mountInputLab(
   function tedInfo(ted) {
     return '<aside class="il-ted-info"><span class="il-ted-level">' + esc(ted.level) +
       '</span><div><strong lang="en">' + esc(ted.talkTitle) + '</strong><p>' + esc(ted.speaker) +
-      ' · ' + esc(ted.topic) + '</p><p>基于真实 TED 演讲核心观点与结构编创的精听训练版。中英对照文稿由本站编写，本地合成音频朗读英文训练稿。</p>' +
+      ' · ' + esc(ted.topic) + '</p><p>根据 TED 演讲的核心观点编写，配有双语精读文稿与逐段同步朗读音频。</p>' +
       '<a href="' + esc(ted.watchUrl) + '" target="_blank" rel="noopener noreferrer">去 TED.com 看原版视频 ↗</a></div></aside>';
   }
   function mountPlayer(s) {
@@ -487,7 +488,7 @@ export function mountInputLab(
         heading +
         info +
         '<div class="il-intro"><b>' +
-        (audioMode ? "10 道听力题" : "10 项闭卷提取 + 英文输出") +
+        (audioMode ? s.questions.length + " 道听力题 · 约 " + s.minutes + " 分钟" : "10 项闭卷提取 + 英文输出") +
         "</b><p>" +
         (audioMode
           ? "先阅读问题，再开始录音。考试模式可暂停，不能回拖或重听。提交后可反复听原句。"

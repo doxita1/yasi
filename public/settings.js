@@ -13,7 +13,6 @@ import {
 import {
   aiResponse,
   aiErrorText,
-  isLocalPreview,
   keyInputError,
 } from "./ai-response.js";
 const protocolLabels = {
@@ -251,8 +250,7 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
     const presets = stored?.presets ?? v.presets;
     // Existing Ark profiles can request xhigh/max; the Responses engine caps both at high.
     const efforts = provider === "ark" ? providers.openai.reasoningEfforts : v.reasoningEfforts;
-    const local = isLocalPreview();
-    const host = local ? "本机预览" : "云端学习室";
+    const host = "学习室";
     const keyStatus = stored?.configured ? "已保存密钥" : "尚未保存密钥";
     node.innerHTML = `<form class="goalForm aiSettingsForm">
       <fieldset aria-label="AI 教练配置">
@@ -296,7 +294,7 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
             <small>检查${host}到官方接口的连接，无需模型费用。</small></div>` : ""}
         </div>
         ${providerGuide()}</aside></div>
-        <p class="pageNote">测试会先保存到${local ? "本机学习账号" : "当前登录账号"}，再向所选模型发送一条纠错示例。测试和练习按 API 用量计费。</p>
+        <p class="pageNote">测试会先保存到当前登录账号，再向所选模型发送一条纠错示例。测试和练习按 API 用量计费。</p>
         <div class="inlineBtns"><button class="btn green" type="submit">保存 AI 配置</button>
           <button class="btn" type="button" data-action="test">测试日常模型</button>
           <button class="btn" type="button" data-action="test-deep">测试深度模型</button>
@@ -496,17 +494,20 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
         }
       };
   }
-  if (!signedIn) node.innerHTML = loginPrompt;
-  else if (!node.closest("[hidden]")) {
+  async function loadProviderSettings() {
     node.innerHTML = '<p class="pageNote" role="status">正在读取 AI 教练配置…</p>';
-    request("ai/settings")
-      .then((r) => {
-        cfg = r;
-        provider = requested || (Object.hasOwn(providers, r.provider) ? r.provider : provider);
-        paint();
-      })
-      .catch((e) => paint(aiErrorText(e)));
+    try {
+      cfg = await request("ai/settings");
+      provider = requested || (Object.hasOwn(providers, cfg.provider) ? cfg.provider : provider);
+      paint();
+    } catch (error) {
+      if (!active) return;
+      node.innerHTML = `<p class="pageNote" role="status">${esc(aiErrorText(error))}</p><button type="button" class="btn" data-retry-settings>重新读取配置</button>`;
+      node.querySelector("[data-retry-settings]").onclick = loadProviderSettings;
+    }
   }
+  if (!signedIn) node.innerHTML = loginPrompt;
+  else if (!node.closest("[hidden]")) void loadProviderSettings();
   return () => {
     active = false;
     unbindAppearance();

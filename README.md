@@ -126,7 +126,7 @@ TED 训练使用同一 Windows 语音引擎。运行 `node scripts/generate-ted-
 
 ### 本地剑雅真题重建
 
-真题中心位于 `#/pastpapers`。已生成的题目按册存放在 `public/real-exams/`。浏览器按需读取对应分片和题图。本地预览或浏览器选择的音频目录提供原版听力，仓库中只保存 MP3 相对于资料根目录的路径。
+真题中心位于 `#/pastpapers`。已生成的题目按册存放在 `public/real-exams/`。浏览器按需读取对应分片和题图。网页支持为当前段导入自备 MP3，也可通过文件名与大小匹配整册音频。本地预览另可按开发工具中的来源清单直接播放原版录音。
 
 重建使用 Python、PyMuPDF、Pillow 和 Node.js。将本机资料放在 `E:\yasi`，也可用 `--root` 指定资料根目录。首次重建需准备英文 Tesseract 模型。以下 PowerShell 命令取得固定版本并核对 SHA-256。
 
@@ -138,7 +138,7 @@ python scripts/extract-real-exams.py --root E:\yasi
 node scripts/verify-real-exams.mjs
 ```
 
-脚本逐册读取 PDF，按本地版本的内容指纹核对官方答案页，保留题号、题组、原书页码与图题。生成目录在自动验收后替换正式索引。各册导入情况和待核验内容见 `public/real-exams/quality-report.json`。历年大作文按资料中的年份和日期整理，同一日期的不同考题分别保留，缺印日期的题目注明所在页。
+脚本逐册读取 PDF，按本地版本的内容指纹核对官方答案页，保留题号、题组、原书页码与图题。生成目录在自动验收后替换正式索引。原书与配套录音的相对路径保存在开发工具的 `scripts/real-exam-sources.json` 中。各册导入情况和待核验内容见 `scripts/real-exam-quality-report.json`。历年大作文按资料中的年份和日期整理，同一日期的不同考题分别保留，缺印日期的题目注明所在页。
 
 剑 1 至剑 10 合订本中的 19 套 G 类阅读与写作附卷可从目录单独打开。剑 1、2 的早期听读卷以及原书指令与答案相冲突的两套剑 11 阅读卷可按物理页码查阅原题。
 

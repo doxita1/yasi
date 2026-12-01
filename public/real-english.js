@@ -232,7 +232,7 @@ export function mountRealEnglish(container, { tab = "debates", item: itemId } = 
     if (recorder?.state === "recording") { recorder.stop(); return; }
     if (pendingMic || saveInFlight) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      status("此页面无法使用麦克风。可在 HTTPS 或本机浏览器中打开并允许录音。");
+      status("无法使用麦克风，请在浏览器中打开学习室并允许录音。");
       return;
     }
     pendingMic = true;

@@ -194,8 +194,9 @@ test("recency, selected skills, due cards and current word errors affect priorit
 });
 
 test("recommendations rotate deterministically with bounded daily budgets and a concrete extension each day", () => {
+  // Writing/speaking are flexible sessions; their split still varies by plan mode.
   const days = ["sprint30", "boost60", "steady90", "full26w", "lifelong"].map((planMode) =>
-    plan({ profile: { planMode, dailyMinutes: 30 } }).tasks.map((t) => t.minutes).join("/"));
+    plan({ profile: { planMode, dailyMinutes: 30, focusSkills: ["writing", "speaking"] } }).tasks.map((t) => t.minutes).join("/"));
   assert.equal(new Set(days).size, 5);
   for (const minutes of [5, 30, 45, 180]) {
     const state = { profile: { dailyMinutes: minutes, planMode: "sprint30", examDate: "2028-03-01" },
@@ -212,6 +213,22 @@ test("recommendations rotate deterministically with bounded daily budgets and a 
   const roots = ["2028-02-28", "2028-02-29", "2028-03-01"].map((date) =>
     buildSmartPlan({}, { now: noon(date) }).tasks.find((r) => r.skill === "realenglish").href.split("/")[1]);
   assert.deepEqual(new Set(roots), new Set(["sentences", "realenglish", "translation"]));
+});
+
+test("scheduled reading matches the selected passage and labels shorter daily sessions", () => {
+  for (const track of ["academic", "general"]) {
+    const library = readingSets.filter(s => s.track === track);
+    const profile = { track, dailyMinutes: 60, focusSkills: ["reading"] };
+    for (const [batch, set] of library.entries()) {
+      const task = plan({ profile }, { batch }).tasks.find(t => t.skill === "reading");
+      assert.equal(task.href, "#/reading/" + set.id);
+      assert.equal(task.minutes, set.minutes);
+    }
+    const short = plan({ profile: { ...profile, dailyMinutes: 5 } });
+    const task = short.tasks.find(t => t.skill === "reading");
+    assert.ok(task.minutes < task.practiceMinutes && task.reason.includes(task.practiceMinutes + " 分钟"));
+    assert.ok(short.tasks.reduce((sum, t) => sum + t.minutes, 0) <= 5);
+  }
 });
 
 test("old output and grammar checkpoints resolve concrete recommendations and malformed attempts add no study days", () => {

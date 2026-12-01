@@ -1,12 +1,45 @@
 // Source texts, questions, translations and examples are original teaching materials.
-export function passage(id, title, track, texts, groups, subtitle) {
+const secondsPerQuestion = {
+  "Sentence completion": 38,
+  "Identifying information": 44,
+  "Matching information": 47,
+  "Matching headings": 57,
+  "Identifying the writer's claims": 57,
+  "Multiple choice": 60,
+};
+
+// Working pace includes scanning the passage; question time covers locating and checking evidence.
+const readingPaces = {
+  general: { wordsPerMinute: 88, questionFactor: 0.81 },
+  cet4: { wordsPerMinute: 87, questionFactor: 0.85 },
+  "6.5": { wordsPerMinute: 81, questionFactor: 1 },
+  "7.0": { wordsPerMinute: 69, questionFactor: 1.06 },
+  "7.5": { wordsPerMinute: 67, questionFactor: 1.10 },
+};
+
+export function estimateReadingMinutes({ wordCount, track, difficulty, groups }) {
+  const level = track === "general" ? "general" : difficulty.startsWith("CET-4") ? "cet4"
+    : difficulty.match(/6\.5|7\.0|7\.5/)?.[0] || "6.5";
+  const { wordsPerMinute, questionFactor } = readingPaces[level];
+  const questionSeconds = groups.reduce((sum, group) =>
+    sum + group.questions.length * (secondsPerQuestion[group.title] ?? 45), 0);
+  const switchMinutes = Math.max(0, groups.length - 3) * 0.65;
+  return Math.max(12, Math.min(24, Math.round(wordCount / wordsPerMinute +
+    questionSeconds * questionFactor / 60 + switchMinutes)));
+}
+
+export function passage(id, title, track, texts, groups, subtitle,
+  difficulty = track === "general" ? "G 类生活/职场" : "雅思 6.5") {
   let number = 0;
+  const wordCount = texts.reduce((sum, text) => sum + text.trim().split(/\s+/).length, 0);
   return {
     id,
     title,
     subtitle,
     track,
-    minutes: 20,
+    difficulty,
+    wordCount,
+    minutes: estimateReadingMinutes({ wordCount, track, difficulty, groups }),
     paragraphs: texts.map((text, i) => ({
       label: String.fromCharCode(65 + i),
       text,

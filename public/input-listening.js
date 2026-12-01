@@ -710,4 +710,11 @@ export const listeningSets = [
     ],
   ),
   ...tedListeningSets,
-];
+].map(practice => {
+  const spokenWords = practice.turns.reduce((n, [, line]) => n + line.trim().split(/\s+/).length, 0);
+  // Allow a first listen and targeted replay, then time for checking each question.
+  const questionSeconds = { gap: 32, choice: 48, match: 55, map: 65 };
+  const reviewSeconds = practice.questions.reduce((n, q) => n + questionSeconds[q.kind], 0);
+  const minutes = Math.ceil(spokenWords / 155 * 1.6 + reviewSeconds / 60);
+  return { ...practice, minutes };
+});

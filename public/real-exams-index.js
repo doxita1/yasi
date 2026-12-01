@@ -6,8 +6,9 @@ export const assetPath = path => path.startsWith("/real-exams/") ? path : "/real
 
 const shards = new Map();
 export function loadShard(path) {
-  if (!shards.has(path)) shards.set(path, fetch(assetPath(path)).then(response => {
-    if (!response.ok) throw Error("无法读取分片");
+  // The previous catalogue schema contains folder paths and different audio metadata.
+  if (!shards.has(path)) shards.set(path, fetch(assetPath(path) + "?v=2").then(response => {
+    if (!response.ok) throw Error("试卷暂时无法加载，请稍后重试。");
     return response.json();
   }).catch(error => { shards.delete(path); throw error; }));
   return shards.get(path);

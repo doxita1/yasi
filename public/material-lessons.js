@@ -11,7 +11,6 @@ export const units = [
   {
     id: "evidence",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "核心词表精练",
     summary: "从两家诊所的对照结果中，分清观察到的变化和仍待验证的因果解释。",
     method: {
@@ -41,7 +40,7 @@ export const units = [
     ],
     category: "阅读策略",
     name: "证据、推断与研究结论",
-    source: "核心词表自测，第 3、6、7、9 页；阅读指导，第 8 页",
+    source: "核心词汇与阅读推断 · 区分观察结果与因果解释",
     words: "assume · evidence · infer · outcome",
     text: "For twelve weeks, nurses at one of two comparable clinics sent appointment reminders. Missed appointments declined at both clinics, including the one that sent no reminders. The researchers therefore withheld a judgement about the messages until they could account for a new bus service that began in the same month.",
     tasks: [
@@ -75,7 +74,6 @@ export const units = [
   {
     id: "rates",
     level: "四级夯基",
-    duration: "8 分钟",
     bookTag: "Simon 写作",
     summary: "把占比换算为实际人数，再写出能覆盖两次调查的图表概述。",
     method: {
@@ -105,7 +103,7 @@ export const units = [
     ],
     category: "写作与口语",
     name: "比例、百分点与图表概述",
-    source: "核心词表自测，第 9–11 页；大小作文整理中的图表概述",
+    source: "图表写作 · 比较比例、人数与百分点",
     words: "percentage · proportion · ratio · shift",
     text: "A college recorded how 200 apprentices travelled in 2018 and how 300 travelled in 2023. Cycling accounted for 30% in the first survey and 26% in the second. Bus travel rose from 20% to 32%, while all other modes together fell from 50% to 42%.",
     tasks: [
@@ -138,7 +136,6 @@ export const units = [
   {
     id: "clauses",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "基础语法精讲",
     summary: "拆开后置修饰和让步成分，保留长句对结论适用范围的限制。",
     method: {
@@ -168,7 +165,7 @@ export const units = [
     ],
     category: "语法与长难句",
     name: "拆出长句主干与指代范围",
-    source: "语法讲义，第 4 讲（第 14 页）及第 12 讲（第 41 页）",
+    source: "句法精讲 · 识别从句边界与主句谓语",
     words: "indicate · scope · restrict · significant",
     text: "The decline in delays observed on the routes that received additional vehicles, although statistically significant, did not establish whether services running after midnight had improved. These services had been excluded because their passenger numbers fluctuated sharply.",
     tasks: [
@@ -203,7 +200,6 @@ export const units = [
   {
     id: "forms",
     level: "四级夯基",
-    duration: "8 分钟",
     bookTag: "核心词表精练",
     summary: "在项目目标和办事原则的语境里，用词性和搭配区分近形词。",
     method: {
@@ -233,7 +229,7 @@ export const units = [
     ],
     category: "词汇与听写",
     name: "相近单词、词性与学术搭配",
-    source: "核心词表自测，第 7、9、10 页；精准词汇单元词表，第 15 页",
+    source: "学术词汇 · 用词性与搭配检验词形",
     words: "principal · principle · objective · distinct",
     text: "A council had two objectives when it opened a repair centre. Its principal aim was to reduce household waste. A secondary aim was to train apprentices. Its guiding principle was that residents should be able to repair a product regardless of where they bought it.",
     tasks: [
@@ -267,7 +263,6 @@ export const units = [
   {
     id: "scope",
     level: "雅思 7.0+ 冲刺",
-    duration: "10 分钟",
     bookTag: "刘洪波真经",
     summary: "读出让步之后的政策建议，核对作者立场的对象和量词。",
     method: {
@@ -297,7 +292,7 @@ export const units = [
     ],
     category: "阅读策略",
     name: "转折、量词与作者立场",
-    source: "阅读指导，第 8 页；语法讲义，第 10 讲（第 32 页）",
+    source: "阅读判断 · 识别限定词与结论的适用范围",
     words: "nevertheless · sufficient · restrict · infer",
     text: "Some museums operate free evening sessions. This arrangement removes an entrance charge, but it does little for visitors who cannot travel after dark. Nevertheless, abandoning the sessions would deprive shift workers of an option. The sensible next step is to test a daytime alternative alongside them.",
     tasks: [
@@ -332,7 +327,6 @@ export const units = [
   {
     id: "work",
     level: "四级夯基",
-    duration: "8 分钟",
     bookTag: "黑眼睛听力",
     summary: "将会议、核数和发布公告分开记录，准确复述通知中的日期与前提。",
     method: {
@@ -362,7 +356,7 @@ export const units = [
     ],
     category: "词汇与听写",
     name: "职场通知的澄清与复述",
-    source: "学习指导－听力的定位与更正思路；核心词表自测，第 4、7、11 页",
+    source: "听力定位 · 区分原计划与更正信息",
     words: "confirm · indicate · revise · schedule",
     text: "Coordinator: I said the survey would close on Thursday, but the contractor needs another day to upload the final figures. We will still meet on Friday morning to review the preliminary totals. Please hold the public announcement until Monday, after I have checked the revised file.",
     tasks: [
@@ -396,7 +390,6 @@ export const units = [
   {
     id: "paraphrase-listen",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "黑眼睛听力",
     summary: "听出更正前后的费用承担者、集合地点和继续生效的预订。",
     method: {
@@ -425,7 +418,7 @@ export const units = [
       ["pastpapers", "剑雅真题库"],
     ],
     name: "听力同替中的费用归属与地点更正",
-    source: "《剑桥雅思听力考点词真经》（179 同替）与《雅思听力同义替换汇总》",
+    source: "《剑桥雅思听力考点词真经》· 从题干预测同义表达",
     category: "词汇与听写",
     words: "cover the cost · at your own expense · collect · in fact",
     text: "Organiser: If you came to our island painting day in June, you may remember that we paid for your ferry ticket. For July we can cover the cost of materials, but the crossing is at your own expense. The leaflet says to meet at the lighthouse. In fact, the guide will collect everyone at the ticket office because the path to the lighthouse is closed. If you've booked the morning ferry, keep that booking.",
@@ -459,7 +452,6 @@ export const units = [
   {
     id: "corpus-spelling",
     level: "四级夯基",
-    duration: "8 分钟",
     bookTag: "王陆语料库",
     summary: "将听到的字母、数量和场景搭配还原为正确拼写的笔记。",
     method: {
@@ -488,7 +480,7 @@ export const units = [
       ["words", "核心词库"],
     ],
     name: "用王陆语料库练拼写、复数与同音词",
-    source: "《剑18雅思王听力真题语料库（机考笔试第二版）》、配套音频与语料库练习模板",
+    source: "王陆听力语料库 · 按词块听写并检查词尾",
     category: "词汇与听写",
     words: "accommodation · copies · envelope · stationery",
     text: "Receptionist: If you need a room for the training week, tick the box labelled A-C-C-O-M-M-O-D-A-T-I-O-N. For a parking permit, please leave two copies of your driving licence at reception. Put both in one envelope. If you need an envelope, look in the cupboard with the pens and writing paper.",
@@ -522,7 +514,6 @@ export const units = [
   {
     id: "reading-headings",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "刘洪波真经",
     summary: "分辨果园观察中的例子、解释与方法，给每段选择覆盖整段的标题。",
     method: {
@@ -551,7 +542,7 @@ export const units = [
       ["pastpapers", "剑雅真题库"],
     ],
     name: "为段落选择标题（List of Headings）",
-    source: "刘洪波《雅思阅读真经总纲》与教主阅读公开课第 1 次「List of headings 策略」",
+    source: "刘洪波《雅思阅读真经总纲》· 概括段落主旨后匹配标题",
     category: "阅读策略",
     words: "count · observer · reflect · comparable",
     text: "A. At noon each day, an orchard worker counted bee visits from the gate. The count fell sharply whenever a lorry parked in front of her. A second observer on the far side of the same trees could still see bees visiting the flowers behind the lorry. A low count at the gate could therefore reflect what the worker could see.\n\nB. The workers now follow a fixed route. At each stop they record how many flowers are visible as well as how many visits they see. They can then compare visits per visible flower from one day to the next, even when a branch obscures part of a tree.",
@@ -586,7 +577,6 @@ export const units = [
   {
     id: "reading-synonym",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "刘洪波真经",
     summary: "用时间与动作的同义替换定位种子库新规，并核对适用范围。",
     method: {
@@ -615,7 +605,7 @@ export const units = [
       ["words", "核心词库"],
     ],
     name: "用阅读考点词 538 做同义定位",
-    source: "《阅读考点词真经538》与刘洪波阅读考点词配套音频",
+    source: "《阅读考点词真经》· 从题干改写定位原文证据",
     category: "阅读策略",
     words: "discard · germinate · retain · a further fortnight",
     text: "At a coastal seed bank, staff once discarded trays if fewer than half the seeds sprouted within a week. A later check found that some seeds had merely been slow to germinate. Staff now retain such trays for another fortnight before deciding whether to discard them. The new rule applies only to seeds collected on the coast. Volunteers have suggested extending it to mountain species, but no trial date has been set.",
@@ -650,7 +640,6 @@ export const units = [
   {
     id: "writing-ideas",
     level: "雅思 6.0–6.5",
-    duration: "12 分钟",
     bookTag: "Simon 写作",
     summary: "将两种经费用途分别接到具体使用者的困难上，形成有依据的立场。",
     method: {
@@ -679,7 +668,7 @@ export const units = [
       ["pastpapers", "剑雅真题库"],
     ],
     name: "Simon 双边讨论中的理由与例证",
-    source: "Simon Task 2 视频第 7 课 Discussion essay 与《Ideas for IELTS Topics》",
+    source: "Simon《Ideas for IELTS Topics》· 为讨论类作文组织双方论点",
     category: "写作与口语",
     words: "extend opening hours · offer classes · access · priority",
     text: "Essay question: Some people want public libraries to spend extra funding on longer opening hours. Others favour free classes for adults. Discuss both views and give your own opinion.\n\nPlanning notes: In one district, a nurse on a late shift reaches the library just after it closes. In another, the doors already stay open late, but some residents need help filling in online forms. Each district can afford only one change.",
@@ -714,7 +703,6 @@ export const units = [
   {
     id: "writing-collocations",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "顾家北词伙",
     summary: "用自然的动宾搭配改写公交政策，区分政策意图和实际测得的结果。",
     method: {
@@ -743,7 +731,7 @@ export const units = [
       ["words", "核心词库"],
     ],
     name: "用顾家北词伙改写交通政策简报",
-    source: "《顾家北手把手教你雅思词伙》及《顾家北手把手教你雅思写作》",
+    source: "顾家北雅思词伙与写作 · 用动词与名词搭配表达观点",
     category: "写作与口语",
     words: "take measures · ease congestion · bus fare · afford a ticket",
     text: "A town introduced half-price evening buses to ease congestion near a hospital. The lower fare helped cleaners on the late shift who had previously found the bus too expensive. More staff bought tickets in the first month, but nobody counted the cars on the hospital road. A student's draft reads: ‘The council made a measure to solve the traffic pressure. It brought a convenience to all workers.’",
@@ -777,7 +765,6 @@ export const units = [
   {
     id: "speaking-fluency",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "口语场景习语",
     summary: "用行为变化讲清学会一项技能的过程，再从个人经历转向群体讨论。",
     method: {
@@ -806,7 +793,7 @@ export const units = [
       ["words", "核心词库"],
     ],
     name: "谈谈你学会的技能，从 Part 2 练到 Part 3",
-    source: "《口语场景图文学习教科书》与 Golden-Idioms-for-Speaking",
+    source: "口语场景表达 · 在上下文中选用自然的习语",
     category: "写作与口语",
     words: "get the hang of · learn a new skill · fit in practice · a regular slot",
     text: "Part 2: Last winter Mei lent me a folding bike while mine was being repaired. At first I kept catching my coat in the hinge. After a couple of trips I got the hang of folding it and could get it onto the train in seconds.\n\nPart 3: Why might adults find it harder than children to learn a new skill?",
@@ -841,7 +828,6 @@ export const units = [
   {
     id: "band-criteria",
     level: "雅思 7.0+ 冲刺",
-    duration: "12 分钟",
     bookTag: "官方评分标准",
     summary: "按任务回应、连贯、词汇与语法四个维度订正同一段论证。",
     method: {
@@ -870,7 +856,7 @@ export const units = [
       ["mocks", "模拟考试"],
     ],
     name: "对照 6 分与 7 分标准改写公交补贴段落",
-    source: "雅思官方文档《WritingT2评分标准》，重点对照第 6 和第 7 档描述",
+    source: "雅思写作 Task 2 评分标准 · 对照 6 分与 7 分表现",
     category: "评分与备考",
     words: "extend an idea · logical progression · precise wording · agreement",
     text: "Task 2 asks whether towns should subsidise bus fares for apprentices. A student supports the plan and writes: ‘Cheap tickets benefit apprentices. They are good for young people. Besides, this is good. The tickets makes travel cheaper.’ Her planning notes describe an apprentice who can afford a weekly pass only when its price falls. With the pass she can attend an early practical class regularly.",
@@ -905,7 +891,7 @@ export const units = [
     id: "sentence-core",
     category: "语法与长难句",
     name: "从四级到雅思：找主干、去枝叶与非谓语",
-    source: "《雅思基础语法》第 2、5、11 讲",
+    source: "基础语法 · 定位句子主干与修饰语",
     words: "designed to · waiting to board · reflect sunlight · approach",
     text: "The metal shelter designed to protect passengers waiting to board the ferry reflects the morning sun straight onto the screens of the ticket machines. Hoping to keep the screens readable, the harbour manager has moved the machines a few metres inland. The shelter itself will stay where it is because it also keeps the approach to the boat dry.",
     tasks: [
@@ -917,7 +903,6 @@ export const units = [
     transfer: "把首句拆为两句，保留遮棚的用途和晨光对屏幕的影响。再用一个分词短语说明管理员移动售票机的目的。",
     model: "The shelter protects passengers waiting to board the ferry. Its metal surface, however, reflects the morning sun onto the ticket screens. Hoping to make the screens easier to read, the harbour manager has moved the machines inland.",
     level: "四级夯基",
-    duration: "8 分钟",
     bookTag: "基础语法精讲",
     summary: "在候船通知里锁定限定谓语，并把分词修饰还原成清楚的短句。",
     method: {
@@ -950,7 +935,7 @@ export const units = [
     id: "grammar-inversion",
     category: "语法与长难句",
     name: "让步、条件与部分倒装的高分改写",
-    source: "《雅思基础语法》第 9–10 讲与 Grammar in Use",
+    source: "Grammar in Use · 识别倒装触发词并检查语序",
     words: "only after · spare · should · even though",
     text: "Although the old kiln had cooled on the outside, the technician refused to let the students unload it. Only after a probe showed that the inner bricks were cool did she unlock the door. If the probe should fail during a future firing, the group will leave the kiln shut until a spare arrives. Even an empty kiln can retain heat for hours.",
     tasks: [
@@ -962,7 +947,6 @@ export const units = [
     transfer: "给新来的实习生写三句英文：承认窑体表面已经冷却，用 Only after 强调真正的开门条件，再用 Should 引出备用方案。",
     model: "Although the outside of the kiln felt cool, the technician kept the students back. Only after the probe confirmed that the inner bricks had cooled did she unlock the door. Should the instrument fail during a later firing, the kiln will remain closed until a replacement is available.",
     level: "雅思 7.0+ 冲刺",
-    duration: "12 分钟",
     bookTag: "基础语法精讲",
     summary: "将同一份操作记录改写为让步、时间倒装和假设条件，保持时态与事实边界。",
     method: {
@@ -995,7 +979,7 @@ export const units = [
     id: "listen-distractors",
     category: "词汇与听写",
     name: "听力路线定位与多轮改口陷阱",
-    source: "《黑眼睛听力》与剑雅 Part 2／3 路线及讨论题",
+    source: "《黑眼睛听力》· 区分路线描述与讨论中的干扰信息",
     words: "straight ahead · opposite · in use · beyond",
     text: "Guide: From the main gate, go straight ahead to the sundial. I was going to say take the path on the left, but that path is closed today. Take the right fork instead. We used to hand out sketchbooks in the studio opposite the fountain. Let me check my notes. The studio is in use, so collect yours at the kiosk just beyond the fountain. You will pass the studio on the way.",
     tasks: [
@@ -1007,7 +991,6 @@ export const units = [
     transfer: "给迟到的朋友录一段英文留言，从大门说到取速写本的地方。至少用一次 instead 和一个表示经过地标的短语。",
     model: "Head straight from the gate to the sundial. The left path is closed, so take the right fork instead. You'll pass the old studio opposite the fountain, but keep going until you reach the kiosk just beyond it. That's where they're handing out the sketchbooks today.",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "黑眼睛听力",
     summary: "沿导览顺序追踪两次更正，把现在该走的岔道和该停的地点记清楚。",
     method: {
@@ -1040,7 +1023,7 @@ export const units = [
     id: "reading-tfng-traps",
     category: "阅读策略",
     name: "判断题绝对词、限定范围与偷换比较",
-    source: "《雅思阅读真经总纲》与平行阅读法",
+    source: "《雅思阅读真经总纲》· 核对信息范围与原文证据",
     words: "eligible · recall · overdue notice · compared with",
     text: "In April the county library offered automatic renewal to adult members at its two harbour branches. Of the 120 loans that qualified, 109 were renewed. The other eleven books were recalled when reservations came in from other readers. Compared with March, fewer overdue notices went to adults at those branches. The report gives no figures for children and does not compare the harbour branches with any inland library.",
     tasks: [
@@ -1052,7 +1035,6 @@ export const units = [
     transfer: "为报告写三句英文摘要。用 most 描述续借情况，准确写出逾期通知的比较基准，并说明港区与内陆之间还缺什么数据。",
     model: "Most eligible loans at the two harbour branches were renewed, with reservations accounting for the eleven recalls. Adults there received fewer overdue notices in April than in March. Without equivalent figures from inland branches, however, it is impossible to say which group of branches sent more notices that month.",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "刘洪波真经",
     summary: "圈出绝对词和比较基准，在同一份借阅报告里判准 FALSE 与 NOT GIVEN。",
     method: {
@@ -1085,7 +1067,7 @@ export const units = [
     id: "writing-process-flow",
     category: "写作与口语",
     name: "Task 1 流程图与地图变迁被动语态串联",
-    source: "Simon Task 1 与《顾家北手把手教你雅思词伙》",
+    source: "Simon Task 1 与顾家北雅思词伙 · 描述流程的顺序与变化",
     words: "is pumped · is filtered · on the site of · downstream",
     text: "Two plans show a dye works beside a stream in 1995 and the same site today. A reed bed now occupies the site of the old loading yard. In the current treatment system, used water is pumped from the workshop into a settling tank, where heavy particles sink. The water is then filtered through the reed bed before it returns to the stream downstream of the building.",
     tasks: [
@@ -1097,7 +1079,6 @@ export const units = [
     transfer: "根据情境中的厂区变迁与净水流程写一段 Task 1 描述。先交代旧场地的变化，再用两处被动语态说明处理顺序，写明最后的排水位置。",
     model: "The former loading yard has been replaced by a reed bed that now forms part of the treatment system. Used water is pumped into a tank, where the heavier material settles. It is subsequently filtered through the reeds before flowing back into the stream downstream of the dye works.",
     level: "雅思 6.0–6.5",
-    duration: "10 分钟",
     bookTag: "Simon 写作",
     summary: "先概括场地用途的变化，再用被动语态说明同一设施中的水处理顺序。",
     method: {
@@ -1130,7 +1111,7 @@ export const units = [
     id: "speaking-part-three",
     category: "写作与口语",
     name: "口语 Part 3 抽象题三步拓展（观点→解释→反例）",
-    source: "Collins Speaking for IELTS 与官方口语 7 分标准",
+    source: "Collins Speaking for IELTS · 用解释与反例展开 Part 3 回答",
     words: "within reach · last service · afford the fare · of little practical use",
     text: "Examiner: Do better transport links always give young people more freedom? Candidate: They can, especially when a later bus puts evening classes within reach. My cousin used to leave her pottery lesson early to catch the last service. Now she can stay to the end. For a teenager who cannot afford the fare, though, an extra service might still be of little practical use.",
     tasks: [
@@ -1142,7 +1123,6 @@ export const units = [
     transfer: "用三到四句口语英文回答「网课是否一定使学习更自由」。先回应程度，再解释具体机制，最后用一个有条件的反例收束。",
     model: "I'd say online classes often give people more control over when they study. Someone who works evenings, for instance, can watch a recorded lesson on the bus home and replay the bit they missed. If three children have to share one tablet, though, the youngest may still have to study whenever the others have finished.",
     level: "雅思 7.0+ 冲刺",
-    duration: "12 分钟",
     bookTag: "口语场景习语",
     summary: "回答含 always 的抽象追问，用一个具体机制和一个有条件的反例展开观点。",
     method: {
@@ -1171,4 +1151,13 @@ export const units = [
       ["mocks", "模拟考试"],
     ],
   },
-];
+].map(workshop => {
+  // Read the case and vocabulary, check each answer, then draft a response the length of the model.
+  const countWords = text => text.trim().split(/\s+/).length;
+  const studyMinutes = countWords(workshop.text) / 85 + workshop.vocabCards.length * 0.6;
+  const answerMinutes = workshop.tasks.reduce((sum, [, , , choices]) =>
+    sum + (choices ? 0.5 + choices.split("|").length * 0.12 : 1.1), 0);
+  const minutes = Math.round(studyMinutes + answerMinutes + countWords(workshop.model) / 10
+    + workshop.rubric.length * 0.4);
+  return { ...workshop, minutes, duration: minutes + " 分钟" };
+});
