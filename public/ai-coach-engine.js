@@ -767,7 +767,7 @@ export function diagnoseLearning(state = {}, now = Date.now()) {
   }
   const countedWords = new Set();
   for (const [key, r] of Object.entries(review)) {
-    if (!r || typeof r !== "object") continue;
+    if (!r || typeof r !== "object" || r.wordbookOnly) continue;
     if (!r.due || Date.parse(r.due) <= now) due++;
     const word = vocabularyKeys.get(key);
     if (word) {

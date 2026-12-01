@@ -1,4 +1,5 @@
 const paths = {
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   compass: '<circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-3 6-6 3 3-6z"/>',
   shield: '<path d="M12 2 3.5 5v6c0 5.6 4.2 9 8.5 11 4.3-2 8.5-5.4 8.5-11V5z"/><path d="m8 12 3 3 5-6"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
@@ -26,6 +27,7 @@ const paths = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
   flag: '<path d="M5 21V4c5-3 9 3 15 0v11c-5 3-9-3-15 0"/>',
+  star: '<path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z"/>',
   spark:
     '<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
   leaf: '<path d="M5 18C1 9 12 3 21 3c0 9-3 18-12 16m-5 2 12-12"/>',

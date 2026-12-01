@@ -628,7 +628,7 @@ export function saveReview(key, patch) {
 export function listDueReviews(now = Date.now()) {
   const stamp = +new Date(now);
   return Object.entries(getState().review)
-    .filter(([, v]) => !v.due || +new Date(v.due) <= stamp)
+    .filter(([, v]) => !v.wordbookOnly && (!v.due || +new Date(v.due) <= stamp))
     .map(([key, v]) => ({ ...v, key }))
     .sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
 }

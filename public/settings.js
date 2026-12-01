@@ -4,6 +4,7 @@ import { esc, icon } from "./icons.js";
 import { getAppearance, setAppearance } from "./theme.js";
 import { renderAppearancePicker, bindAppearancePicker } from "./appearance-picker.js";
 import { mountSettingsNav } from "./settings-nav.js";
+import { downloadStudyBackup } from "./vocab-export.js";
 import { guestEmailGuide, mountNotifications } from "./settings-notifications.js";
 import { chatGPTLoginLink, mountAccountSettings } from "./account-switcher.js";
 import {
@@ -124,6 +125,15 @@ function appearanceCard() {
   </section>`;
 }
 
+function mountStudyBackup(container) {
+  container.insertAdjacentHTML("afterbegin", `<section class="panel panelBody studyBackup" aria-labelledby="study-backup-title">
+    <div class="studyBackupText"><span class="studyBackupIcon">${icon("layers", 23)}</span><div>
+      <h2 class="cardTitle" id="study-backup-title">学习数据导出</h2>
+      <p>保存当前学习档案、练习记录、收藏与笔记、专注时段和草稿。</p></div></div>
+    <button class="btn green" type="button" data-study-backup>${icon("download", 16)} 导出我的学习记录 (JSON)</button></section>`);
+  container.querySelector("[data-study-backup]").onclick = () => downloadStudyBackup(getState());
+}
+
 function bindAppearance(card) {
   const unbindPicker = bindAppearancePicker(card);
   function refresh() {
@@ -153,6 +163,7 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
   const loginPrompt = '<p class="pageNote">登录站内账号后即可使用这项云端服务。</p><a class="btn green" href="#/settings/accounts">登录 / 注册</a>';
   if (section === "accounts") {
     container.innerHTML = '<div data-account-settings></div>';
+    mountStudyBackup(container);
     return mountAccountSettings(container.querySelector("[data-account-settings]"));
   }
   if (section === "notifications") {
@@ -197,6 +208,7 @@ export function mountSettings(main, { section } = {}, container = mountSettingsN
     '></label></div><small class="pageNote" id="minutesHelp">用来安排当天的练习和复习，可随时调整。</small><button class="btn green">保存学习目标</button><output class="formStatus" aria-live="polite"></output></form><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h2 class="cardTitle">账号与访问</h2><p class="pageNote">用站内账号登录后，练习进度会同步到云端。可在右上角添加或切换账号。</p><div class="inlineBtns"><a class="btn" href="#/settings/accounts">管理站内账号</a>' + chatGPTLoginLink() + '</div></section><section class="panel panelBody"><h2 class="cardTitle">' +
     icon("spark", 17) +
     ' AI 教练</h2><p class="pageNote">基础课程随时可练。需要个性化反馈时，选择服务商并添加个人密钥。</p><div id="aiForm"></div></section></div>';
+  if (!section) mountStudyBackup(container);
   const unbindAppearance = bindAppearance(container.querySelector(".appearanceCard"));
   if (["appearance", "learning", "ai"].includes(section)) {
     container.querySelector(".appearanceCard").hidden = section !== "appearance";

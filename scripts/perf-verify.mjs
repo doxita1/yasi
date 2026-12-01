@@ -60,6 +60,8 @@ export async function serveBuiltApp(dist, { examDate, account = { id: "perf-admi
   sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run(account.id, "review.core:evidence",
     JSON.stringify({word: "evidence", meaning: "证据", blockId: "vocab", due: "2020-01-01T00:00:00Z",
       corePractice: {open: ["audio"], total: 1, misses: 1}}));
+  sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run(account.id, "review.w-adapt",
+    JSON.stringify({ wordbookOnly: true, bookmarked: true, note: "adapt to change" }));
   for (const skill of ["listening", "reading"]) {
     const [key, submission] = objectiveSubmission(skill, index => index % 4 !== 0);
     sql.prepare("INSERT INTO progress(owner,k,value) VALUES(?,?,?)").run(account.id, "attempt." + key, JSON.stringify(submission));
@@ -288,6 +290,12 @@ async function benchmark(browser, dist, verify) {
       ...(verify ? [["report", "[data-milestone-shelf] [data-milestone]"]] : []),
       ["words", ".cw-feature h2"],
       ...(verify ? [
+        ["words/starred/flashcards", "[data-fc-term]"],
+        ["words/starred/train", ".cw-question"],
+        ["words", ".cw-feature h2", true],
+        ["words/starred", ".cw-word-entry"],
+        ["words/card/w-adapt", ".word-relation-chip"],
+        ["words", ".cw-feature h2", true],
         ["words/exam-reading-01/flashcards", "[data-fc-term]"],
         ["pastpapers/cam14-a/3/reading/word/w-investigate", "[data-re-passage-text]"],
         ["words", ".cw-feature h2", true],

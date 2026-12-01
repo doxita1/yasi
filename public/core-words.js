@@ -27,6 +27,11 @@ import { esc, icon } from "./icons.js";
 import { catalogueTiers, selectCatalogueWords } from "./core-word-catalog.js";
 import { isDifficultWord, loadExamWordIndex, wordPartOfSpeech } from "./exam-vocab-lookup.js";
 import { flashcardPracticeRoute, wordStudyRoute as routeFor } from "./word-study-links.js";
+import { getWordPersonal, saveWordPersonal, starredWords } from "./wordbook.js";
+import { starButton, updateStarButton, noteField } from "./wordbook-controls.js";
+import { resolveFlashcard } from "./flashcard-engine.js";
+import { renderWordRelations } from "./word-relations.js";
+import { wordExportRow, downloadVocabularyCsv } from "./vocab-export.js";
 
 const title = "四级夯基 → 雅思核心词汇";
 const topicKinds = ["四级夯基", "词头", "学术搭配", "场景表达", "真题高频", "题目疑难"];
@@ -55,10 +60,18 @@ const bankSummary = () =>
 const day = 86400000;
 const routeLink = (route, text, cls = "btn") =>
   '<a class="' + cls + '" href="#/' + esc(route) + '">' + esc(text) + "</a>";
-const records = () =>
-  Object.entries(getState().attempts || {})
-    .filter(([, a]) => a.coreWordRun)
+function unfinishedRuns() {
+  const { attempts, review } = getState();
+  let starred;
+  return Object.entries(attempts || {})
+    .filter(([, a]) => {
+      if (!a.coreWordRun || a.completed) return false;
+      if (a.scope !== "starred") return true;
+      starred ??= new Set(wordScopeIds("starred", undefined, review));
+      return a.ids.every(id => starred.has(id));
+    })
     .sort((a, b) => String(b[1].updatedAt).localeCompare(a[1].updatedAt));
+}
 const pageHead = (over, name, sub) =>
   '<header class="pageHead"><div><span class="eyebrow">' +
   esc(over) +
@@ -77,6 +90,9 @@ const button = (action, label, cls = "btn") =>
   "</button>";
 const getReview = () => getState().review || {};
 const badge = (label, variant = "") => `<span class="cw-badge ${variant}">${esc(label)}</span>`;
+const exportButton = (scope, label = "导出 Anki / CSV") =>
+  `<button type="button" class="btn" data-word-export="${scope}">${icon("download", 15)} ${label}</button>`;
+const emptyWordbook = "还没有收藏词。在词库或闪卡中点「收藏」，就能在这里一起复习。";
 
 function sourceLinks(entry) {
   if (!entry?.refs.length) return "";
@@ -85,7 +101,8 @@ function sourceLinks(entry) {
       routeLink(route, label + " →", "cw-source-link")).join("") + "</div>";
 }
 
-function catalogueEntry(w, entry) {
+function catalogueEntry(w, entry, review, showNote) {
+  const personal = getWordPersonal(w, review);
   const badges = [];
   if (entry) {
     badges.push(badge(`真题 ${entry.examCount} 次`, entry.examCount ? "cw-badge-green" : ""));
@@ -100,9 +117,11 @@ function catalogueEntry(w, entry) {
   }
   return `<article class="cw-entry cw-word-entry" data-word-id="${esc(w.id)}">
     <header><strong lang="en">${esc(w.term)}</strong> <i class="cw-pos">${esc(wordPartOfSpeech(w))}</i>
-      <p class="cw-definition">${esc(w.gloss)}</p><small>${esc(findTopic(w.topic).title)}</small></header>
+      <p class="cw-definition">${esc(w.gloss)}</p><small>${esc(findTopic(w.topic)?.title || w.sourceTitle)}</small>
+      ${showNote && personal.note ? `<p class="cw-saved-note">${icon("pen", 13)} ${esc(personal.note)}</p>` : ""}</header>
     <section class="cw-word-context"><div class="cw-badges">${badges.join("")}</div>${sourceLinks(entry)}</section>
-    ${routeLink("words/card/" + w.id, "练这个词", "miniAction cw-practise")}</article>`;
+    <div class="cw-entry-actions">${starButton(w, personal.bookmarked)}
+      ${routeLink(w.sourceRoute || "words/card/" + w.id, w.sourceRoute ? "回到原题" : "练这个词", "miniAction cw-practise")}</div></article>`;
 }
 
 function evidenceMarkup(entry) {
@@ -115,14 +134,12 @@ function routeName(scope) {
   if (scope.startsWith("paper:")) return "本卷重点词专项训练";
   return (
     findTopic(scope)?.title ||
-    { errors: "单词错题重练", due: "到期词复习" }[scope] ||
+    { errors: "单词错题重练", due: "到期词复习", starred: "我的收藏词" }[scope] ||
     byId.get(scope)?.term ||
     title
   );
 }
 function suggestedScope() {
-  const last = records().find(([, a]) => !a.completed);
-  if (last) return last[1].scope;
   const review = getReview();
   for (const kind of ["四级夯基", "词头", "真题高频", "题目疑难"]) {
     const next = topics.find((t) => t.kind === kind &&
@@ -190,14 +207,14 @@ export function mountCoreWords(
     else location.hash = "#/" + route;
   };
   if (unit === "start") {
-    const paused = records().find(([, attempt]) => !attempt.completed)?.[1];
+    const paused = unfinishedRuns()[0]?.[1];
     const scope = paused?.scope || suggestedScope();
     navigate(view === "flashcards" ? routeFor(scope, "flashcards")
       : paused?.flashcardPractice ? flashcardPracticeRoute(scope, paused.ids) : routeFor(scope));
     return () => {};
   }
   const pageSize = unit === "all" ? 60 : 24;
-  let catalogueWords = [], renderedWords = 0, searchTimer;
+  let catalogueWords = [], visibleTopicIds = new Set(), renderedWords = 0, searchTimer;
   let active = true,
     audio = null,
     audioTicket = 0,
@@ -223,7 +240,7 @@ export function mountCoreWords(
     unit === "paper" ||
     (unit === "card" && byId.has(view)) ||
     (view === "train" &&
-      (!!findTopic(unit) || ["errors", "due"].includes(unit)));
+      (!!findTopic(unit) || ["errors", "due", "starred"].includes(unit)));
   let attemptKey,
     run,
     working = false;
@@ -233,7 +250,7 @@ export function mountCoreWords(
     indexRequest ??= loadExamWordIndex().then(index => {
       examIndex = index;
       if (!active) return;
-      if (unit === "all") {
+      if ((unit === "all" || unit === "starred") && !training) {
         if (!index) {
           wordSort = "default";
           q("[data-word-sort]").value = wordSort;
@@ -269,10 +286,14 @@ export function mountCoreWords(
     let ids;
     if (handoff) {
       // Ratings can clear the due/error queue before the learner starts this quiz.
-      const source = ["due", "errors"].includes(scope) ? null : new Set(wordScopeIds(scope, examIndex));
+      const source = ["due", "errors"].includes(scope) ? null : new Set(wordScopeIds(scope, examIndex, review));
       ids = [...new Set(handoff)].filter(id => byId.has(id) && (!source || source.has(id)));
     } else ids = selectWords(scope, review, 3, examIndex);
-    const questions = sequence(handoff ? "train" : scope, ids, review);
+    // Personal listening and spelling cards outside the published bank can still
+    // be recalled from their own cue. Only published words have recorded audio
+    // and a book of validated meaning distractors.
+    const questions = sequence(handoff ? "train" : scope, ids, review)
+      .filter(step => byId.has(step.id) || step.mode === "recall");
     if (!questions.length) {
       run = null;
       return;
@@ -298,9 +319,8 @@ export function mountCoreWords(
     persist({});
   }
   function home() {
-    const recordsHere = records(),
-      review = getReview(),
-      paused = recordsHere.find(([, a]) => !a.completed),
+    const review = getReview(),
+      paused = unfinishedRuns()[0],
       due = selectWords("due", review, bank.length).length,
       errors = selectWords("errors", review, bank.length).length;
     const next = paused ? paused[1].scope : suggestedScope();
@@ -331,9 +351,14 @@ export function mountCoreWords(
       icon("clock", 19) +
       "<b>到期复习</b><small>今天到期 " +
       due +
-      ' 词</small></a></div></div><section class="panel panelBody cw-topics"><div class="sectionRow"><h2 class="cardTitle">按话题练词</h2>' +
+      ' 词</small></a><section class="panel panelBody cw-starred-shortcut"><h3>' +
+      routeLink("words/starred", "我的收藏词 (" + starredWords(review).length + " 词)", "cw-starred-title") +
+      '</h3><div class="cw-wordbook-actions">' + routeLink("words/starred/flashcards", "刷收藏词闪卡", "miniAction") +
+      exportButton("starred", "导出收藏 CSV") + '</div></section></div></div>' +
+      '<section class="panel panelBody cw-topics"><div class="sectionRow"><h2 class="cardTitle">按话题练词</h2><div class="cw-wordbook-actions">' +
+      exportButton("topics") +
       routeLink("words/all", "查找全部词条", "miniAction") +
-      '</div><div class="cw-filters"><div class="cw-tabs" role="group" aria-label="词书分类">' +
+      '</div></div><div class="cw-filters"><div class="cw-tabs" role="group" aria-label="词书分类">' +
       ["全部", ...topicKinds]
         .map(
           (t) =>
@@ -361,6 +386,7 @@ export function mountCoreWords(
     let count = 0;
     let foundation = "";
     const ielts = [];
+    visibleTopicIds = new Set();
     const sortAcrossCategories = catalogueTab === "全部" && bookSort !== "default";
     const combined = [];
     const bySize = (a, b) => bookSort === "smallest" ? a.size - b.size : b.size - a.size;
@@ -377,6 +403,7 @@ export function mountCoreWords(
         const note = examBookNote(t, words);
         const topicMatch = [t.id, t.title, kind, t.focus, ...(note || [])].some((s) => s.toLowerCase().includes(needle));
         if (!topicMatch && !matches.length) continue;
+        for (const word of topicMatch ? words : matches) visibleTopicIds.add(word.id);
         for (const id of t.words) visibleWords.add(id);
         const preview = (matches.length ? matches : words)
           .slice(0, 3)
@@ -436,7 +463,8 @@ export function mountCoreWords(
           : r.lastDictation || r.category || "课程复习记录",
       ) +
       "</p>" +
-      routeLink("words/card/" + w.id, "单独重练", "miniAction") +
+      '<div class="cw-entry-actions">' + starButton(w, getWordPersonal(w).bookmarked) +
+      routeLink("words/card/" + w.id, "单独重练", "miniAction") + "</div>" +
       "</article>"
     );
   }
@@ -445,7 +473,7 @@ export function mountCoreWords(
     const page = catalogueWords.slice(renderedWords, renderedWords + count);
     const cards = page.map(w => unit === "errors"
       ? errorEntry(w, wordStatus(w, review))
-      : catalogueEntry(w, examIndex?.words[w.id])).join("");
+      : catalogueEntry(w, examIndex?.words[w.id], review, unit === "starred")).join("");
     renderedWords += page.length;
     const remaining = catalogueWords.length - renderedWords;
     q("[data-cw=more]")?.remove();
@@ -453,16 +481,20 @@ export function mountCoreWords(
       ? button("more", unit === "errors" ? "再显示 24 条" : `加载更多词条（剩余 ${remaining} 词）`)
       : ""));
   }
-  function catalogue(count = pageSize) {
-    clearTimeout(searchTimer);
-    const errors = unit === "errors", review = getReview();
-    let eligible = selectCatalogueWords({ query, tier: wordTier, sort: wordSort, index: examIndex });
-    if (errors) {
-      eligible = eligible.filter(w => {
+  function filteredCatalogue(review) {
+    const eligible = selectCatalogueWords({ query, tier: wordTier, sort: wordSort, index: examIndex,
+      source: unit === "starred" ? starredWords(review) : bank });
+    if (unit === "errors")
+      return eligible.filter(w => {
         const s = wordStatus(w, review);
         return errorFilter === "past" ? s.ever && !s.open.length : s.open.length;
       });
-    } else {
+    return eligible;
+  }
+  function catalogue(count = pageSize) {
+    clearTimeout(searchTimer);
+    const errors = unit === "errors", review = getReview(), eligible = filteredCatalogue(review);
+    if (!errors) {
       for (const item of container.querySelectorAll("[data-word-tier]")) {
         const selected = item.dataset.wordTier === wordTier;
         item.classList.toggle("active", selected);
@@ -485,7 +517,7 @@ export function mountCoreWords(
               ? errorFilter === "open"
                 ? "目前没有待订正的单词。答错后，这里会保留错因与复习入口。"
                 : "目前没有已订正的历史错词。"
-              : "试试另一组中文或英文关键词。",
+              : unit === "starred" && !starredWords(review).length ? emptyWordbook : "试试另一组中文或英文关键词。",
           ) +
           "</p>");
     appendWords(count);
@@ -495,16 +527,18 @@ export function mountCoreWords(
     container.innerHTML =
       pageHead(
         "WORD BANK",
-        errors ? "单词错题本" : "词库检索",
+        errors ? "单词错题本" : unit === "starred" ? "我的收藏词" : "词库检索",
         errors
           ? "这里汇总词汇训练、听写和课程里可识别的词汇错误。"
-          : bankSummary(),
+          : unit === "starred" ? "回顾收藏的词条和自己的笔记。" : bankSummary(),
       ) +
       '<div class="cw-bar">' +
       routeLink("words", "← 核心词汇", "miniAction") +
       (errors
         ? routeLink("words/errors/train", "开始重练待订正词", "btn green") + routeLink("words/errors/flashcards", "用闪卡复习错词")
-        : "") +
+        : unit === "starred" ? routeLink("words/starred/flashcards", "刷收藏词闪卡", "btn green") +
+          routeLink("words/starred/train", "练习收藏词") : "") +
+      exportButton("catalogue") +
       '</div><section class="panel panelBody' + (errors ? "" : " cw-catalogue") + '">' +
       (errors
         ? '<div class="cw-tabs">' +
@@ -534,7 +568,7 @@ export function mountCoreWords(
     if (!errors) requestIndex();
   }
   function applicationLinks() {
-    const links = wordApplications(run.ids, examIndex, paperKey);
+    const links = wordApplications(run.ids.filter(id => byId.has(id)), examIndex, paperKey);
     if (!links.length) return '<p class="pageNote">本组词暂未收录对应的题目出处。</p>';
     return '<h3>趁热打铁 · 在真实题目中检验刚背的词</h3><div class="cw-application-list">' +
       links.map(({route, label, terms, direct}) => '<a href="#/' + esc(route) + '"><b>' + esc(label) +
@@ -549,6 +583,7 @@ export function mountCoreWords(
           unit === "paper" ? examIndex ? "没有找到这份试卷的重点词。" : "词表暂时无法读取，请重试。"
             : scope === "due"
             ? "当前没有到期词条。新练的词会按实际作答时间加入复习。"
+            : scope === "starred" ? emptyWordbook
             : "目前没有待订正的词条。",
         ) + (unit === "paper" && !examIndex ? button("retry-paper", "重新载入词表") : "") +
         routeLink("words", "选择一个话题", "btn green");
@@ -581,7 +616,7 @@ export function mountCoreWords(
         "</div>" +
         run.ids
           .map((id) => {
-            const w = byId.get(id);
+            const w = resolveFlashcard(id, getReview());
             return "<p><b>" + esc(w.term) + "</b>　" + esc(w.gloss) + "</p>" + wordEvidence(w);
           })
           .join("") +
@@ -594,7 +629,7 @@ export function mountCoreWords(
       return;
     }
     const step = run.questions[run.index],
-      w = byId.get(step.id),
+      w = resolveFlashcard(step.id, getReview()),
       a = run.answers[run.index],
       m = step.mode;
     let field = "";
@@ -683,16 +718,23 @@ export function mountCoreWords(
           run.index === run.questions.length - 1 ? "看本组结果" : "下一题 →",
           "btn green",
         ) +
-        button("listen", "▶ 听发音") +
+        (byId.has(w.id) ? button("listen", "▶ 听发音") : "") +
         button("coach", "AI 讲解这个词", "miniAction") +
         '</div><p class="cw-ai" data-coach aria-live="polite"></p></section>'
       : "";
+    const personal = getWordPersonal(w);
+    const revealed = m === "meaning" || a;
+    const references = noteField(w, personal.note) + renderWordRelations(w);
+    const tools = '<section class="cw-word-tools">' + starButton(
+      revealed ? w : { id: w.id, term: "当前词" }, personal.bookmarked,
+    ) + (revealed ? references : "<details><summary>查看助记笔记与关联词</summary>" + references + "</details>") + "</section>";
     container.innerHTML =
       '<div class="cw-bar">' +
       backToPaper() +
       routeLink("words", "← 核心词汇", "miniAction") +
       routeLink(routeFor(scope, "flashcards"), "沉浸闪卡", "miniAction") +
       routeLink("words/errors", "单词错题本", "miniAction") +
+      (findTopic(scope) || unit === "paper" ? exportButton("topic") : "") +
       "</div>" +
       pageHead(
         "WORD PRACTICE",
@@ -707,12 +749,13 @@ export function mountCoreWords(
       '<section class="panel panelBody cw-question">' +
       field +
       feedback +
+      tools +
       '<p data-notice role="status" class="pageNote"></p></section>';
   }
   function submit(answer) {
     if (working || run.answers[run.index]) return;
     const { id, mode } = run.questions[run.index],
-      w = byId.get(id);
+      w = resolveFlashcard(id, getReview());
     if (mode === "audio" && !run.plays) {
       q("[data-notice]").textContent = "请先播放这道题的录音。";
       return;
@@ -766,7 +809,7 @@ export function mountCoreWords(
           streak,
           skills: { ...c.skills, [mode]: { right, at } },
         },
-        ...(!right
+        ...(!right && byId.has(id)
           ? {
               labRoute: "words/card/" + id,
               labQuestion: null,
@@ -813,7 +856,7 @@ export function mountCoreWords(
     const feedback = q("[data-coach]"),
       a = run.answers[run.index];
     if (!feedback || !a) return;
-    const w = byId.get(a.id);
+    const w = resolveFlashcard(a.id, getReview());
     b.disabled = true;
     feedback.textContent = "正在获取讲解…";
     try {
@@ -846,9 +889,57 @@ export function mountCoreWords(
       b.disabled = false;
     }
   }
+  function exportWords(kind) {
+    const review = getReview();
+    let words, name;
+    if (kind === "catalogue") {
+      words = filteredCatalogue(review);
+      name = unit === "starred" ? "我的收藏词" : "词库检索";
+    } else if (kind === "starred") {
+      words = starredWords(review);
+      name = "我的收藏词";
+    } else if (kind === "topics") {
+      words = [...visibleTopicIds].map(id => byId.get(id));
+      name = catalogueTab === "全部" ? "雅思词库" : catalogueTab;
+    } else {
+      words = wordScopeIds(scope, examIndex).map(id => byId.get(id));
+      name = unit === "paper" ? paperLabel(paperKey) : routeName(scope);
+    }
+    const rows = words.map(w => wordExportRow(
+      { ...w, pos: wordPartOfSpeech(w) }, getWordPersonal(w, review).note,
+      kind === "topic" ? name : findTopic(w.topic)?.title || w.sourceTitle,
+    ));
+    downloadVocabularyCsv(rows, name);
+  }
+  function saveNote(input) {
+    if (!input?.matches("[data-word-note]") || input.value === input.defaultValue) return;
+    const word = resolveFlashcard(input.dataset.wordNote, getReview());
+    if (word) {
+      saveWordPersonal(word, { note: input.value });
+      input.defaultValue = input.value;
+    }
+  }
+  function blur(e) { saveNote(e.target); }
+  function keydown(e) {
+    if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-word-note]")) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  }
   function click(e) {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.wordExport) {
+      exportWords(b.dataset.wordExport);
+      return;
+    }
+    if (b.dataset.wordStar) {
+      const word = resolveFlashcard(b.dataset.wordStar, getReview());
+      const { bookmarked } = saveWordPersonal(word, { bookmarked: !getWordPersonal(word).bookmarked });
+      if (unit === "starred" && !training) catalogue(Math.max(pageSize, renderedWords));
+      else updateStarButton(b, bookmarked);
+      return;
+    }
     if (b.dataset.category) {
       catalogueTab = b.dataset.category;
       showTopics();
@@ -941,8 +1032,10 @@ export function mountCoreWords(
   container.addEventListener("change", change);
   container.addEventListener("click", click);
   container.addEventListener("submit", form);
+  container.addEventListener("focusout", blur);
+  container.addEventListener("keydown", keydown);
   function enterTraining() {
-    const item = records().find(([, r]) => r.scope === scope && !r.completed &&
+    const item = unfinishedRuns().find(([, r]) => r.scope === scope &&
       (handoff ? r.labRoute === practiceRoute : !r.flashcardPractice));
     if (item) [attemptKey, run] = item;
     else start();
@@ -957,9 +1050,10 @@ export function mountCoreWords(
     void enterPaperPractice();
   } else if (training) {
     enterTraining();
-  } else if (["errors", "all"].includes(unit)) openCatalogue();
+  } else if (["errors", "all", "starred"].includes(unit)) openCatalogue();
   else home();
   return () => {
+    if (container.contains(document.activeElement)) saveNote(document.activeElement);
     active = false;
     clearTimeout(searchTimer);
     stop();
@@ -967,5 +1061,7 @@ export function mountCoreWords(
     container.removeEventListener("change", change);
     container.removeEventListener("click", click);
     container.removeEventListener("submit", form);
+    container.removeEventListener("focusout", blur);
+    container.removeEventListener("keydown", keydown);
   };
 }

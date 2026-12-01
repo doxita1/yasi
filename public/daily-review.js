@@ -209,7 +209,7 @@ export function mountQuickReview(container, { minutes } = {}) {
       setup(due);
       return;
     }
-    if (!Object.keys(getState().review || {}).length) {
+    if (!Object.values(getState().review || {}).some(row => !row.wordbookOnly)) {
       setup(starterCards(currentStudyDay(), cap));
       return;
     }

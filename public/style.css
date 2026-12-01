@@ -1424,6 +1424,20 @@ summary:focus-visible {
   gap: 20px;
   margin-bottom: 18px;
 }
+.studyBackup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.studyBackupText { display: flex; align-items: center; gap: 13px; }
+.studyBackupIcon {
+  display: grid; place-items: center; flex: 0 0 43px; height: 43px;
+  color: var(--green); background: var(--green-soft); border-radius: 10px;
+}
+.studyBackupText p { margin: 4px 0 0; color: var(--muted); font-size: .8125rem; }
 .appearancePicker {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(190px, 1fr);

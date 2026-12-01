@@ -7,6 +7,9 @@ import {
 import { getState, saveAttempt } from "./sync.js";
 import { esc, icon } from "./icons.js";
 import { flashcardPracticeRoute } from "./word-study-links.js";
+import { renderWordRelations } from "./word-relations.js";
+import { getWordPersonal, saveWordPersonal } from "./wordbook.js";
+import { noteField, starButton, updateStarButton } from "./wordbook-controls.js";
 
 const ratings = [
   ["again", "忘记"], ["hard", "模糊"], ["good", "认识"], ["easy", "熟练"],
@@ -157,14 +160,16 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
       <progress aria-label="本轮进度" value="${done}" max="${summary.total}"></progress></div>`;
   }
 
-  function faceLabel(isBack, order, total, revisiting) {
+  function faceLabel(word, bookmarked, isBack, order, total, revisiting) {
     return `<div class="fc-face-meta"><span class="fc-side">${icon(isBack ? "book" : "stack", 16)}
       ${isBack ? "背面 · 释义与用法" : revisiting ? "正面 · 再次回忆" : "正面 · 主动回忆"}</span>
-      <span class="fc-index" aria-label="第 ${order} 张，共 ${total} 张"><b>${number(order)}</b><i>/</i>${number(total)}</span></div>`;
+      <div class="fc-face-tools">${starButton(!isBack && word.blindDictation ? { id: word.id, term: "当前听写词" } : word, bookmarked, true)}
+      <span class="fc-index" aria-label="第 ${order} 张，共 ${total} 张"><b>${number(order)}</b><i>/</i>${number(total)}</span></div></div>`;
   }
 
   function card(word, summary) {
     const isBack = session.flipped;
+    const personal = getWordPersonal(word);
     const hint = maskedSentence(word);
     const topic = findTopic(word.topic);
     const tags = word.notebookWord ? '<span class="fc-word-tag">错题本</span>' :
@@ -181,6 +186,8 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
         ${cue ? `<div class="fc-usage"><h3>${word.collocation ? "常用搭配" : cue === topic?.title ? "使用场景" : "用法提示"}</h3>
           <p ${word.collocation || word.definition === cue ? 'lang="en"' : ""}>${esc(cue)}</p></div>` : ""}</div>
         <div data-fc-sources>${sourceLinks(word, examIndex, paper)}</div>
+        ${renderWordRelations(word.pronunciation || word)}
+        ${noteField(word, personal.note)}
         <div class="fc-back-footer">${flippedButton(true)}</div>`;
     } else if (word.blindDictation) {
       body = `<div class="fc-recall"><div class="fc-tags">${tags}</div>
@@ -197,7 +204,7 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
     }
     return `<article tabindex="-1" aria-label="${!isBack && word.blindDictation ? "听写词" : esc(word.term)}${isBack ? "背面" : "正面"}" data-fc-card
       data-face="${isBack ? "back" : "front"}" data-word-id="${esc(word.id)}" class="fc-card">
-      ${faceLabel(isBack, session.ids.indexOf(word.id) + 1, summary.total, session.presentations[word.id])}${body}</article>`;
+      ${faceLabel(word, personal.bookmarked, isBack, session.ids.indexOf(word.id) + 1, summary.total, session.presentations[word.id])}${body}</article>`;
   }
 
   function ratingControls(word) {
@@ -254,8 +261,11 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
       stage.innerHTML = summaryView(summary);
       if (focus) stage.firstElementChild.focus({ preventScroll: true });
     } else {
-      const message = scope === "due" ? "当前没有到期词" : scope === "errors" ? "当前没有待订正的单词" : "当前词表没有可学习的词";
-      stage.innerHTML = `<div class="fc-empty">${icon("book", 28)}<h2>${message}</h2><a class="btn" href="#/words">返回词库选一本词书</a></div>`;
+      const message = scope === "due" ? "当前没有到期词" : scope === "errors" ? "当前没有待订正的单词" :
+        scope === "starred" ? "还没有收藏词" : "当前词表没有可学习的词";
+      stage.innerHTML = `<div class="fc-empty">${icon(scope === "starred" ? "star" : "book", 28)}<h2>${message}</h2>
+        ${scope === "starred" ? '<p>在词条或闪卡上点「收藏」，就能在这里一起复习。</p><a class="btn" href="#/words/all">去词库选词</a>' :
+          '<a class="btn" href="#/words">返回词库选一本词书</a>'}</div>`;
     }
   }
 
@@ -282,6 +292,13 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
     }
     const word = current();
     if (!word) return;
+    if (name === "star") {
+      const bookmarked = !getWordPersonal(word).bookmarked;
+      saveWordPersonal(word, { bookmarked });
+      updateStarButton(stage.querySelector("[data-word-star]"), bookmarked);
+      live.textContent = bookmarked ? "已加入我的收藏词" : "已移出我的收藏词";
+      return;
+    }
     if (name === "audio") { void play(); return; }
     if (name === "flip") {
       session = flipCard(session);
@@ -306,20 +323,38 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
   }
 
   function click(event) {
+    if (event.target.closest(".word-note")) return;
     const control = event.target.closest("button, a");
     if (control) {
-      if (control.dataset.fc || control.dataset.fcRating) action(control.dataset.fc || control.dataset.fcRating);
+      if (control.hasAttribute("data-word-star")) action("star");
+      else if (control.dataset.fc || control.dataset.fcRating) action(control.dataset.fc || control.dataset.fcRating);
       return;
     }
     if (event.target.closest("[data-fc-card]") && !window.getSelection()?.toString()) action("flip");
   }
+  function saveNote(field) {
+    if (!field?.matches("[data-word-note]") || field.value === field.defaultValue) return;
+    const word = current();
+    if (!word || field.dataset.wordNote !== word.id) return;
+    saveWordPersonal(word, { note: field.value });
+    field.defaultValue = field.value;
+    live.textContent = "助记笔记已保存";
+  }
+  function blur(event) { saveNote(event.target); }
   function keydown(event) {
+    if (event.target.matches?.("[data-word-note]") && studio.contains(event.target) &&
+        event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      event.target.blur();
+      stage.querySelector("[data-fc-card]")?.focus({ preventScroll: true });
+      return;
+    }
     if (!current() || event.isComposing || event.defaultPrevented || event.repeat ||
         event.ctrlKey || event.metaKey || event.altKey ||
         event.target.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false])") ||
         document.querySelector("dialog[open], #study-help-panel:not([hidden])")) return;
     const key = event.key.toLowerCase();
-    if (event.shiftKey && key !== "r" && key !== "h") return;
+    if (event.shiftKey && !["r", "h", "s"].includes(key)) return;
     let name;
     if (key === " " || key === "enter") {
       // Native controls must remain activatable when tabbing through the card.
@@ -327,16 +362,20 @@ export function mountFlashcardStudio(container, { scope, title, practiceHref, ex
       name = "flip";
     } else if (key === "h" && !session.flipped) name = "hint";
     else if (key === "r") name = "audio";
+    else if (key === "s") name = "star";
     else if (session.flipped && /^[1-4]$/.test(key)) name = ratings[Number(key) - 1][0];
     if (name) { event.preventDefault(); action(name); }
   }
   begin(selectBatch());
   studio.addEventListener("click", click);
+  studio.addEventListener("focusout", blur);
   document.addEventListener("keydown", keydown);
   return () => {
+    if (studio.contains(document.activeElement)) saveNote(document.activeElement);
     active = false;
     stopAudio();
     studio.removeEventListener("click", click);
+    studio.removeEventListener("focusout", blur);
     document.removeEventListener("keydown", keydown);
   };
 }

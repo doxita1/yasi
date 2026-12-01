@@ -260,7 +260,14 @@ export function checkAnswer(word, mode, answer, plays) {
             : result.type,
   };
 }
-export function wordScopeIds(scope, examIndex) {
+export function wordScopeIds(scope, examIndex, review = {}) {
+  if (scope === "starred") {
+    return Object.entries(review).flatMap(([key, row]) => {
+      if (row?.bookmarked !== true) return [];
+      if (byId.has(key) || row.blindDictation && row.word) return [key];
+      return row.word || row.term || row.problem?.prompt || row.labTitle ? ["mistake-word:" + key] : [];
+    });
+  }
   if (scope.startsWith("paper:")) {
     const paperWords = examIndex?.paperWords?.[scope.slice("paper:".length)];
     return Array.isArray(paperWords) ? paperWords.filter(id => byId.has(id)) : [];
@@ -286,9 +293,14 @@ export function selectWords(scope, review, limit = 3, examIndex) {
       )
       .map((w) => w.id);
   } else {
-    ids = [...wordScopeIds(scope, examIndex)].sort((a, b) => {
-      const x = wordStatus(byId.get(a), review),
-        y = wordStatus(byId.get(b), review);
+    const status = id => {
+      const word = byId.get(id);
+      if (word) return wordStatus(word, review);
+      const core = review[id.replace(/^mistake-word:/, "")]?.corePractice;
+      return { core, attempted: core?.total || 0 };
+    };
+    ids = [...wordScopeIds(scope, examIndex, review)].sort((a, b) => {
+      const x = status(a), y = status(b);
       return (
         x.attempted - y.attempted ||
         String(x.core?.at || "").localeCompare(y.core?.at || "")

@@ -2,10 +2,27 @@ import { esc, icon } from "./icons.js";
 import { collectMistakes, filterMistakes, mistakeCategories, mistakeStatuses } from "./mistake-data.js";
 import { reviewStarterActions } from "./review-notebook.js";
 import { getState } from "./sync.js";
+import { findTopic, findWordByTerm } from "./core-word-bank.js";
+import { getWordPersonal } from "./wordbook.js";
+import { downloadVocabularyCsv } from "./vocab-export.js";
 
 const symbols = { vocab: "words", reading: "book", listening: "headphones", grammar: "pen", exam: "flag" };
 const label = category => mistakeCategories[category] || "专项练习";
 const pageSize = 24;
+
+function mistakeExportRow(item, review) {
+  const word = item.category === "vocab" && findWordByTerm(item.title);
+  const personalNote = word ? getWordPersonal(word, review).note : "";
+  const notes = [personalNote, item.note, item.wrong && "我的答案：" + item.wrong, item.reason && "错因：" + item.reason];
+  const topic = item.source !== item.title && item.source || (word && findTopic(word.topic)?.title);
+  return {
+    Word: item.category === "vocab" ? item.title : item.prompt || item.title,
+    PartOfSpeech: word?.pos,
+    Meaning: [...new Set([item.answer, item.meaning || word?.gloss].filter(Boolean))].join("\n"),
+    Example: item.example || word?.example, Collocation: word?.collocation,
+    Note: [...new Set(notes.filter(Boolean))].join("\n"), Topic: topic || label(item.category),
+  };
+}
 
 function entry(item) {
   const detail = (name, value) => value ? `<div><dt>${name}</dt><dd>${esc(value)}</dd></div>` : "";
@@ -31,7 +48,8 @@ export function mountMistakeNotebook(container) {
   container.innerHTML = `<div class="mistakeNotebook">
     <header class="pageHead mistakeHead"><div><span class="eyebrow">Mistake notebook</span>
       <h1>雅思错题本</h1><p>重看错因与原题，把仍不熟悉的考点再练一遍。</p></div>
-      <button class="btn mistakePrintBtn" type="button" data-mistake-print>${icon("book", 16)} 打印 / 导出错题精炼卷</button></header>
+      <div class="inlineBtns"><button class="btn mistakePrintBtn" type="button" data-mistake-print>${icon("book", 16)} 打印 / 导出错题精炼卷</button>
+      <button class="btn" type="button" data-mistake-export>${icon("download", 16)} 导出 Anki / CSV</button></div></header>
     <div class="mistakePrintHead"><span>拾阶英语 · IELTS Studio</span><h1>错题精炼卷</h1><p data-mistake-print-summary></p></div>
     <div class="panel mistakeDesk" data-mistake-filters>
       <div class="mistakeDrill"><div class="mistakeTotals" data-mistake-totals></div><div class="mistakeActions" data-mistake-actions></div></div>
@@ -65,6 +83,7 @@ export function mountMistakeNotebook(container) {
     for (const button of container.querySelectorAll("[data-mistake-status]"))
       button.setAttribute("aria-pressed", String(status === button.dataset.mistakeStatus));
     visible = category === "all" ? matches : matches.filter(item => item.category === category);
+    select("[data-mistake-export]").disabled = visible.length === 0;
     updateMore();
     select("[data-mistake-count]").textContent = "共 " + visible.length + " 条";
     select("[data-mistake-print-summary]").textContent = [category === "all" ? "全部分类" : label(category),
@@ -96,6 +115,10 @@ export function mountMistakeNotebook(container) {
     const button = event.target.closest("button");
     if (!button) return;
     if (button.hasAttribute("data-mistake-print")) return window.print();
+    if (button.hasAttribute("data-mistake-export")) {
+      const { review } = getState();
+      return downloadVocabularyCsv(visible.map(item => mistakeExportRow(item, review)), "拾阶英语-错题复盘");
+    }
     if (button.hasAttribute("data-mistake-more")) {
       select("[data-mistake-list]").insertAdjacentHTML("beforeend", visible.slice(shown, shown + pageSize).map(entry).join(""));
       shown += pageSize;

@@ -35,7 +35,8 @@ export function resolveFlashcard(id, review) {
 export function selectFlashcards(scope, review, { index, limit, exclude = [], attempts = {} } = {}) {
   const used = new Set(exclude);
   const now = Date.now();
-  const words = scope === "due" || scope === "errors" ? bank : wordScopeIds(scope, index).map(id => byId.get(id));
+  const words = scope === "due" || scope === "errors" ? bank :
+    wordScopeIds(scope, index, review).map(id => resolveFlashcard(id, review)).filter(Boolean);
   const candidates = [];
   if (scope === "errors") {
     for (const item of collectMistakes(review, attempts)) {

@@ -13,9 +13,9 @@ export const fromStudio = row =>
   (/^q[1-6]$/.test(row.drillId) && /^accuracy\/\d+$/.test(row.labRoute)) ||
   (/^q[1-8]$/.test(row.drillId) && /^accuracy\/cet4-(?:[1-9]|1[0-2])$/.test(row.labRoute));
 
-export const inNotebook = row => !row.labRoute || row.homeWarmup === true || row.blindDictation === true ||
+export const inNotebook = row => !row.wordbookOnly && (!row.labRoute || row.homeWarmup === true || row.blindDictation === true ||
   row.savedExpression === true || Boolean(row.savedPaperWord) || fromStudio(row) ||
-  (row.corePractice && row.labRoute.startsWith("words/card/"));
+  (row.corePractice && row.labRoute.startsWith("words/card/")));
 
 export function reviewSourceHref(card) {
   const route = String(card.labRoute || card.route || "").replace(/^#?\//, "");
