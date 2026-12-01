@@ -65,7 +65,7 @@ async function verifyWallpaperStudio(page, base) {
   await settings.waitFor();
   assert.equal(await settings.locator("[data-value]").count(), Object.keys(THEME_LABELS).length);
   assert.equal(await settings.locator("[data-wallpaper-choice]").count(), Object.keys(WALLPAPERS).length);
-  assert.equal(await backdrop(), "none");
+  assert.match(await backdrop(), /london\.jpg/);
   await checkThemeLayouts(page);
   await settings.locator("[data-value=blossom]").click();
   await settings.locator("[data-wallpaper-choice=ink-mist]").click();

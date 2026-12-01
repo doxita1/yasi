@@ -20,8 +20,16 @@
           london: "73% 15%", "oxford-library": "78% 50%", "cambridge-river": "75% 48%", "kyoto-desk": "78% 55%",
           "nordic-lake": "76% 45%", "ink-mist": "80% 45%", "miku-stage": "78% 52%", minimal: "center", custom: "center",
         };
-        if (Object.hasOwn(positions, saved.wallpaper)) root.wallpaper = saved.wallpaper;
-        if (saved.wallpaperMode === "ambient") root.wallpaperMode = "ambient";
+        // Match theme.js when an older cache has only a theme. Explicit choices take priority.
+        const mikuDefault = (root.theme === "miku" || root.theme === "miku-night") &&
+          !Object.hasOwn(saved, "wallpaper") && !Object.hasOwn(saved, "wallpaperMode");
+        if (mikuDefault) {
+          root.wallpaper = "miku-stage";
+          root.wallpaperMode = "ambient";
+        } else {
+          if (Object.hasOwn(positions, saved.wallpaper)) root.wallpaper = saved.wallpaper;
+          if (saved.wallpaperMode === "banner" || saved.wallpaperMode === "ambient") root.wallpaperMode = saved.wallpaperMode;
+        }
         let id = root.wallpaper, url;
         if (id === "custom") {
           url = localStorage.getItem("ielts.wallpaper.custom");

@@ -1,6 +1,6 @@
 import { icon } from "./icons.js";
 import {
-  THEME_LABELS, WALLPAPERS, WALLPAPER_MODES, getAppearance, setAppearance,
+  THEME_LABELS, MIKU_THEMES, WALLPAPERS, WALLPAPER_MODES, getAppearance, setAppearance,
   getCustomWallpaper, saveCustomWallpaper, clearCustomWallpaper, compressWallpaper,
 } from "./theme.js";
 
@@ -35,20 +35,21 @@ export function renderAppearancePicker({ compact = false } = {}) {
       <div class="appearanceMiniHero" aria-hidden="true"></div>
       <div><small>版面预览 · <span data-preview-theme></span></small><p lang="en">Each time we return to a familiar passage, we notice something new.</p></div>
     </div>`}
-    <section class="appearanceWalls" aria-label="主页壁纸与氛围">
+    <section class="appearanceWalls" aria-label="壁纸与全站氛围">
       <div class="appearanceWallHeading">
-        <h3 class="appearanceSubhead">${compact ? "主页壁纸" : "主页壁纸与氛围"}</h3>
+        <h3 class="appearanceSubhead">壁纸与氛围</h3>
         <button type="button" class="wallPair" data-wallpaper-pair="miku-stage" hidden>${icon("spark", 14)} <span></span></button>
       </div>
-      <div class="wallChoices" role="group" aria-label="主页壁纸">${wallpaperCards()}</div>
+      <div class="wallChoices" role="group" aria-label="壁纸">${wallpaperCards()}</div>
       <div class="wallCustomActions">
         <label class="wallUpload">${icon("layers", 15)} 上传自定义壁纸<input type="file" data-wallpaper-upload accept="image/jpeg,image/png,image/webp"></label>
         <button type="button" data-wallpaper-clear hidden>清除自定义壁纸</button>
         <span role="status" data-wallpaper-status></span>
       </div>
       <div class="wallMode" role="group" aria-label="壁纸显示范围">
-        ${Object.entries(WALLPAPER_MODES).map(([key,label]) => `<button type="button" data-wallpaper-mode-choice="${key}" aria-pressed="false">${compact ? (key === "ambient" ? "柔和背景" : "仅头图") : label}</button>`).join("")}
+        ${Object.entries(WALLPAPER_MODES).map(([key,label]) => `<button type="button" data-wallpaper-mode-choice="${key}" aria-pressed="false">${compact && key === "banner" ? "仅主页头图" : label}</button>`).join("")}
       </div>
+      <p class="pageNote">切换到初音苍翠或霓虹歌姬时，会自动搭配苍翠电音天台，开启全站柔和氛围背景。已选的自定义壁纸会保留，壁纸和显示范围都可随时调整。</p>
     </section>
   </div>`;
 }
@@ -63,7 +64,7 @@ export function bindAppearancePicker(container) {
     const { theme, wallpaper, wallpaperMode } = getAppearance();
     const custom = getCustomWallpaper();
     const paired = wallpaper === pair.dataset.wallpaperPair;
-    pair.hidden = theme !== "miku" && theme !== "miku-night";
+    pair.hidden = !MIKU_THEMES.has(theme);
     pair.setAttribute("aria-disabled", String(paired));
     pair.lastElementChild.textContent = (paired ? "已搭配" : "搭配") + WALLPAPERS[pair.dataset.wallpaperPair].label;
     picker.querySelectorAll("[data-value]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === theme)));

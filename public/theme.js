@@ -1,6 +1,9 @@
 import { updateProfile } from "./sync.js";
 
 export const APPEARANCE_KEY = "ielts.appearance";
+const preMikuKey = "ielts.appearance.preMiku";
+export const MIKU_THEMES = new Set(["miku", "miku-night"]);
+const mikuStage = { wallpaper: "miku-stage", wallpaperMode: "ambient" };
 export const THEME_LABELS = Object.freeze({
   paper: "温润米纸",
   mint: "青岚护眼绿",
@@ -27,7 +30,7 @@ export const WALLPAPERS = Object.freeze({
 export const WALLPAPER_LABELS = Object.freeze(Object.fromEntries(
   Object.entries(WALLPAPERS).map(([key, wallpaper]) => [key, wallpaper.label]),
 ));
-export const WALLPAPER_MODES = Object.freeze({ banner: "仅主页头图（清爽聚焦）", ambient: "主页柔和氛围背景" });
+export const WALLPAPER_MODES = Object.freeze({ banner: "仅主页头图（清爽聚焦）", ambient: "全站柔和氛围背景" });
 const choices = {
   theme: Object.keys(THEME_LABELS),
   font: ["normal", "large"],
@@ -121,16 +124,25 @@ function validated(value, base = defaults) {
   return next;
 }
 
-function restoreLocal() {
+function hasWallpaperChoice(patch) {
+  return patch != null && (Object.hasOwn(patch, "wallpaper") || Object.hasOwn(patch, "wallpaperMode"));
+}
+
+function readStoredAppearance(key) {
   try {
-    return validated(JSON.parse(localStorage.getItem(APPEARANCE_KEY)));
+    return JSON.parse(localStorage.getItem(key));
   } catch {
-    return { ...defaults };
+    return null;
   }
 }
 
 export function getAppearance() {
-  current ??= restoreLocal();
+  if (!current) {
+    const saved = readStoredAppearance(APPEARANCE_KEY);
+    // Old theme-only records use the same defaults as the inline first paint.
+    const base = MIKU_THEMES.has(saved?.theme) && !hasWallpaperChoice(saved) ? { ...defaults, ...mikuStage } : defaults;
+    current = validated(saved, base);
+  }
   return { ...current };
 }
 
@@ -172,6 +184,23 @@ export function syncAppearance(profile, reset = false) {
 export function setAppearance(patch) {
   const before = getAppearance();
   const next = validated(patch, before);
+  const wasMiku = MIKU_THEMES.has(before.theme);
+  const isMiku = MIKU_THEMES.has(next.theme);
+  const automatic = !hasWallpaperChoice(patch);
+  if (!wasMiku && isMiku && automatic) {
+    if (before.wallpaper !== "custom") {
+      const { wallpaper, wallpaperMode } = before;
+      try { localStorage.setItem(preMikuKey, JSON.stringify({ wallpaper, wallpaperMode })); } catch {}
+      next.wallpaper = mikuStage.wallpaper;
+    }
+    next.wallpaperMode = mikuStage.wallpaperMode;
+  } else if (wasMiku && !isMiku) {
+    if (automatic && before.wallpaper === mikuStage.wallpaper) {
+      const { wallpaper, wallpaperMode } = validated(readStoredAppearance(preMikuKey));
+      Object.assign(next, { wallpaper, wallpaperMode });
+    }
+    try { localStorage.removeItem(preMikuKey); } catch {}
+  }
   apply(next);
   if (Object.keys(choices).some((key) => next[key] !== before[key])) {
     updateProfile({ appearance: { ...next } });

@@ -576,6 +576,50 @@ summary:focus-visible {
 .mainarea {
   min-width: 0;
 }
+/* The shell exists before the app module runs. Both layers use the same viewport
+   coordinates so mounting the workspace, navigating or scrolling keeps the scene still. */
+@media screen {
+  [data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) :is(#shell:empty, .mainarea) {
+    isolation: isolate;
+    --ambient-veil: linear-gradient(115deg,
+      color-mix(in srgb, var(--paper) 94%, transparent),
+      color-mix(in srgb, var(--paper) 88%, transparent));
+  }
+  [data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) :is(#shell:empty, .mainarea)::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--paper);
+    background-image: var(--ambient-veil), var(--home-wallpaper-url);
+    background-position: var(--home-wallpaper-position, center);
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+  [data-theme="miku"][data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) :is(#shell:empty, .mainarea) {
+    --ambient-veil:
+      radial-gradient(ellipse at 6% 22%, rgb(223 255 247 / 52%), transparent 60%),
+      radial-gradient(ellipse at 94% 8%, rgb(255 231 242 / 34%), transparent 45%),
+      linear-gradient(113deg, rgb(237 255 251 / 90%), rgb(233 251 249 / 77%) 70%);
+    --muted: #2F4E56;
+    --green: #09544F;
+    --blue-ink: #2F5069;
+    --clay-ink: #763747;
+    --accent-ink: #89204F;
+  }
+  [data-theme="miku-night"][data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) :is(#shell:empty, .mainarea) {
+    --ambient-veil:
+      radial-gradient(ellipse at 8% 25%, rgb(14 32 57 / 44%), transparent 60%),
+      radial-gradient(ellipse at 96% 12%, rgb(50 34 74 / 24%), transparent 48%),
+      linear-gradient(113deg, rgb(12 20 39 / 87%), rgb(21 27 51 / 77%) 70%);
+    --muted: #B4D2DF;
+    --green: #4FE0D2;
+    --blue-ink: #ABDCFF;
+    --clay-ink: #F6BED9;
+    --accent-ink: #FFADCB;
+  }
+}
 .studioFooter {
   margin: 0 clamp(22px, 3vw, 52px);
   padding: 14px 0 20px;
@@ -720,6 +764,26 @@ summary:focus-visible {
   border-radius: 17px;
   box-shadow: var(--shadow);
   overflow: hidden;
+}
+@media screen {
+  [data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) .mainarea :where(.panel, .readingProgress, .ol-panel) {
+    background-color: color-mix(in srgb, var(--surface) var(--ambient-card-opacity, 89%), transparent);
+    backdrop-filter: blur(10px);
+  }
+  /* Keep the passage, answer sheet and manuscript on opaque study paper. */
+  :is([data-exam-split] > section, .ol-writing-prompt, .ol-manuscript, .cw-question, .cw-result) {
+    --ambient-card-opacity: 100%;
+  }
+  :is([data-theme="miku"], [data-theme="miku-night"])[data-wallpaper-mode="ambient"]
+    :is(.plPrevious, .questionBody button, .grammarDrills button):disabled {
+    opacity: 1;
+    color: var(--muted);
+    background-color: var(--surface-2);
+  }
+}
+@media print {
+  :root[data-wallpaper-mode="ambient"] { background-image: none; }
+  [data-wallpaper-mode="ambient"] .deskArtwork { display: none; }
 }
 .hero {
   position: relative;

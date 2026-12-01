@@ -1,4 +1,4 @@
-// npm run build && node scripts/perf-verify.mjs [--baseline=path/to/previous/dist]
+// npm run build && node scripts/perf-verify.mjs [--ambient=miku|miku-night] [--baseline=path/to/previous/dist]
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
@@ -11,8 +11,11 @@ import { chromium } from "playwright-core";
 import { fixture } from "../server/test-fixture.mjs";
 import { GUIDE_CHAPTERS } from "../public/guide-data.js";
 import { placementQuestions } from "../public/placement-data.js";
+import { APPEARANCE_KEY, MIKU_THEMES } from "../public/theme.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const ambientTheme = process.argv.find(arg => arg.startsWith("--ambient="))?.slice("--ambient=".length);
+if (ambientTheme !== undefined) assert.ok(MIKU_THEMES.has(ambientTheme), "Choose --ambient=miku or --ambient=miku-night");
 const apiLatency = 200;
 const mime = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json",
   svg: "image/svg+xml", webp: "image/webp", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg" };
@@ -156,6 +159,10 @@ async function benchmark(browser, dist, verify) {
     if (url.origin === site.base) requests.push(url.pathname);
   });
   try {
+    if (ambientTheme) {
+      await page.addInitScript(({ key, theme }) => localStorage.setItem(key,
+        JSON.stringify({ theme, wallpaper: "miku-stage", wallpaperMode: "ambient" })), { key: APPEARANCE_KEY, theme: ambientTheme });
+    }
     // Isolate loopback traffic without Playwright routing, which disables the HTTP cache.
     const network = await page.context().newCDPSession(page);
     await network.send("Network.enable");
@@ -165,6 +172,7 @@ async function benchmark(browser, dist, verify) {
     ] });
     await page.goto(site.base + "/#/home");
     await page.locator(".deskHeader h1").waitFor();
+    if (ambientTheme) await page.locator(`html[data-theme="${ambientTheme}"][data-wallpaper="miku-stage"][data-wallpaper-mode="ambient"]`).waitFor();
     await page.waitForLoadState("networkidle");
     // Include delayed empty-queue flushes or a spurious cooldown refresh in the cold counts.
     await delay(2600);

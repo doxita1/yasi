@@ -46,6 +46,7 @@ async function verifyCloud(page, theme) {
   const { progress } = await (await page.request.get(new URL("/api/state", page.url()).href)).json();
   assert.equal(progress.profile.appearance.theme, theme);
   assert.equal(progress.profile.appearance.wallpaper, "miku-stage");
+  assert.equal(progress.profile.appearance.wallpaperMode, "ambient");
   assert.ok(!JSON.stringify(progress.profile.appearance).includes("base64"));
 }
 
@@ -110,6 +111,7 @@ await runBrowserVerification(async (browser, base) => {
     for (const theme of ["miku-night", "miku"]) {
       await picker.locator('[data-value="' + theme + '"]').click();
       assert.equal(await desktop.locator("html").getAttribute("data-wallpaper"), "custom");
+      assert.equal(await desktop.locator("html").getAttribute("data-wallpaper-mode"), "ambient");
       await pair.click();
       assert.equal(await desktop.evaluate(() => localStorage.getItem("ielts.wallpaper.custom")), custom);
       await verifyCloud(desktop, theme);

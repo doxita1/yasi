@@ -832,16 +832,6 @@
 .homeAppearancePopover h2 { font: 650 1.3rem/1.4 var(--serif); margin: 0; }
 .homeAppearancePopover > header button { width: 32px; height: 32px; }
 .homeAppearancePopover > a { margin-top: 14px; }
-[data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) .mainarea:has(> #main[data-route="home"]) {
-  position: relative;
-  isolation: isolate;
-}
-[data-wallpaper-mode="ambient"]:not([data-wallpaper="minimal"]) .mainarea:has(> #main[data-route="home"])::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(color-mix(in srgb, var(--paper) 87%, transparent),
-    color-mix(in srgb, var(--paper) 92%, transparent)), var(--home-wallpaper-url) var(--home-wallpaper-position, center)/cover fixed;
-  filter: blur(3px); clip-path: inset(0);
-}
 .deskHeaderActions .miniAction, .deskBadges span, .deskQuietBtn, .deskShuffle,
 .deskQuoteSource, .deskTaskMeta span, .deskTotals span {
   display: inline-flex;

@@ -5,7 +5,10 @@ import { runInNewContext } from "node:vm";
 import { getState } from "../public/sync.js";
 import { THEME_LABELS } from "../public/theme.js";
 
-test("all themes cycle, persist and restore synced preferences, while wallpaper bytes stay on this device", async (t) => {
+const defaults = { theme: "paper", font: "normal", density: "normal", wallpaper: "london", wallpaperMode: "banner" };
+const preMiku = "ielts.appearance.preMiku";
+
+function mountAppearance(t) {
   const records = new Map();
   let customReads = 0;
   const storage = {
@@ -31,10 +34,26 @@ test("all themes cycle, persist and restore synced preferences, while wallpaper 
     Object.defineProperty(globalThis, key, { value, configurable: true });
     t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]);
   }
+  function checkFirstPaint() {
+    const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+    const script = html.match(/<script>([\s\S]+?)<\/script>/)[1];
+    assert.ok(html.indexOf(script) < html.indexOf('rel="stylesheet"'));
+    const firstStyles = new Map();
+    const firstMeta = {};
+    const firstRoot = { dataset: { ...defaults }, style: { setProperty: (k,v) => firstStyles.set(k,v) } };
+    runInNewContext(script, { localStorage: storage, document: { documentElement: firstRoot, querySelector: () => firstMeta } });
+    assert.deepEqual(firstRoot.dataset, root.dataset);
+    assert.deepEqual(firstStyles, styles);
+    assert.equal(firstMeta.content, meta.content);
+  }
+  return { storage, root, styles, changed, meta, checkFirstPaint, customReads: () => customReads };
+}
+
+test("all themes cycle, persist and restore synced preferences, while wallpaper bytes stay on this device", async (t) => {
+  const { storage, root, styles, changed, meta, checkFirstPaint, customReads } = mountAppearance(t);
   const appearance = await import("../public/theme.js");
   const key = appearance.APPEARANCE_KEY;
   storage.setItem(key, "corrupt");
-  const defaults = { theme: "paper", font: "normal", density: "normal", wallpaper: "london", wallpaperMode: "banner" };
   assert.deepEqual(appearance.syncAppearance({}), defaults);
   assert.equal(appearance.cycleTheme().theme, "mint");
   assert.equal(appearance.cycleTheme().theme, "night");
@@ -61,17 +80,6 @@ test("all themes cycle, persist and restore synced preferences, while wallpaper 
   assert.deepEqual(reloaded.WALLPAPERS["miku-stage"], {
     label: "苍翠电音天台", url: "/assets/wallpapers/miku-stage.webp", objectPosition: "78% 52%",
   });
-  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  const script = html.match(/<script>([\s\S]+?)<\/script>/)[1];
-  function checkFirstPaint() {
-    const firstStyles = new Map();
-    const firstMeta = {};
-    const firstRoot = { dataset: { ...defaults }, style: { setProperty: (k,v) => firstStyles.set(k,v) } };
-    runInNewContext(script, { localStorage: storage, document: { documentElement: firstRoot, querySelector: () => firstMeta } });
-    assert.deepEqual(firstRoot.dataset, root.dataset);
-    assert.deepEqual(firstStyles, styles);
-    assert.equal(firstMeta.content, meta.content);
-  }
   for (const [index, wallpaper] of wallpaperIds.entries()) {
     reloaded.setAppearance({ theme: themeIds[index % themeIds.length], wallpaper, wallpaperMode: index % 2 ? "ambient" : "banner" });
     checkFirstPaint();
@@ -85,10 +93,10 @@ test("all themes cycle, persist and restore synced preferences, while wallpaper 
   assert.equal(getState().profile.appearance.wallpaper, "custom");
   for (const obj of [getState().profile, ...changed]) assert.ok(!JSON.stringify(obj).includes("base64"));
   assert.equal(storage.getItem("ielts.wallpaper.custom"), data);
-  const reads = customReads;
+  const reads = customReads();
   reloaded.syncAppearance(getState().profile);
   reloaded.setAppearance({ density: "normal" });
-  assert.equal(customReads, reads, "draft saves and typography changes reuse the installed wallpaper");
+  assert.equal(customReads(), reads, "draft saves and typography changes reuse the installed wallpaper");
   const replacement = "data:image/png;base64,iVBORw0KGgo=";
   reloaded.saveCustomWallpaper(replacement);
   assert.equal(styles.get("--home-wallpaper-url"), `url("${replacement}")`);
@@ -102,6 +110,90 @@ test("all themes cycle, persist and restore synced preferences, while wallpaper 
   reloaded.clearCustomWallpaper();
   assert.equal(reloaded.getCustomWallpaper(), null);
   assert.equal(reloaded.getAppearance().wallpaper, "london");
+});
+
+test("cycling into Miku pairs the stage and ambient, then restores the classic wallpaper after reload", async (t) => {
+  const { storage, changed, checkFirstPaint } = mountAppearance(t);
+  const appearance = await import("../public/theme.js?cycle-miku");
+  const classic = { wallpaper: "nordic-lake", wallpaperMode: "ambient" };
+  appearance.setAppearance({ theme: "midnight", ...classic });
+  const paired = { ...defaults, theme: "miku", wallpaper: "miku-stage", wallpaperMode: "ambient" };
+  assert.deepEqual(appearance.cycleTheme(), paired);
+  assert.deepEqual(changed.at(-1), paired);
+  assert.deepEqual(getState().profile.appearance, paired);
+  assert.deepEqual(JSON.parse(storage.getItem(preMiku)), classic);
+  checkFirstPaint();
+  const reloaded = await import("../public/theme.js?cycle-miku-reload");
+  assert.deepEqual(reloaded.cycleTheme(), { ...paired, theme: "miku-night" });
+  assert.deepEqual(JSON.parse(storage.getItem(preMiku)), classic);
+  checkFirstPaint();
+  assert.deepEqual(reloaded.cycleTheme(), { ...defaults, ...classic });
+  assert.deepEqual(changed.at(-1), getState().profile.appearance);
+  checkFirstPaint();
+});
+
+test("a legacy theme-only Miku cache uses the same stage and ambient mode before and after startup", async (t) => {
+  const { storage, checkFirstPaint } = mountAppearance(t);
+  const { APPEARANCE_KEY, syncAppearance } = await import("../public/theme.js?legacy-miku");
+  storage.setItem(APPEARANCE_KEY, JSON.stringify({ theme: "miku-night" }));
+  assert.deepEqual(syncAppearance({}), { ...defaults, theme: "miku-night", wallpaper: "miku-stage", wallpaperMode: "ambient" });
+  // Exercise the original, pre-wallpaper cache in the inline script too.
+  storage.setItem(APPEARANCE_KEY, JSON.stringify({ theme: "miku-night" }));
+  checkFirstPaint();
+});
+
+test("explicit wallpaper and mode choices survive Miku theme changes and sync", async (t) => {
+  const { checkFirstPaint } = mountAppearance(t);
+  const { setAppearance, syncAppearance } = await import("../public/theme.js?overrides");
+  assert.deepEqual(setAppearance({ theme: "miku", wallpaperMode: "banner" }), { ...defaults, theme: "miku" });
+  assert.deepEqual(setAppearance({ theme: "paper" }), defaults);
+  assert.deepEqual(setAppearance({ theme: "miku-night", wallpaper: "minimal" }), { ...defaults, theme: "miku-night", wallpaper: "minimal" });
+  setAppearance({ theme: "paper" });
+  setAppearance({ theme: "miku" });
+  setAppearance({ wallpaper: "kyoto-desk" });
+  const chosen = { ...defaults, theme: "miku-night", wallpaper: "kyoto-desk", wallpaperMode: "banner" };
+  setAppearance({ wallpaperMode: "banner" });
+  assert.deepEqual(setAppearance({ theme: "miku-night" }), chosen);
+  assert.deepEqual(getState().profile.appearance, chosen);
+  checkFirstPaint();
+  assert.deepEqual(setAppearance({ theme: "oxford" }), { ...chosen, theme: "oxford" });
+  assert.deepEqual(syncAppearance({ appearance: chosen }), chosen);
+  checkFirstPaint();
+  setAppearance({ wallpaper: "miku-stage", wallpaperMode: "ambient" });
+  assert.deepEqual(setAppearance({ theme: "paper", wallpaper: "ink-mist" }),
+    { ...defaults, wallpaper: "ink-mist", wallpaperMode: "ambient" });
+});
+
+test("entering Miku preserves an upload and enables ambient without copying its bytes to the profile", async (t) => {
+  const { storage, checkFirstPaint } = mountAppearance(t);
+  const { saveCustomWallpaper, setAppearance, resolveWallpaper } = await import("../public/theme.js?custom-miku");
+  const data = "data:image/png;base64,iVBORw0KGgo=";
+  saveCustomWallpaper(data);
+  for (const theme of ["miku-night", "miku", "night"]) {
+    const expected = { ...defaults, theme, wallpaper: "custom", wallpaperMode: "ambient" };
+    assert.deepEqual(setAppearance({ theme }), expected);
+    assert.deepEqual(getState().profile.appearance, expected);
+    assert.equal(resolveWallpaper().url, data);
+    assert.equal(storage.getItem(preMiku), null);
+    checkFirstPaint();
+  }
+  assert.deepEqual(setAppearance({ theme: "miku", wallpaperMode: "banner" }),
+    { ...defaults, theme: "miku", wallpaper: "custom" });
+});
+
+test("leaving a Miku stage with missing or unreadable history falls back to London in banner mode", async (t) => {
+  const { storage } = mountAppearance(t);
+  const { setAppearance, syncAppearance } = await import("../public/theme.js?fallback");
+  const stage = { theme: "miku-night", wallpaper: "miku-stage", wallpaperMode: "ambient" };
+  for (const history of [null, "broken json", '{"wallpaper":"unknown","wallpaperMode":"unknown"}']) {
+    syncAppearance({ appearance: stage });
+    if (history !== null) storage.setItem(preMiku, history);
+    assert.deepEqual(setAppearance({ theme: "paper" }), defaults);
+  }
+  const denied = () => { throw Error("storage disabled"); };
+  Object.assign(storage, { getItem: denied, setItem: denied, removeItem: denied });
+  assert.deepEqual(setAppearance({ theme: "miku-night" }), { ...defaults, ...stage });
+  assert.deepEqual(setAppearance({ theme: "paper" }), defaults);
 });
 
 test("reading, badge, cover, button, focus and hero palettes meet their WCAG contrast minimums", () => {
