@@ -190,71 +190,179 @@ export async function enforce(db, ctx, username) {
   fail(403, "whitelist_required", { message: ctx.settings.blockedMessage });
 }
 
-const ownerTables = [
-  "progress",
-  "attempts",
-  "drafts",
-  "recordings",
-  "account_profiles",
-  "ai_config",
-  "notification_config",
-];
-const usersSQL = `WITH owners(owner) AS (SELECT host_user_id FROM host_users UNION SELECT 'local:'||account_id FROM local_accounts UNION ${ownerTables.map((table) => "SELECT owner FROM " + table).join(" UNION ")})
-SELECT o.owner,l.account_id accountId,l.username,h.email,coalesce(l.display_name,p.display_name,h.full_name,l.username,h.email,o.owner) displayName,coalesce(l.avatar_color,p.avatar_color,'forest') avatarColor,l.created_by_host createdByHost,ch.email createdByHostEmail,coalesce(l.created_at,h.first_seen_at) registeredAt,h.last_ip_country country,
-nullif(max(coalesce(h.last_seen_at,''),coalesce(l.updated_at,''),coalesce(p.updated_at,''),coalesce((SELECT max(last_used_at) FROM account_sessions WHERE account_id=l.account_id),''),coalesce((SELECT max(created_at) FROM attempts WHERE owner=o.owner),''),coalesce((SELECT max(updated_at) FROM drafts WHERE owner=o.owner),''),coalesce((SELECT max(created_at) FROM recordings WHERE owner=o.owner),''),coalesce((SELECT max(json_extract(value,'$.updatedAt')) FROM progress WHERE owner=o.owner AND json_valid(value)),'')), '') lastActiveAt,
-coalesce(h.login_count,(SELECT count(*) FROM auth_events WHERE actor_owner=o.owner AND event_type IN ('local_register','local_login'))) loginCount,(SELECT count(*) FROM account_sessions WHERE account_id=l.account_id AND expires_at>?) activeSessionsCount,
-w.id whitelistEntryId,w.enabled,${["progress", "attempts", "drafts", "recordings"].map((t) => `(SELECT count(*) FROM ${t} WHERE owner=o.owner) ${t}Count`).join(",")},(SELECT coalesce(sum(size),0) FROM recordings WHERE owner=o.owner) recordingBytes,(SELECT count(*) FROM progress WHERE owner=o.owner AND k LIKE 'review.%') reviewCount,(SELECT count(*) FROM progress WHERE owner=o.owner AND json_valid(value) AND json_extract(value,'$.completed')=1) completedUnitsCount,(SELECT group_concat(provider) FROM ai_config WHERE owner=o.owner AND secret IS NOT NULL) aiProviders,n.enabled notificationEnabled,n.channel notificationChannel,
-${["track", "targetBand", "dailyMinutes", "planMode"].map((key) => `json_extract(CASE WHEN json_valid(pr.value) THEN pr.value END,'$.${key}') ${key}`).join(",")}
-FROM owners o LEFT JOIN host_users h ON h.host_user_id=o.owner LEFT JOIN local_accounts l ON l.account_id=CASE WHEN substr(o.owner,1,6)='local:' THEN substr(o.owner,7) END LEFT JOIN host_users ch ON ch.host_user_id=l.created_by_host LEFT JOIN account_profiles p ON p.owner=o.owner LEFT JOIN notification_config n ON n.owner=o.owner LEFT JOIN progress pr ON pr.owner=o.owner AND pr.k='profile' LEFT JOIN site_whitelist w ON (w.entry_type='email' AND w.identifier=h.email) OR (w.entry_type='username' AND w.identifier=l.username)`;
-async function userList(db, owner) {
-  return (
-    await rows(
+async function indexedRows(db, key, sql, ...args) {
+  const records = await rows(db, sql, ...args);
+  return new Map(records.map((record) => [record[key], record]));
+}
+
+function readProgressProfile(value) {
+  if (value) {
+    try {
+      const profile = JSON.parse(value);
+      if (profile && typeof profile === "object" && !Array.isArray(profile))
+        return profile;
+    } catch {
+      // Legacy progress rows can contain malformed JSON.
+    }
+  }
+  return null;
+}
+
+async function userList(db, singleOwner = null) {
+  const scoped = singleOwner !== null;
+  const accountId = singleOwner?.startsWith("local:") ? singleOwner.slice(6) : null;
+  const ownerArgs = scoped ? [singleOwner] : [];
+  const accountArgs = scoped ? [accountId] : [];
+  const ownerWhere = scoped ? " WHERE owner=?" : "";
+  const accountWhere = scoped ? " WHERE account_id=?" : "";
+  const grouped = (sql) =>
+    indexedRows(db, "owner", sql + ownerWhere + " GROUP BY owner", ...ownerArgs);
+  const whitelistSQL = "SELECT id,entry_type,identifier,enabled FROM site_whitelist";
+
+  const [
+    hosts, accounts, profiles, sessions, logins, progress, attempts, drafts,
+    recordings, providers, unconfiguredOwners, notifications, allEntries,
+  ] = await Promise.all([
+    indexedRows(
+      db, "host_user_id",
+      "SELECT host_user_id,email,full_name,first_seen_at,last_seen_at,last_ip_country,login_count FROM host_users" +
+        (scoped ? " WHERE host_user_id=?" : ""),
+      ...ownerArgs,
+    ),
+    indexedRows(
+      db, "account_id",
+      "SELECT account_id,username,display_name,avatar_color,created_by_host,created_at,updated_at FROM local_accounts" + accountWhere,
+      ...accountArgs,
+    ),
+    indexedRows(
+      db, "owner",
+      "SELECT owner,display_name,avatar_color,updated_at FROM account_profiles" + ownerWhere,
+      ...ownerArgs,
+    ),
+    indexedRows(
+      db, "account_id",
+      `SELECT account_id,max(last_used_at) AS lastUsedAt,
+              sum(CASE WHEN expires_at>? THEN 1 ELSE 0 END) AS activeSessionsCount
+       FROM account_sessions` + accountWhere + " GROUP BY account_id",
+      now(), ...accountArgs,
+    ),
+    indexedRows(
+      db, "owner",
+      `SELECT actor_owner AS owner,count(*) AS loginCount FROM auth_events
+       WHERE event_type IN ('local_register','local_login') AND actor_owner IS NOT NULL` +
+        (scoped ? " AND actor_owner=?" : "") + " GROUP BY actor_owner",
+      ...ownerArgs,
+    ),
+    grouped(`SELECT owner,count(*) AS progressCount,
+      sum(CASE WHEN k LIKE 'review.%' THEN 1 ELSE 0 END) AS reviewCount,
+      sum(CASE WHEN json_valid(value) AND json_extract(value,'$.completed')=1 THEN 1 ELSE 0 END) AS completedUnitsCount,
+      max(CASE WHEN json_valid(value) THEN json_extract(value,'$.updatedAt') END) AS lastProgressAt,
+      max(CASE WHEN k='profile' AND json_valid(value) THEN value END) AS profileJson
+      FROM progress`),
+    grouped("SELECT owner,count(*) AS attemptsCount,max(created_at) AS lastAttemptAt FROM attempts"),
+    grouped("SELECT owner,count(*) AS draftsCount,max(updated_at) AS lastDraftAt FROM drafts"),
+    grouped(`SELECT owner,count(*) AS recordingsCount,coalesce(sum(size),0) AS recordingBytes,
+      max(created_at) AS lastRecordingAt FROM recordings`),
+    indexedRows(
+      db, "owner",
+      "SELECT owner,group_concat(provider) AS aiProviders FROM ai_config WHERE secret IS NOT NULL" +
+        (scoped ? " AND owner=?" : "") + " GROUP BY owner",
+      ...ownerArgs,
+    ),
+    // A legacy owner can have only AI settings, even without a configured provider.
+    rows(
       db,
-      usersSQL + (owner ? " WHERE o.owner=?" : ""),
-      now(),
-      ...(owner ? [owner] : []),
-    )
-  ).map(
-    ({
-      enabled,
-      progressCount,
-      attemptsCount,
-      draftsCount,
-      recordingsCount,
-      recordingBytes,
-      reviewCount,
-      completedUnitsCount,
-      aiProviders,
-      notificationEnabled,
-      notificationChannel,
-      track,
-      targetBand,
-      dailyMinutes,
-      planMode,
-      ...user
-    }) => ({
-      ...user,
-      kind: user.owner.startsWith("local:") ? "local" : "chatgpt",
-      isSuperAdmin: admins.includes(user.email),
-      isWhitelisted: !!enabled || admins.includes(user.email),
+      "SELECT DISTINCT owner FROM ai_config WHERE secret IS NULL" +
+        (scoped ? " AND owner=?" : ""),
+      ...ownerArgs,
+    ),
+    indexedRows(
+      db, "owner",
+      "SELECT owner,enabled,channel FROM notification_config" + ownerWhere,
+      ...ownerArgs,
+    ),
+    scoped ? [] : rows(db, whitelistSQL),
+  ]);
+
+  const owners = new Set([
+    ...hosts.keys(), ...Array.from(accounts.keys(), (id) => "local:" + id),
+    ...profiles.keys(), ...progress.keys(), ...attempts.keys(), ...drafts.keys(),
+    ...recordings.keys(), ...providers.keys(), ...unconfiguredOwners.map((row) => row.owner),
+    ...notifications.keys(),
+  ]);
+
+  const detailAccount = accounts.get(accountId);
+  const [creator, entries] = scoped ? await Promise.all([
+    detailAccount?.created_by_host
+      ? one(db, "SELECT email FROM host_users WHERE host_user_id=?", detailAccount.created_by_host)
+      : null,
+    rows(
+      db,
+      whitelistSQL + " WHERE (entry_type='email' AND identifier=?) OR (entry_type='username' AND identifier=?)",
+      hosts.get(singleOwner)?.email ?? null,
+      detailAccount?.username ?? null,
+    ),
+  ]) : [null, allEntries];
+  const whitelist = new Map(entries.map((row) => [row.entry_type + ":" + row.identifier, row]));
+
+  // Preserve the original owner order for ties in the API's activity and date sorts.
+  return [...owners].sort().map((owner) => {
+    const isLocal = owner.startsWith("local:");
+    const host = hosts.get(owner);
+    const account = isLocal ? accounts.get(owner.slice(6)) : null;
+    const profile = profiles.get(owner);
+    const session = sessions.get(account?.account_id);
+    const work = progress.get(owner);
+    const attempt = attempts.get(owner);
+    const draft = drafts.get(owner);
+    const recording = recordings.get(owner);
+    const notification = notifications.get(owner);
+    const plan = readProgressProfile(work?.profileJson);
+    const entry = (host?.email != null && whitelist.get("email:" + host.email)) ||
+      (account && whitelist.get("username:" + account.username));
+    const isSuperAdmin = admins.includes(host?.email);
+    const lastActiveAt = [
+      host?.last_seen_at, account?.updated_at, profile?.updated_at, session?.lastUsedAt,
+      attempt?.lastAttemptAt, draft?.lastDraftAt, recording?.lastRecordingAt, work?.lastProgressAt,
+    ].reduce((latest, stamp) => typeof stamp === "string" && stamp > latest ? stamp : latest, "");
+
+    return {
+      owner,
+      kind: isLocal ? "local" : "chatgpt",
+      accountId: account?.account_id ?? null,
+      username: account?.username ?? null,
+      email: host?.email ?? null,
+      displayName: account?.display_name ?? profile?.display_name ?? host?.full_name ??
+        account?.username ?? host?.email ?? owner,
+      avatarColor: account?.avatar_color ?? profile?.avatar_color ?? "forest",
+      createdByHost: account?.created_by_host ?? null,
+      createdByHostEmail: hosts.get(account?.created_by_host)?.email ?? creator?.email ?? null,
+      registeredAt: account?.created_at ?? host?.first_seen_at ?? null,
+      country: host?.last_ip_country ?? null,
+      lastActiveAt: lastActiveAt || null,
+      loginCount: host?.login_count ?? logins.get(owner)?.loginCount ?? 0,
+      activeSessionsCount: session?.activeSessionsCount ?? 0,
+      whitelistEntryId: entry?.id ?? null,
+      isSuperAdmin,
+      isWhitelisted: !!entry?.enabled || isSuperAdmin,
       stats: {
-        progressCount,
-        attemptsCount,
-        draftsCount,
-        recordingsCount,
-        recordingBytes,
-        reviewCount,
-        completedUnitsCount,
-        aiProviders: aiProviders?.split(",") || [],
-        notificationEnabled: !!notificationEnabled,
-        notificationChannel,
-        track,
-        targetBand,
-        dailyMinutes,
-        planMode,
+        progressCount: work?.progressCount ?? 0,
+        attemptsCount: attempt?.attemptsCount ?? 0,
+        draftsCount: draft?.draftsCount ?? 0,
+        recordingsCount: recording?.recordingsCount ?? 0,
+        recordingBytes: recording?.recordingBytes ?? 0,
+        reviewCount: work?.reviewCount ?? 0,
+        completedUnitsCount: work?.completedUnitsCount ?? 0,
+        aiProviders: providers.get(owner)?.aiProviders?.split(",") ?? [],
+        notificationEnabled: !!notification?.enabled,
+        notificationChannel: notification?.channel ?? null,
+        track: plan?.track ?? null,
+        targetBand: plan?.targetBand ?? null,
+        dailyMinutes: plan?.dailyMinutes ?? null,
+        planMode: plan?.planMode ?? null,
       },
-    }),
-  );
+    };
+  });
 }
 const eventSQL = `SELECT e.id,event_type AS eventType,actor_owner AS actorOwner,host_user_id AS hostUserId,email,username,detail,country,user_agent AS userAgent,created_at AS createdAt,EXISTS(SELECT 1 FROM site_whitelist WHERE enabled=1 AND ((entry_type='email' AND identifier=e.email) OR (entry_type='username' AND identifier=e.username))) matched,(SELECT id FROM site_whitelist WHERE enabled=0 AND ((entry_type='username' AND identifier=e.username) OR (e.username IS NULL AND entry_type='email' AND identifier=e.email)) LIMIT 1) AS pausedEntryId FROM auth_events e`;
 async function events(db, where, args, limit, offset = 0) {
@@ -352,17 +460,53 @@ async function overview(db, ctx) {
     sum = (key) =>
       users.reduce((total, user) => total + (user.stats[key] || 0), 0),
     count = (fn) => users.filter(fn).length;
-  const daily = await rows(
-    db,
-    `WITH touches(day,owner,logins,registrations) AS (
- SELECT substr(created_at,1,10),actor_owner,event_type IN ('host_login','local_login'),event_type='local_register' FROM auth_events WHERE created_at>=?1 AND event_type IN ('host_login','local_login','local_register')
- UNION ALL SELECT substr(last_seen_at,1,10),host_user_id,0,0 FROM host_users WHERE last_seen_at>=?1
- UNION ALL SELECT substr(created_at,1,10),owner,0,0 FROM attempts WHERE created_at>=?1
- UNION ALL SELECT substr(updated_at,1,10),owner,0,0 FROM drafts WHERE updated_at>=?1
- UNION ALL SELECT substr(created_at,1,10),owner,0,0 FROM recordings WHERE created_at>=?1
- ) SELECT day,sum(logins) logins,sum(registrations) registrations,count(DISTINCT owner) activeUsers FROM touches GROUP BY day`,
-    since(14 * 1440),
-  );
+  const since14 = since(14 * 1440);
+  const activityRows = await Promise.all([
+    rows(
+      db,
+      `SELECT substr(created_at,1,10) AS day, actor_owner AS owner,
+              event_type IN ('host_login','local_login') AS logins,
+              event_type='local_register' AS registrations
+       FROM auth_events
+       WHERE created_at>=? AND event_type IN ('host_login','local_login','local_register')`,
+      since14,
+    ),
+    rows(
+      db,
+      "SELECT substr(last_seen_at,1,10) AS day, host_user_id AS owner FROM host_users WHERE last_seen_at>=?",
+      since14,
+    ),
+    rows(
+      db,
+      "SELECT DISTINCT substr(created_at,1,10) AS day, owner FROM attempts WHERE created_at>=?",
+      since14,
+    ),
+    rows(
+      db,
+      "SELECT DISTINCT substr(updated_at,1,10) AS day, owner FROM drafts WHERE updated_at>=?",
+      since14,
+    ),
+    rows(
+      db,
+      "SELECT DISTINCT substr(created_at,1,10) AS day, owner FROM recordings WHERE created_at>=?",
+      since14,
+    ),
+  ]);
+  const daily = new Map();
+  const cutoffTime = Date.parse(since14);
+  for (let offset = 1; offset <= 14; offset++) {
+    const day = new Date(cutoffTime + offset * 86400000).toISOString().slice(0, 10);
+    daily.set(day, { day, logins: 0, registrations: 0, owners: new Set() });
+  }
+  for (const source of activityRows) {
+    for (const { day, owner, logins = 0, registrations = 0 } of source) {
+      const entry = daily.get(day);
+      if (!entry) continue;
+      entry.logins += logins;
+      entry.registrations += registrations;
+      if (owner != null) entry.owners.add(owner);
+    }
+  }
   return {
     admin: {
       email: ctx.hostEmail,
@@ -398,17 +542,15 @@ async function overview(db, ctx) {
       aiConfiguredUsers: count((u) => u.stats.aiProviders.length),
       notificationsEnabledUsers: count((u) => u.stats.notificationEnabled),
     },
-    dailyActivity: Array.from({ length: 14 }, (_, index) => {
-      const day = since((13 - index) * 1440).slice(0, 10);
-      return (
-        daily.find((row) => row.day === day) || {
-          day,
-          logins: 0,
-          registrations: 0,
-          activeUsers: 0,
-        }
-      );
-    }),
+    dailyActivity: Array.from(
+      daily.values(),
+      ({ day, logins, registrations, owners }) => ({
+        day,
+        logins,
+        registrations,
+        activeUsers: owners.size,
+      }),
+    ),
     highlights: await events(
       db,
       " WHERE event_type IN ('local_register','whitelist_blocked')",

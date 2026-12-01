@@ -335,9 +335,61 @@ test("local whitelist uses validated target credentials, not current username or
     true,
   );
 });
-test("reports union legacy owners, measure activity, return only safe projections and revoke local sessions", async () => {
-  const { admin, call, sql } = setup(),
-    { cookie, session } = await register(call);
+test("every admin route executes within Cloudflare D1 compound-query and binding limits", async () => {
+  const { admin, call, env } = setup();
+  const { session } = await register(call, emailHeaders("creator@example.test"), "creator");
+  const db = env.DB;
+  env.DB = {
+    ...db,
+    prepare(query) {
+      const compoundOperators = query.match(/\b(?:UNION|INTERSECT|EXCEPT)\b/gi) ?? [];
+      assert.ok(
+        compoundOperators.length <= 1,
+        "Admin SQL permits at most two compound terms",
+      );
+      const statement = db.prepare(query);
+      return {
+        bind(...args) {
+          assert.ok(args.length <= 100, `Too many D1 bindings in ${query}`);
+          assert.ok(
+            !args.includes(undefined),
+            `Undefined D1 binding in ${query}`,
+          );
+          return statement.bind(...args);
+        },
+      };
+    },
+  };
+
+  await result(admin("overview"));
+  await result(admin("users"));
+  const path = "users/" + encodeURIComponent(session.userId);
+  assert.equal((await result(admin(path))).user.activeSessionsCount, 1);
+  await result(admin(path + "/revoke-sessions", "POST", {}));
+  assert.equal((await result(admin(path))).user.activeSessionsCount, 0);
+  await result(admin("activity"));
+  await result(admin("whitelist/settings", "PUT", { whitelistEnabled: true }));
+  const identifiers = Array.from({ length: 100 }, (_, i) => "member-" + i);
+  const { results } = await result(
+    admin("whitelist", "POST", { entryType: "username", identifiers }),
+  );
+  assert.deepEqual(
+    results,
+    identifiers.map((identifier) => ({ identifier, status: "added" })),
+  );
+  const { entries } = await result(admin("whitelist"));
+  const entryPath = "whitelist/" + entries[0].id;
+  await result(admin(entryPath, "PATCH", { enabled: false }));
+  await result(admin(entryPath, "DELETE"));
+});
+
+test("reports include legacy owners, measure activity, return only safe projections and revoke local sessions", async () => {
+  const { admin, call, sql } = setup();
+  const { cookie, session } = await register(
+    call,
+    emailHeaders("creator@example.test"),
+    "creator",
+  );
   const owner = session.userId;
   sql
     .prepare(
@@ -345,17 +397,68 @@ test("reports union legacy owners, measure activity, return only safe projection
     )
     .run(owner);
   sql.exec(
-    "INSERT INTO ai_config(owner,provider,model,secret) VALUES('legacy','openai','model','vault-secret');INSERT INTO notification_config(owner,sections_json,updated_at,secret,cron_token_hash) VALUES('legacy','[]','now','mail-secret','cron-hash');INSERT INTO progress VALUES('legacy','review.one','{}')",
+    `INSERT INTO ai_config(owner,provider,model,secret) VALUES
+       ('legacy','openai','model','vault-secret'),('ai-only','openai','model',NULL);
+     INSERT INTO notification_config(owner,sections_json,updated_at,secret,cron_token_hash)
+       VALUES('legacy','[]','now','mail-secret','cron-hash');
+     INSERT INTO progress VALUES
+       ('legacy','review.one','{"completed":true,"updatedAt":"2025-01-01"}'),
+       ('legacy','profile','{"track":"ielts","targetBand":7.5,"dailyMinutes":30,"planMode":"guided","updatedAt":"2025-02-01"}'),
+       ('invalid-profile','profile','broken'),('scalar-profile','profile','true');
+     INSERT INTO auth_events(id,event_type,actor_owner,created_at)
+       VALUES('audit-only-login','local_login','audit-only','2025-01-01');`,
   );
   const list = await result(admin("users"));
-  assert.ok(list.users.find((u) => u.owner === "legacy"));
-  assert.equal(
-    (await result(admin("users?q=legacy&type=chatgpt"))).users[0].stats
-      .reviewCount,
-    1,
-  );
+  assert.ok(!list.users.some((u) => u.owner === "audit-only"));
+  const legacy = (await result(admin("users?q=legacy&type=chatgpt"))).users[0];
+  assert.deepEqual(legacy, {
+    owner: "legacy",
+    kind: "chatgpt",
+    accountId: null,
+    username: null,
+    email: null,
+    displayName: "legacy",
+    avatarColor: "forest",
+    createdByHost: null,
+    createdByHostEmail: null,
+    registeredAt: null,
+    country: null,
+    lastActiveAt: "2025-02-01",
+    loginCount: 0,
+    activeSessionsCount: 0,
+    whitelistEntryId: null,
+    isSuperAdmin: false,
+    isWhitelisted: false,
+    stats: {
+      progressCount: 2,
+      attemptsCount: 0,
+      draftsCount: 0,
+      recordingsCount: 0,
+      recordingBytes: 0,
+      reviewCount: 1,
+      completedUnitsCount: 1,
+      aiProviders: ["openai"],
+      notificationEnabled: false,
+      notificationChannel: "resend",
+      track: "ielts",
+      targetBand: 7.5,
+      dailyMinutes: 30,
+      planMode: "guided",
+    },
+  });
+  for (const id of ["ai-only", "invalid-profile", "scalar-profile"]) {
+    const user = list.users.find((u) => u.owner === id);
+    assert.deepEqual((await result(admin("users/" + id))).user, user);
+    assert.deepEqual(user.stats.aiProviders, []);
+    assert.equal(user.lastActiveAt, null);
+    for (const key of ["track", "targetBand", "dailyMinutes", "planMode"])
+      assert.equal(user.stats[key], null);
+  }
   await result(admin("users/%"), 400, "invalid_id");
   const details = await result(admin("users/" + owner));
+  assert.deepEqual(details.user, list.users.find((u) => u.owner === owner));
+  assert.equal(details.user.createdByHostEmail, "creator@example.test");
+  assert.equal(details.user.loginCount, 1);
   assert.equal(details.sessions.length, 1);
   assert.equal(details.drafts[0].charCount, 23);
   const sensitive = [
@@ -393,6 +496,45 @@ test("reports union legacy owners, measure activity, return only safe projection
     1,
   );
 });
+test("daily activity counts individual events and unique owners across all five sources", async () => {
+  const { admin, sql } = setup();
+  const stamp = new Date(Date.now() - 2 * 86400000).toISOString();
+  const day = stamp.slice(0, 10);
+  sql.prepare(
+    `INSERT INTO auth_events(id,event_type,actor_owner,created_at) VALUES
+       ('login-1','local_login','learner',?1),('login-2','local_login','learner',?1),
+       ('login-3','host_login',NULL,?1),('register','local_register','learner',?1),
+       ('blocked','whitelist_blocked','blocked-owner',?1)`,
+  ).run(stamp);
+  sql.prepare(
+    "INSERT INTO host_users(host_user_id,first_seen_at,last_seen_at) VALUES('host',?1,?1)",
+  ).run(stamp);
+  sql.prepare(
+    "INSERT INTO attempts VALUES('learner','first','{}',?1),('practice','second','{}',?1)",
+  ).run(stamp);
+  sql.prepare("INSERT INTO drafts VALUES('writer','essay','',1,?)").run(stamp);
+  sql.prepare(
+    "INSERT INTO recordings VALUES('speaker','audio','audio/webm',24,?,'key')",
+  ).run(stamp);
+
+  const { dailyActivity } = await result(admin("overview"));
+  assert.equal(dailyActivity.length, 14);
+  const days = dailyActivity.map((row) => row.day);
+  assert.deepEqual(days, [...new Set(days)].sort());
+  assert.deepEqual(dailyActivity.find((row) => row.day === day), {
+    day,
+    logins: 3,
+    registrations: 1,
+    activeUsers: 5,
+  });
+  assert.deepEqual(dailyActivity[0], {
+    day: days[0],
+    logins: 0,
+    registrations: 0,
+    activeUsers: 0,
+  });
+});
+
 test("host inactivity and block windows throttle audit writes; login, registration, logout and failed credentials are logged", async () => {
   const { admin, sql, call } = setup();
   for (let count = 0; count < 3; count++) await result(call("session"));

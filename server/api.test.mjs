@@ -6,6 +6,23 @@ import { fixture } from "./test-fixture.mjs";
 import { seal, unseal } from "./api-shared.js";
 import { AI_MODEL_OPTIONS } from "../public/ai-model-options.js";
 
+test("unexpected API failures log the method, pathname and error message and return a generic 503", async (t) => {
+  const { call, env } = fixture();
+  const message = "D1_ERROR: too many terms in compound SELECT: SQLITE_ERROR";
+  const log = t.mock.method(console, "error", () => {});
+  t.mock.method(env.DB, "prepare", () => { throw new Error(message); });
+
+  const response = await call("progress/profile?private=query", "PUT", { value: { note: "private note" } }, "alice", {
+    cookie: "private-cookie",
+    "oai-authenticated-user-email": "private@example.test",
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "service_unavailable" });
+  assert.deepEqual(log.mock.calls.map((call) => call.arguments), [
+    ["[api]", "PUT", "/api/progress/profile", message],
+  ]);
+});
+
 test("anonymous session, protected data, same-origin writes, account separation", async () => {
   const { call } = fixture();
   assert.deepEqual(await (await call("session", "GET", undefined, "")).json(), {

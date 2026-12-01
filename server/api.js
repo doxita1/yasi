@@ -676,8 +676,9 @@ async function recording(request, env, user, id) {
   return json(metadata);
 }
 export async function handleApi(request, env) {
+  let url;
   try {
-    const url = new URL(request.url);
+    url = new URL(request.url);
     const path = url.pathname,
       method = request.method;
     // The Sites gateway supplies identity. Public proxies and previews must strip client-supplied identity headers.
@@ -782,6 +783,7 @@ export async function handleApi(request, env) {
   } catch (error) {
     if (error instanceof RequestError)
       return json({ error: error.message, ...error.details }, error.status);
+    console.error("[api]", request.method, url?.pathname || "", error?.message || String(error));
     return json({ error: "service_unavailable" }, 503);
   }
 }

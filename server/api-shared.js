@@ -63,7 +63,7 @@ async function body(request, { allowEmpty = false } = {}) {
     fail(400, "invalid_json");
   return data;
 }
-const stmt = (db, sql, ...args) => db.prepare(sql).bind(...args);
+const stmt = (db, sql, ...args) => db.prepare(sql).bind(...args.map((value) => value ?? null));
 const rows = async (db, sql, ...args) =>
   (await stmt(db, sql, ...args).all()).results;
 const one = (db, sql, ...args) => stmt(db, sql, ...args).first();
