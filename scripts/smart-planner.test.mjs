@@ -382,6 +382,28 @@ test("partial sentence quizzes from two devices merge into a complete three-ques
   assert.equal(saved.completed, true);
 });
 
+test("Part 1 scores follow merged submitted answers across devices and stale cursors", async t => {
+  const db = progressFixture(t), key = "attempt.part1:mix";
+  const sequence = Array.from({ length: 10 }, (_, i) => "part1-phones-" + String(i + 1).padStart(2, "0"));
+  const put = async (indices, day) => {
+    const updatedAt = "2028-02-" + day;
+    const answers = Object.fromEntries(indices.map(i => [i, { submitted: true, submittedAt: updatedAt, correct: i !== 3 }]));
+    assert.equal((await db.put(key, { part1Drill: true, sequence, answers, updatedAt, graded: indices.length,
+      total: 10, completed: false, correct: Object.values(answers).filter(a => a.correct).length })).status, 200);
+  };
+  await put([0, 1, 2, 3, 4], 12);
+  await put([5, 6, 7], 11);
+  assert.equal(db.saved(key).graded, 8);
+  assert.equal(db.saved(key).correct, 7);
+  await put([8, 9], 13);
+  await put([], 15);
+  const saved = db.saved(key);
+  assert.equal(saved.completed, true);
+  assert.equal(saved.completedAt, "2028-02-13");
+  assert.equal(saved.graded, 10);
+  assert.equal(saved.correct, 9);
+});
+
 test("profile API saves optional planning fields, preserves older-client changes, and rejects invalid writes atomically", async (t) => {
   const db = progressFixture(t);
   const put = (value, fields) => db.put("profile", value, fields);

@@ -1,7 +1,7 @@
 import { getDay, weekTitles } from "./curriculum.js";
 import { lexisModules } from "./input-lexis.js";
 import { getState, saveAttempt, saveReview } from "./sync.js";
-import { esc } from "./icons.js";
+import { esc, icon } from "./icons.js";
 
 // Weeks 1–26 and the academic range beginning at 27 are existing routes.
 const academicStart = 27;
@@ -310,6 +310,9 @@ export function mountDictation(
     const weeks = weekTitles.map((title, i) => "第 " + (i + 1) + " 周 · " + title);
     return (
       '<header class="il-header"><span class="il-kicker">LISTEN & SPELL</span><h1>盲听拼写</h1><p>先听、再打字。单独记录是否一次听准、是否漏写复数，以及哪些词需要再听。</p></header>' +
+      '<a class="il-part1-entry" href="#/dictation/part1"><span class="il-part1-icon">' + icon("headphones", 26) +
+      '</span><span><strong>Part 1 速记专项（数字·日期·邮编·拼写）</strong><small>48 段英式录音，按题型精练或混合速测 10 题。</small></span>' +
+      icon("arrow", 21) + '</a>' +
       '<div class="il-grid"><section class="il-intro"><h2>跟课听拼</h2><p>26 周，每周 6 组、每组 6 项。音频取自本站 936 个原创课程词汇和表达。</p><label>选择课程周 <select data-week>' +
       options(weeks, 1) +
       "</select></label> " +

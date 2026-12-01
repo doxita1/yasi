@@ -1,0 +1,290 @@
+[
+  {
+    "id": "part1-phones-01",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 0.0,
+    "end": 4.879682539682539
+  },
+  {
+    "id": "part1-phones-02",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 4.879682539682539,
+    "end": 9.852244897959183
+  },
+  {
+    "id": "part1-phones-03",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 9.852244897959183,
+    "end": 14.836417233560091
+  },
+  {
+    "id": "part1-phones-04",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 14.836417233560091,
+    "end": 20.71455782312925
+  },
+  {
+    "id": "part1-phones-05",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 20.71455782312925,
+    "end": 27.399637188208615
+  },
+  {
+    "id": "part1-phones-06",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 27.399637188208615,
+    "end": 32.35678004535147
+  },
+  {
+    "id": "part1-phones-07",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 32.35678004535147,
+    "end": 38.77678004535147
+  },
+  {
+    "id": "part1-phones-08",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 38.77678004535147,
+    "end": 44.91814058956916
+  },
+  {
+    "id": "part1-phones-09",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 44.91814058956916,
+    "end": 51.03628117913832
+  },
+  {
+    "id": "part1-phones-10",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 51.03628117913832,
+    "end": 56.64358276643991
+  },
+  {
+    "id": "part1-phones-11",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 56.64358276643991,
+    "end": 62.622403628117915
+  },
+  {
+    "id": "part1-phones-12",
+    "audio": "/input-audio/part1-phones.mp3",
+    "start": 62.622403628117915,
+    "end": 68.92630385487529
+  },
+  {
+    "id": "part1-numbers-01",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 0.0,
+    "end": 5.140952380952381
+  },
+  {
+    "id": "part1-numbers-02",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 5.140952380952381,
+    "end": 10.032244897959183
+  },
+  {
+    "id": "part1-numbers-03",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 10.032244897959183,
+    "end": 15.823356009070295
+  },
+  {
+    "id": "part1-numbers-04",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 15.823356009070295,
+    "end": 19.913560090702948
+  },
+  {
+    "id": "part1-numbers-05",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 19.913560090702948,
+    "end": 24.050204081632653
+  },
+  {
+    "id": "part1-numbers-06",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 24.050204081632653,
+    "end": 28.4887074829932
+  },
+  {
+    "id": "part1-numbers-07",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 28.4887074829932,
+    "end": 33.19424036281179
+  },
+  {
+    "id": "part1-numbers-08",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 33.19424036281179,
+    "end": 38.84018140589569
+  },
+  {
+    "id": "part1-numbers-09",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 38.84018140589569,
+    "end": 43.52249433106576
+  },
+  {
+    "id": "part1-numbers-10",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 43.52249433106576,
+    "end": 48.03065759637188
+  },
+  {
+    "id": "part1-numbers-11",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 48.03065759637188,
+    "end": 52.29501133786848
+  },
+  {
+    "id": "part1-numbers-12",
+    "audio": "/input-audio/part1-numbers.mp3",
+    "start": 52.29501133786848,
+    "end": 57.139863945578234
+  },
+  {
+    "id": "part1-dates-01",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 0.0,
+    "end": 3.3123356009070295
+  },
+  {
+    "id": "part1-dates-02",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 3.3123356009070295,
+    "end": 6.241541950113379
+  },
+  {
+    "id": "part1-dates-03",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 6.241541950113379,
+    "end": 9.135918367346939
+  },
+  {
+    "id": "part1-dates-04",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 9.135918367346939,
+    "end": 12.366984126984127
+  },
+  {
+    "id": "part1-dates-05",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 12.366984126984127,
+    "end": 15.88829931972789
+  },
+  {
+    "id": "part1-dates-06",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 15.88829931972789,
+    "end": 19.757913832199545
+  },
+  {
+    "id": "part1-dates-07",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 19.757913832199545,
+    "end": 22.640680272108842
+  },
+  {
+    "id": "part1-dates-08",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 22.640680272108842,
+    "end": 27.357823129251702
+  },
+  {
+    "id": "part1-dates-09",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 27.357823129251702,
+    "end": 30.97201814058957
+  },
+  {
+    "id": "part1-dates-10",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 30.97201814058957,
+    "end": 33.68063492063492
+  },
+  {
+    "id": "part1-dates-11",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 33.68063492063492,
+    "end": 37.956598639455784
+  },
+  {
+    "id": "part1-dates-12",
+    "audio": "/input-audio/part1-dates.mp3",
+    "start": 37.956598639455784,
+    "end": 41.38503401360544
+  },
+  {
+    "id": "part1-spelling-01",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 0.0,
+    "end": 5.282222222222222
+  },
+  {
+    "id": "part1-spelling-02",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 5.282222222222222,
+    "end": 11.551292517006802
+  },
+  {
+    "id": "part1-spelling-03",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 11.551292517006802,
+    "end": 17.518503401360544
+  },
+  {
+    "id": "part1-spelling-04",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 17.518503401360544,
+    "end": 23.938503401360546
+  },
+  {
+    "id": "part1-spelling-05",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 23.938503401360546,
+    "end": 31.11315192743764
+  },
+  {
+    "id": "part1-spelling-06",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 31.11315192743764,
+    "end": 38.299410430839
+  },
+  {
+    "id": "part1-spelling-07",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 38.299410430839,
+    "end": 44.10408163265306
+  },
+  {
+    "id": "part1-spelling-08",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 44.10408163265306,
+    "end": 51.36
+  },
+  {
+    "id": "part1-spelling-09",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 51.36,
+    "end": 57.82643990929705
+  },
+  {
+    "id": "part1-spelling-10",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 57.82643990929705,
+    "end": 64.85015873015873
+  },
+  {
+    "id": "part1-spelling-11",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 64.85015873015873,
+    "end": 69.7724716553288
+  },
+  {
+    "id": "part1-spelling-12",
+    "audio": "/input-audio/part1-spelling.mp3",
+    "start": 69.7724716553288,
+    "end": 76.05315192743764
+  }
+]

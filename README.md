@@ -40,13 +40,15 @@
 ## 专项与资料精练
 
 - 工作台、全部课程和学习报告共享「站内训练资源总览」。各项从在用题库计算，点数字可打开对应训练。
+- 「智能计划」和「新手指南 → 评分估算」提供四科算分器，可分别试算 A 类、G 类阅读，查看总分进位所需的单科分数和练习入口。学习报告和模拟考试也可直接打开 `#/plan/calculator`。
+- `#/dictation/part1` 提供 48 道 Part 1 速记题，按电话与编号、数字与金额、日期与时间、拼写与邮编分组。可任选一组或做混合 10 题速测，提交后查看录音原文、标准答案和易错点。
 - `#/words` 收录 106 本词书、2,717 个独立词条。四级入门有 12 本主题词书、192 词，可从 `#/words/cet4-campus/train` 开始练语境辨义、闭卷提取与盲听拼写。进阶可选 24 本「真题高频」（768 词）和 16 本「题目疑难」（512 词），这 40 本词书均配本地 MP3。Ctrl+K 搜词书标题可直接开始该书训练，搜英文或中文释义可打开单词卡。`#/words/errors` 可重练错词。
 - `#/words/all` 支持按真题频次排序，可单看真题答案词、题目疑难词或四级夯基词。点击词条旁的出处可回到对应的剑雅卷、听读训练或站内练习。词卡与做题判分后的解析也可查看同一份出处记录。
 - 剑雅阅读和听力卷、40 篇站内阅读、28 套听力训练（含 TED）都可打开「本卷高频与疑难词表」。面板默认折叠，展开可筛词、听发音、加入账号复习本或跳到单词卡。交卷后会标出当前卷填空答案中出现的词。
 - 阅读训练室收录 34 篇 Academic（18 篇原创深度长文、16 篇 TED 精读）和 6 套 General Training，共 520 道原创题。每篇 13 题，限时随篇幅、难度与题型调整。目录可按方向筛选，也可搜索标题、讲者、话题或题型。交卷后可从每题的同义替换提示跳到原文高亮，保留笔记、划线和历次重做记录。
 - `#/accuracy` 先列「四级基础入门」12 单元，再列 28 个雅思进阶单元。点 `#/accuracy/cet4-1` 从五大句型起步，再学名词、冠词、代词、时态、情态与被动、比较、介词、并列、从句和非谓语。每课读正误对照，做 4 道选择与 4 道填空，最后自己造句并与例句对照。96 道新题支持逐题核对、全部批改和只重做错题；错题收入复习本，迁移草稿自动保存。Ctrl+K 可按课名直达。四级作答使用 `accuracy:cet4-1` 至 `accuracy:cet4-12`，与既有进阶记录分开同步。
 - 原有进阶课程继续使用 `#/accuracy/1` 至 `#/accuracy/28`。每单元有 6 道阶梯题与填空、改稿、迁移三项训练。两个阶段共 40 个语法单元、264 道阶梯题。
-- 听力精练共 28 套、280 道题，包括 Part 1–4 各五套和 8 场 TED 精听。交卷后可定位到每题的录音依据。目录中的「去精听盲听」可打开逐句听写，用五档倍速重听、核对拼写，并将漏听词存入复习本。词汇听写包含课程、学术搭配和高频陷阱三个入口。陷阱专项有 4 组共 48 项，可查看重听记录并单练错词。
+- 听力精练共 28 套、280 道题，包括 Part 1–4 各五套和 8 场 TED 精听。交卷后可定位到每题的录音依据。目录中的「去精听盲听」可打开逐句听写，用五档倍速重听、核对拼写，并将漏听词存入复习本。词汇听写还包含课程、学术搭配和高频陷阱，陷阱专项有 4 组共 48 项，可查看重听记录并单练错词。
 - 写作共 112 题。34 道独立题覆盖图表、地图、流程、书信和议论文，78 道周配题来自每周的 A 类数据报告、G 类书信和 A/G 共用议论文。可按题型筛选，对照 8 篇逐段讲评范文和 6 / 7 / 8 分量表修改二稿。市场地图题用 2014、2025 年的平面图和 2028 年的规划练习区分已发生与拟议中的变化。
 - 口语共 36 个话题，包括 26 道周主题和 10 道独立话题，每题含 Part 1、限时 Part 2、Part 3 追问和带中文释义的口语表达。
 - 延伸教材和商业书籍的原文、私人作文以及旧预测卷由资料持有人在本地参阅。所有必做练习及音频随站提供。官方格式、评分与训练产品参照 [IELTS](https://ielts.org/take-a-test/preparation-resources/sample-test-questions)、[IELTS Ready](https://takeielts.britishcouncil.org/prepare/ielts-ready) 和 [IDP 熟悉考试](https://ielts.idp.com/about/ielts-familiarisation-tests)。
@@ -111,6 +113,8 @@ Wave 12 的 192 个四级词使用本地英语语音合成，随站打包为 22,
 Wave 1 音频已随站打包。维护者可在装有英语 System.Speech 桌面语音和 FFmpeg 的 Windows 上运行 `node scripts/generate-wave1-audio.mjs`，重新生成 208 个 MP3 及新增听力的逐段时间点。可用 `FFMPEG_PATH` 指定 FFmpeg 可执行文件。
 
 Wave 46 的四套 IELTS 练习使用 Piper VCTK 分角色朗读。安装 Piper、NumPy 和 FFmpeg 后，可用 `python scripts/generate-wave46-audio.py --model path/to/en_GB-vctk-medium.onnx` 重新合成。请将模型配套的 `.onnx.json` 放在同一目录。运行 `node scripts/measure-listening-cues.mjs --verify` 可核对已发布的 IELTS 录音与时间点。运行 `node scripts/wave46-review.mjs` 可在 Chromium 中验收新题、逐句播放和盲听，并把四张桌面截图保存到 `.local/wave46-shots/`。
+
+Wave 47 的四组 Part 1 录音可用 Piper 1.8.0 和同一模型执行 `python scripts/generate-wave47-part1-audio.py --model path/to/en_GB-vctk-medium.onnx` 生成。运行 `npm test` 核对算分、答案、拼写与音频边界。运行 `npm run build` 后，`node scripts/wave47-review.mjs` 可验收八款主题与移动布局，并保存四张截图到 `.local/wave47-shots/`。
 
 TED 训练使用同一 Windows 语音引擎。运行 `node scripts/generate-ted-audio.mjs --missing` 可增量合成缺失的录音，全库共 24 个 48 kbps、22050 Hz 单声道 MP3。听力的段落和逐句起点写入 `public/input-audio/marks.json`。阅读使用 `public/ted-audio/marks.json` 记录段落起点，其中第 13–16 篇还记录每句的起点，可点句播放与单句循环。时间点按各句段调速后的实际 PCM 样本数累计。运行 `node scripts/generate-ted-audio.mjs --verify` 会逐文件完整解码，核对稿件、时间轴和 MP3 指纹，并检查总量不超过 26 MB。校验可跨平台运行，使用 FFmpeg 及同目录的 FFprobe，也可分别设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。
 

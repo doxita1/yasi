@@ -206,7 +206,7 @@ export function mountMocks(container, { onNavigate, track, roundNumber } = {}) {
       .join("");
     container.innerHTML =
       '<div class="pageHead"><div><h1>模拟考试</h1><p>' + rounds.length +
-      ' 轮原创模拟可分科进行。进入一科即开始倒计时，离开页面仍然计时。</p></div></div><div class="mock-controls"><label>读写试卷　<select data-track>' +
+      ' 轮原创模拟可分科进行。进入一科即开始倒计时，离开页面仍然计时。</p></div><a class="miniAction" href="#/plan/calculator">打开四科算分与提分路径 →</a></div><div class="mock-controls"><label>读写试卷　<select data-track>' +
       options +
       '</select></label><div role="group" aria-label="模拟轮次" class="mock-controls">' + roundSwitch +
       '</div></div>' + certificateHTML(certificate) + '<section class="panel panelBody"><h2 class="cardTitle">第 ' + (round + 1) +

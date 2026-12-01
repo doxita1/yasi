@@ -1281,7 +1281,7 @@ export function mountReview(container, { onNavigate, onUpdate, itemKey } = {}) {
       if (w.blindDictation || (!w.homeWarmup && fromStudio(w)) || (w.problem && !Array.isArray(w.problem.options))) {
         const prompt = w.blindDictation ? w.gap || w.meaning : w.problem?.prompt || w.word;
         const answer = w.blindDictation ? w.word : w.problem?.correctAnswer || w.problem?.options?.[w.problem.answer] || w.meaning;
-        const heading = w.blindDictation ? "听写词回想" : w.labRoute?.startsWith("synonyms/") ? "同义替换复习" :
+        const heading = w.blindDictation ? "听写词回想" : w.labRoute?.startsWith("dictation/part1/") ? "Part 1 速记复习" : w.labRoute?.startsWith("synonyms/") ? "同义替换复习" :
           w.labRoute?.startsWith("pastpapers/") ? "剑雅真题复习" : w.drillId ? "语法阶梯错题复习" :
           w.labRoute ? "通识与深度精进复习" : "错题回想";
         container.innerHTML = `<main class="ep-wrap">

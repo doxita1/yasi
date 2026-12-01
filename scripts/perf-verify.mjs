@@ -144,21 +144,27 @@ async function waterfall(client, entry, preloads) {
 
 // Start at the link click and cross a frame boundary with route-specific content visible.
 // On cached revisits the selector requires real result rows before the timer can stop.
-function observeRoutePaint({ route, selector }) {
+function observeRoutePaint({ route, selector, deepLink }) {
   window.measuredPaint = new Promise((resolve, reject) => {
     let start;
+    // The Part 2 shortcut opens the exam and canonicalizes to the speaking topic.
+    const destination = route.endsWith("/part2") && route.startsWith("speaking/") ? route.slice(0, -6) : route;
     function frame() {
       const main = document.querySelector("#main");
-      const target = main?.dataset.route === route && main.querySelector(selector);
+      const target = main?.dataset.route === destination && main.querySelector(selector);
       if (target?.getBoundingClientRect?.().height > 0) {
         requestAnimationFrame(() => resolve(performance.now() - start));
       } else if (performance.now() - start < 6000) requestAnimationFrame(frame);
       else reject(Error("Route failed to paint " + route + " " + selector + " (" + main?.dataset.route + "): " + main?.innerText.slice(0, 180)));
     }
-    document.addEventListener("click", () => {
+    const begin = () => {
       start = performance.now();
       requestAnimationFrame(frame);
-    }, { capture: true, once: true });
+    };
+    if (deepLink) {
+      begin();
+      location.hash = "#/" + route;
+    } else document.addEventListener("click", begin, { capture: true, once: true });
   });
 }
 
@@ -169,6 +175,7 @@ async function benchmark(browser, dist, verify) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   const errors = [], requests = [], metrics = {};
   page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   page.on("response", response => {
     if (response.status() >= 400) errors.push(response.status() + " " + response.url());
   });
@@ -178,7 +185,9 @@ async function benchmark(browser, dist, verify) {
   });
   try {
     if (theme) {
-      await page.addInitScript(({ key, appearance }) => localStorage.setItem(key, JSON.stringify(appearance)), {
+      await page.addInitScript(({ key, appearance }) => {
+        if (window === window.top) localStorage.setItem(key, JSON.stringify(appearance));
+      }, {
         key: APPEARANCE_KEY, appearance: MIKU_THEMES.has(theme) ?
           { theme, wallpaper: "miku-stage", wallpaperMode: "ambient" } : { theme },
       });
@@ -222,6 +231,9 @@ async function benchmark(browser, dist, verify) {
       assert.deepEqual(files.filter(file => file.endsWith(".js")).sort(), [...entries, ...preloads].sort());
       assert.ok(preloads.length <= 1, "Cold navigation should need at most one shared JS chunk");
       const coldScripts = await Promise.all([...entries, ...preloads].map(file => readFile(path.join(site.client, file), "utf8")));
+      assert.ok(!files.some(file => /(?:band-calculator|part1-drill)\.css$/.test(file)) &&
+        coldScripts.every(js => !js.includes("data-bc-field") && !js.includes("data-p1-answer") &&
+          !js.includes("Number of chairs needed")), "Wave 47 training rooms should load on first visit");
       assert.ok(["/share-poster.css", "/grammar-cheatsheet.css"].every(file => !files.includes(file)) &&
         coldScripts.every(js => !js.includes("下载高清 PNG 海报") && !js.includes("data-grammar-pattern")),
         "Poster rendering and grammar reference cards should load on first use");
@@ -283,7 +295,8 @@ async function benchmark(browser, dist, verify) {
     // and each chapter with the same click-to-paint budget as the rest of the app.
     const guideRoutes = verify || await page.locator('[data-nav="guide"]').count()
       ? ["guide", ...GUIDE_CHAPTERS.map(chapter => "guide/" + chapter.id)]
-          .map(route => [route, '[data-guide-section="' + (route.split("/")[1] || "overview") + '"] h2'])
+          .map(route => [route, verify && route === "guide/scoring" ? "[data-bc-path] li, [data-bc-path] .bcMet" :
+            '[data-guide-section="' + (route.split("/")[1] || "overview") + '"] h2'])
       : [];
     const adminData = { overview: ".admBars", users: "[data-action=detail]", whitelist: "[data-form=add]", activity: "[data-results] .admRow" };
     const individuallyMeasured = new Set(["home", "guide", "placement", "report", "words", "reading", "pastpapers", "materials", "settings", "admin"]);
@@ -292,10 +305,12 @@ async function benchmark(browser, dist, verify) {
       ["listening", "[data-open-blind]", i > 0],
       ["transcript/listening/" + canonicalInputUnit("listening", i) + "/blind", "[data-blind-input]"],
     ]) : [];
-    for (const [route, marker, cached] of [
+    for (const [route, marker, cached, deepLink] of [
       ...guideRoutes,
       ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
-      ...(verify ? [["report", ".reportOverview:has([data-share-poster=report]) [data-milestone]"]] : []),
+      ...(verify ? [["report", ".reportOverview:has([data-share-poster=report]) [data-milestone]"],
+        ["plan/calculator", "[data-bc-path]"], ["dictation", 'a[href="#/dictation/part1"]'],
+        ["dictation/part1", "[data-p1-answer]"]] : []),
       ["words", ".cw-feature h2"],
       ...(verify ? [
         ["words/starred/flashcards", "[data-fc-term]"],
@@ -336,6 +351,27 @@ async function benchmark(browser, dist, verify) {
           verify && route === "speaking" ? ".sp-recorder [data-ol=record]" :
           verify && route === "synonyms" ? "[data-syn-card]" :
           verify && route === "coach" ? "[data-coach-preset]" : "h1"]),
+      ...(verify ? [
+        ["courses", ".weeksGrid .weekCard", true], ["courses/1", ".weeksGrid .weekCard"],
+        ["day/1", "[data-plan]"], ["learn/1/vocab", ".ep-card"],
+        ["subject/vocab", ".taskList .task", false, true], ["subject/vocab/2", ".taskList .task"],
+        ["dictation/part1/q37", "[data-p1-answer]", false, true],
+        ["dictation/1", "[data-dict=start]", false, true],
+        ["lexis/1", "[data-do=start]", false, true], ["listening/1", "[data-do=start]", false, true],
+        ["reading/ted-r13-procrastination/study", "[data-reading-audio]", false, true],
+        ["listening/set-13/study", "[data-ted-view]", false, true],
+        ["materials", ".matHero h1", true], ["materials/rates", ".matMethodCard summary"],
+        ["accuracy", "[data-grammar-cheatsheet-toggle]", true], ["accuracy/cet4-1", "[data-drill-input]"],
+        ["sentences", "h1", true], ["sentences/roots", "[data-ss-word]"],
+        ["realenglish", "h1", true], ["realenglish/idioms", "[data-re-bookmark]"],
+        ["realenglish/quiz/idiom-01", "[data-re-choice]"], ["realenglish/dialogues", "[data-re-role]"],
+        ["plan", "[data-bc-path]", true], ["speaking/0/s-patient-teacher/part2", "[data-sp-exam]"],
+        ["settings", ".settingsNav a", true], ["settings/accounts", ".acctSettings .panel"],
+        ["settings/notifications", "#notificationsPanel"],
+        ["pastpapers", ".real-exams h1", true], ["pastpapers/cam10-a/1/speaking", ".re-record", false, true],
+        ["pastpapers/cam10-a/1/listening", ".re-audio-spread .re-questions", true, true],
+        ["transcript/pastpapers/cam10-a/1/part/1", ".ts-past-prose"],
+      ] : []),
       ["admin"], ["admin/users"], ["admin/whitelist"], ["admin/activity"], ["admin/users", adminData.users, true], ["home", ".deskHeader h1"],
     ]) {
       const admin = route.startsWith("admin");
@@ -346,8 +382,9 @@ async function benchmark(browser, dist, verify) {
         new URL(response.url()).pathname === "/api/admin/" + tab && response.request().method() === "GET");
       if (route.startsWith("words/paper/")) await page.locator("[data-exam-vocab-drawer] summary").click();
       if (route.includes("/word/w-")) await page.locator("[data-fc=flip]").click();
-      await page.evaluate(observeRoutePaint, { route, selector });
-      await page.locator('a[href="#/' + route + '"]').first().click();
+      if (route === "learn/1/vocab") await page.locator('details:has(a[href="#/learn/1/vocab"]) summary').click();
+      await page.evaluate(observeRoutePaint, { route, selector, deepLink });
+      if (!deepLink) await page.locator('a[href="#/' + route + '"]').first().click();
       const ms = await page.evaluate(() => window.measuredPaint);
       const label = route + (cached ? " (cached)" : "");
       const metric = "Route " + label + " (ms)";
@@ -359,6 +396,7 @@ async function benchmark(browser, dist, verify) {
         await page.locator('[data-paper-open="reading"]').first().waitFor();
       }
       if (route === "settings") await page.locator("#profileForm").waitFor();
+      if (route === "settings/notifications") await page.locator("#notificationForm").waitFor();
       if (admin) {
         const response = await tabRead;
         assert.equal(response.status(), 200);

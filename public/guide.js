@@ -97,7 +97,7 @@ function rawReference() {
 }
 
 function calculators() {
-  return `<div class="guideCalculators" data-guide-calculators>
+  return `<div data-band-mount></div><div class="guideCalculators" data-guide-calculators>
     <section class="guideCard guideCalculator"><h3>雅思四科总分计算器</h3>
       <div class="guideBands">${skills.map(([id, label]) => `<label>${label}
         <select data-band="${id}">${bands.map(band => `<option value="${band}"${band === 6 ? " selected" : ""}>${band.toFixed(1)}</option>`).join("")}</select>
@@ -286,7 +286,7 @@ function bindFaq(root, item, events) {
   }
 }
 
-export function mountGuide(container, { section, item } = {}) {
+export function mountGuide(container, { section, item, mountBandCalculator } = {}) {
   const chapter = GUIDE_CHAPTERS.find(entry => entry.id === section) || GUIDE_CHAPTERS[0];
   const index = GUIDE_CHAPTERS.indexOf(chapter);
   const widget = { scoring: calculators, examday: checklist, roadmap, faq }[chapter.id];
@@ -300,11 +300,13 @@ export function mountGuide(container, { section, item } = {}) {
   const root = container.firstElementChild;
   const controller = new AbortController();
   const events = { signal: controller.signal };
+  const unmountCalculator = chapter.id === "scoring" ? mountBandCalculator?.(root.querySelector("[data-band-mount]")) : null;
   if (chapter.id === "scoring") bindCalculators(root, events);
   if (chapter.id === "roadmap") bindRoadmap(root, events);
   if (chapter.id === "faq") bindFaq(root, item, events);
   const unsubscribe = bindChecklist(root, events);
   return () => {
+    unmountCalculator?.();
     unsubscribe();
     controller.abort();
   };

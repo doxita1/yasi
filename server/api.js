@@ -294,12 +294,16 @@ function mergeAttempt(previous, incoming, progressKey) {
     combined.graded = finished.graded;
     combined.total = finished.total;
   }
-  if (/^sentences\/read\/s\d+$/.test(combined.labRoute) && (previous.total === 3 || incoming.total === 3)) {
-    const marked = [answers[0], answers[1], answers[2]].filter(a => a?.submitted);
-    combined.total = 3;
+  let quizLength;
+  if (/^sentences\/read\/s\d+$/.test(combined.labRoute) && (previous.total === 3 || incoming.total === 3)) quizLength = 3;
+  if (progressKey.startsWith("attempt.part1:") && combined.part1Drill && Array.isArray(combined.sequence) &&
+      [1, 10, 12].includes(combined.sequence.length)) quizLength = combined.sequence.length;
+  if (quizLength) {
+    const marked = Array.from({ length: quizLength }, (_, i) => answers[i]).filter(a => a?.submitted);
+    combined.total = quizLength;
     combined.graded = marked.length;
     combined.correct = marked.filter(a => a.correct).length;
-    if (!combined.completed && marked.length === 3) {
+    if (!combined.completed && marked.length === quizLength) {
       combined.completed = true;
       combined.completedAt = marked.map(a => a.submittedAt).sort().at(-1);
     }

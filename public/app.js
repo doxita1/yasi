@@ -353,6 +353,7 @@ function report(plannerReportHtml) {
       "学习报告",
       "查看各项训练的积累，找到下一步值得花时间的练习。",
       "LEARNING REPORT",
+      link("plan/calculator", "打开四科算分与提分路径 " + icon("right", 14), "miniAction"),
     ) +
     plannerReportHtml(buildSmartPlan(state())) +
     '<div class="dashboard"><div class="column"><section class="panel panelBody"><h2 class="cardTitle">最近七天的计时练习</h2><p class="pageNote">仅汇总练习中记录的时长。有学习记录但没有累计时长的日期标为「未计时」。</p><div class="barGrid">' +
@@ -527,7 +528,7 @@ async function render({ navigation = false, remote = false } = {}) {
       words: b === "flashcards" || attemptId === "flashcards" ? "沉浸闪卡" : a === "errors" ? "单词错题本" : "四级夯基 → 雅思核心词汇",
       quickreview: "每日复习",
       materials: "资料精练",
-      dictation: "词汇听写",
+      dictation: a === "part1" ? "Part 1 速记专项" : "词汇听写",
       lexis: "学术词汇",
       synonyms: "高频同义替换库",
       accuracy: "语法与改写",
@@ -590,8 +591,11 @@ async function render({ navigation = false, remote = false } = {}) {
     }
     const week = Number(a) || undefined;
     if (page === "guide") {
-      const { mountGuide } = await import("./guide.js");
-      if (run === version) dispose = mountGuide(main, { section: a, item: b });
+      const [{ mountGuide }, calculator] = await Promise.all([
+        import("./guide.js"), a === "scoring" && import("./band-calculator.js"),
+        a === "scoring" && loadRouteStyles("/band-calculator.css"),
+      ]);
+      if (run === version) dispose = mountGuide(main, { section: a, item: b, mountBandCalculator: calculator?.mountBandCalculator });
       return;
     }
     if (page === "placement") {
@@ -611,8 +615,10 @@ async function render({ navigation = false, remote = false } = {}) {
       return;
     }
     if (page === "plan") {
-      const { mountPlanView } = await import("./plan-view.js");
-      if (run === version) dispose = mountPlanView(main);
+      const [{ mountPlanView }] = await Promise.all([
+        import("./plan-view.js"), loadRouteStyles("/band-calculator.css"),
+      ]);
+      if (run === version) dispose = mountPlanView(main, { section: a });
       return;
     }
     if (page === "sentences") {
@@ -672,6 +678,16 @@ async function render({ navigation = false, remote = false } = {}) {
       const { mountMaterials } = await import("./materials.js");
       if (run === version)
         dispose = mountMaterials(main, { unit: a, question: b });
+      return;
+    }
+    if (page === "dictation" && a === "part1") {
+      const [{ mountPart1Drill }] = await Promise.all([
+        import("./part1-drill.js"), loadRouteStyles("/part1-drill.css"),
+      ]);
+      if (run === version) dispose = mountPart1Drill(main, {
+        question: /^q\d+$/.test(b || "") ? Number(b.slice(1)) - 1 : undefined,
+        attemptKey: attemptId ? decodeURIComponent(attemptId) : undefined,
+      });
       return;
     }
     if (page === "listening" || page === "lexis" || page === "dictation") {

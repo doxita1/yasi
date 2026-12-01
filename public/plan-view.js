@@ -1,6 +1,7 @@
 import { esc, icon } from "./icons.js";
 import { examCountdown } from "./exam-countdown.js";
 import { planTimeline } from "./smart-planner.js";
+import { mountBandCalculator } from "./band-calculator.js";
 import { flushSync, getState, localDate, subscribe, updateProfile } from "./sync.js";
 
 const modes = [
@@ -105,7 +106,7 @@ function roadmap(profile) {
   </section>`;
 }
 
-export function mountPlanView(container) {
+export function mountPlanView(container, { section } = {}) {
   const initial = getState().profile;
   container.innerHTML = `<header class="pageHead"><div><h1>智能计划</h1>
     <p>选好学习周期与重点科目，让每天的练习跟上你的节奏。</p></div></header>
@@ -119,6 +120,7 @@ export function mountPlanView(container) {
           </div></div>
         <div data-sprint-slot></div>
       </section>
+      <div data-band-mount></div>
       <fieldset class="planModes panel"><legend class="planVisuallyHidden">计划模式</legend>
         <h2 class="cardTitle" aria-hidden="true">选择学习周期</h2>
         <div class="planModeGrid">${modes.map(([id, size, unit, label]) => `<label class="planMode">
@@ -229,6 +231,12 @@ export function mountPlanView(container) {
   });
   showCountdown(initial.examDate);
   showPreview();
+  const bandMount = container.querySelector("[data-band-mount]");
+  const unmountCalculator = mountBandCalculator(bandMount);
+  if (section === "calculator") {
+    bandMount.scrollIntoView({ block: "start" });
+    bandMount.querySelector("h2").focus({ preventScroll: true });
+  }
   const unsubscribe = subscribe(onState);
   let timer;
   function refreshDay() {
@@ -246,6 +254,7 @@ export function mountPlanView(container) {
   refreshDay();
   document.addEventListener("visibilitychange", refreshDay);
   return () => {
+    unmountCalculator();
     unsubscribe();
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", refreshDay);
