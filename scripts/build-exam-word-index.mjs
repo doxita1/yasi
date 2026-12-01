@@ -22,7 +22,7 @@ const dedup = values => [...new Set(values)];
 
 // Mirrored form controls replace printed question numbers with blanks and flatten line breaks.
 const comparisonText = text => " " + (text.toLowerCase().match(/[a-z]+/g) || []).join(" ") + " ";
-function questionCopies(paper, archivePages) {
+function questionCopies(paper) {
   return paper.groups.map(group => {
     const controls = paper.questions.filter(q => q.part === group.part && q.group === group.id);
     const instruction = comparisonText(group.instruction);
@@ -31,7 +31,6 @@ function questionCopies(paper, archivePages) {
     return [
       texts(group.text),
       texts(group.instruction, prompts, options),
-      texts(group.figures.map(figure => archivePages[figure])),
     ].filter(copy => copy.length);
   });
 }
@@ -99,12 +98,12 @@ export async function loadSources() {
         if (!paper && !archive) continue;
         const fields = paper && reverse ? examPassages(paper, skill)
           : archive ? texts(archive.pages.map(page => {
-            const text = archivePages[page.figure];
+            const text = page.text || archivePages[page.figure];
             if (!text) throw Error("Missing indexed original page: " + page.figure);
             return text;
           }), skill === "listening" && Object.values(test.audioscripts || {}).map(speech))
-          : texts((paper.tasks || paper.parts).map(p => /[a-z]/i.test(p.prompt) ? p.prompt : archivePages[p.figure]));
-        const groups = paper && reverse ? questionCopies(paper, archivePages) : [];
+          : texts((paper.tasks || paper.parts).map(p => [p.prompt, p.sample, p.comment]));
+        const groups = paper && reverse ? questionCopies(paper) : [];
         // Some matching questions use real words. Exclude answer codes
         // (single letters, uppercase initials, Roman numerals and verdicts).
         const answers = (paper?.questions || []).filter(q => q.type === "fill" ||
@@ -161,9 +160,8 @@ export function buildIndex(vocabulary, sources) {
       if (answer) count.answers += n;
     }
     for (const text of source.body || source.texts) match(text, id => record(id, false));
-    // A printed group, its input controls and the recovered question image
-    // are parallel renditions. Reconcile per word so a spelling omitted by
-    // OCR is still found in the control, without counting the same stem twice.
+    // The typeset question group and its answer controls share stems and
+    // option pools. Count each printed occurrence only once.
     for (const copies of source.groups || []) {
       const best = new Map();
       for (const copy of copies) {

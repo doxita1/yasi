@@ -4,6 +4,7 @@ The ranges are inclusive physical PDF pages, independently checked against the
 printed Test A/B, Writing Task 1 and following Test/Tapescripts headings.
 """
 import hashlib
+import gzip
 import json
 from pathlib import Path
 
@@ -26,8 +27,10 @@ EARLY_SOURCE_HASH = {
 }
 
 
-def extract_supplements(root, sources, out):
+def extract_supplements(root, sources, out, archive_text):
     papers=[]
+    with gzip.open(Path(__file__).with_name('real-exam-supplement-text.json.gz'), 'rt', encoding='utf8') as file:
+        corrected = json.load(file)
     for volume,ranges in MODULES.items():
         path=sources[f'cam{volume}-a']
         signature=EARLY_SOURCE_HASH.get(volume)
@@ -52,6 +55,7 @@ def extract_supplements(root, sources, out):
                         if side=='R': box.x0=box.width/2
                         frame={'number':number,'figure':'supplements/'+figure(page,out/'supplements',
                                f'{id}-p{number}{side.lower()}',box)}
+                        frame['text']=corrected.get(frame['figure']) or archive_text(page,box)
                         if side: frame['side']=side
                         paper[skill].append(frame)
                 papers.append(paper)

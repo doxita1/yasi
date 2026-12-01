@@ -15,6 +15,25 @@ const damagedDisplay = value => /[{}~^\\\uFFFD]|[a-z][0-9][a-z]|[a-z][@_|][a-z]|
   .test(value.replace(/\b[\w.%+-]+@[\w.-]+\.[a-z]{2,}\b/gi,""));
 const overlap = (a,b) => a.some(v => b.includes(v));
 const figures = new Set();
+const brokenText = /[\u0000-\u0008\u000b-\u001f\u007f\ufffd\p{Script=Han}\p{Co}]|请作答上方原题中标为/u;
+
+function english(value, label) {
+  assert.ok(typeof value === "string" && /[a-z]{2}/i.test(value) && !brokenText.test(value), label);
+}
+
+function verifyGraphic(item, required) {
+  assert.equal(typeof item.hasGraphic, "boolean", "Missing explicit graphic classification");
+  if (required !== undefined) assert.equal(item.hasGraphic, required);
+  const clips = item.graphicFigures || (item.graphicFigure ? [item.graphicFigure] : []);
+  assert.equal(clips.length > 0, item.hasGraphic, "Artwork and classification disagree");
+  if (!item.hasGraphic) return;
+  assert.ok(["chart","map","diagram","flowchart","plan","table","process","graph"].includes(item.graphicKind), item.graphicKind);
+  const originals = (item.figures || [item.figure]).filter(Boolean).map(p => p.replace(/^\/real-exams\//, ""));
+  for (const clip of clips) {
+    assert.ok(!originals.includes(clip.replace(/^\/real-exams\//, "")), "Artwork must be cropped to the visual");
+    figure(clip);
+  }
+}
 
 function safeRelative(value) {
   assert.equal(typeof value, "string");
@@ -47,7 +66,12 @@ function verifyPaper(paper, kind, official) {
   const groupIds = new Set();
   const groupNumbers = [];
   for (const g of paper.groups) {
-    assert.ok(!groupIds.has(g.id) && g.instruction.trim() && (g.text || g.figures?.length), "Incomplete/duplicate group " + g.id);
+    assert.ok(!groupIds.has(g.id), "Duplicate group " + g.id);
+    english(g.instruction, "Missing instructions for Q" + g.id);
+    english(g.text, "Missing native text for Q" + g.id);
+    assert.doesNotMatch(g.instruction, /\bD o the following/i, "Split word in the printed directions");
+    assert.ok(!/^Questions?\s*[\d\s–—-]+$/i.test(g.instruction.trim()), "Bare question range for Q" + g.id);
+    verifyGraphic(g);
     assert.ok(!damagedDisplay(g.instruction) && !damagedDisplay(g.text),"Damaged selectable text in group "+g.id);
     groupIds.add(g.id);
     const instruction = g.instruction.replace(/[–—]/g,"-");
@@ -59,7 +83,8 @@ function verifyPaper(paper, kind, official) {
       assert.equal(q?.group,g.id);
       assert.equal(q.part,g.part);
       assert.ok(!damagedDisplay(q.prompt) && !/[\u0000-\u0008\u000b-\u001f]/.test(q.prompt),"Damaged question text: Q"+n);
-      if (q.prompt.startsWith("请作答上方原题")) assert.ok(g.figures?.length,"Missing original question image: Q"+n);
+      english(q.prompt, "Missing English question stem for Q" + n);
+      assert.doesNotMatch(q.prompt, /^Example(?: Answer)?:/i, "Printed example attached to Q" + n);
       assert.ok(g.sourcePages.includes(q.sourcePage),"Numbered question outside its PDF group: "+n);
       assert.ok(["text-layer","printed-heading","page-ocr","page-image"].includes(q.numberEvidence),"Missing printed question witness: "+n);
       if (declared) {
@@ -133,6 +158,7 @@ export function verifyRealExams() {
   figures.clear();
   const index = load("index.json"), results = [], books = new Set(), files = new Set();
   const errors = [];
+  const coverage = {papers:0, groups:0, questions:0, graphicGroups:0, writing:0, samples:0, speaking:0};
   for (const b of index.books) {
     assert.match(b.id,/^cam\d+-[ag]$/);
     assert.ok(!books.has(b.id) && !files.has(b.shard));
@@ -151,6 +177,7 @@ export function verifyRealExams() {
         safeRelative(original.sourcePath);
         for (const page of original.pages) {
           assert.ok(Number.isInteger(page.number) && page.number > 0);
+          english(page.text, `${b.id} T${t.number} ${kind} p${page.number}: missing archived text`);
           figure(page.figure);
         }
       }
@@ -168,6 +195,10 @@ export function verifyRealExams() {
             const firstPage = Math.min(...Object.keys(ledger.keys).map(Number));
             assert.equal(paper.answerPage, firstPage + 2*i + Number(kind === "reading"),"Printed test/key page linkage");
             verifyPaper(paper,kind,ledger.keys[paper.answerPage]);
+            coverage.papers++;
+            coverage.groups += paper.groups.length;
+            coverage.questions += n;
+            coverage.graphicGroups += paper.groups.filter(g => g.hasGraphic).length;
             counts.checked += n;
             counts[kind]++;
           } else {
@@ -175,7 +206,16 @@ export function verifyRealExams() {
             const count = kind === "writing" ? 2 : paper.sourceFormat === "legacy" ? 1 : 3;
             assert.deepEqual(paper[field].map(item => item.number),range(count));
             for (const item of paper[field]) {
-              assert.ok(item.prompt?.trim() && item.sourcePages?.length);
+              english(item.prompt, "Missing original task text");
+              assert.ok(item.sourcePages?.length);
+              verifyGraphic(item, kind === "writing" && b.category === "A" && item.number === 1);
+              coverage[kind]++;
+              if (item.samplePages?.length) {
+                english(item.sample, "Missing candidate or model answer");
+                assert.ok(item.sample.trim().length > 200, "Incomplete candidate or model answer");
+                if (item.comment) english(item.comment, "Unreadable examiner comment");
+                coverage.samples++;
+              }
               if (item.figure) figure(item.figure);
               item.sampleFigures?.forEach(figure);
             }
@@ -213,12 +253,17 @@ export function verifyRealExams() {
       for (const pages of [paper.reading,paper.writing]) {
         assert.ok(pages.length && pages.every(p=>Number.isInteger(p.number) && p.number>0));
         assert.deepEqual(pages.map(p=>p.number),pages.map(p=>p.number).sort((a,b)=>a-b));
-        pages.forEach(p=>figure(p.figure));
+        pages.forEach(p => {
+          english(p.text, paper.id + " p" + p.number + ": missing appendix text");
+          figure(p.figure);
+        });
       }
     }
   }
   if (errors.length) throw Error(errors.join("\n"));
-  return {results,essays:essays.length,figures:figures.size,scans:index.scans.length};
+  assert.deepEqual([coverage.papers, coverage.groups, coverage.questions, coverage.writing, coverage.samples, coverage.speaking],
+    [182, 1434, 7280, 192, 176, 296], "Published paper and text coverage");
+  return {results,coverage,essays:essays.length,figures:figures.size,scans:index.scans.length};
 }
 
 if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {

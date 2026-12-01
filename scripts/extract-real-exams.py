@@ -7,6 +7,7 @@ LR output. Ordinary builds always re-extract from the supplied PDFs.
 import argparse
 from collections import Counter
 import hashlib
+import gzip
 import json
 from pathlib import Path
 import re
@@ -18,6 +19,7 @@ import tempfile
 import pymupdf
 
 from real_exam_essays import extract_essays
+from real_exam_graphics import attach_graphics
 from real_exam_display_text import check_display
 from real_exam_productive import figure, productive_skills
 from real_exam_supplements import extract_supplements
@@ -48,9 +50,40 @@ READ_ONLY = {
 }
 
 
+def archive_text(page, rect, top=0):
+    """Keep the physical blocks' column order, joining typeset line wraps."""
+    paragraphs=[]
+    for block in page.get_text('dict',flags=pymupdf.TEXTFLAGS_TEXT)['blocks']:
+        lines=[]
+        for line in block.get('lines',[]):
+            box=pymupdf.Rect(line['bbox'])*page.rotation_matrix
+            if box.y0<top-2 or not rect.contains((box.tl+box.br)/2): continue
+            s=''.join(span['text'] for span in line['spans']).replace('\xad','').strip()
+            s=re.sub(r'\s+',' ',s)
+            for broken,word in (('P e r c u s s i o n','Percussion'),('R E C R U I T M E N T','RECRUITMENT'),
+                                ('E x a m p l e','Example'),('A n s w e r','Answer'),('S E C T I O N','SECTION'),
+                                ("4 8 % o f A u s t r a l i a ' s w a t e r .","48% of Australia's water.")):
+                s=s.replace(broken,word)
+            if not s: continue
+            marginal=box.y1<rect.height*.15 or box.y0>rect.height*.88
+            if marginal and re.fullmatch(r'Practice Test \d+|Test \d+|\d(?:\s?\d){0,2}|Reading|Listening|General Training Module',s,re.I):continue
+            starts_item = re.match(r'^(?:\d{1,2}[.)]?|[A-H]|[ivx]+|[•–])\s',s)
+            if lines and not starts_item and not re.search(r'[:?]$',lines[-1]):
+                lines[-1]+=' '+s
+            else: lines.append(s)
+        if lines: paragraphs.append('\n'.join(lines))
+    return '\n\n'.join(paragraphs)
+
+
 def original_pages(path, root, book, tests, issues, out):
     """Make quarantined material available without exposing a grading form."""
     reasons={(i.get('test'),i.get('skill')):i['reason'] for i in issues}
+    with gzip.open(BASE/'scripts/real-exam-passage-ocr.json.gz','rt',encoding='utf-8') as stream:
+        corrected=json.load(stream).get(book,{})
+    passage_bounds=load(BASE/'scripts/real-exam-passage-pages.json').get(book,{})
+    # Source-checked question pages whose native OCR confuses English letters
+    # with CJK glyphs. These accompany the existing passage transcriptions.
+    corrected_questions=load(BASE/'scripts/real-exam-archive-text.json').get(book,{})
     with pymupdf.open(path) as doc:
         for n,bounds in READ_ONLY[book].items():
             for skill,interval in zip(('listening','reading'),bounds):
@@ -70,6 +103,16 @@ def original_pages(path, root, book, tests, issues, out):
                     if side=='R': rect.x0=rect.width/2
                     name=f'{book}-original-p{number}{side.lower()}'
                     frame={'number':number,'figure':figure(page,out,name,rect)}
+                    revised=corrected.get(str(number)) if skill=='reading' and not side else None
+                    if str(number) in corrected_questions:
+                        frame['text']=corrected_questions[str(number)]
+                    elif revised:
+                        limit=next(y for entries in passage_bounds[str(n)].values()
+                                   for p,y in entries if p==number)
+                        frame['text']='\n\n'.join(filter(None,(revised,archive_text(page,rect,limit))))
+                    else: frame['text']=archive_text(page,rect)
+                    if not frame['text']:
+                        raise ValueError(f'{book} {skill}: empty archive page {number}{side}')
                     if side: frame['side']=side
                     item['pages'].append(frame)
                 tests[n].setdefault('readOnly',{})[skill]=item
@@ -185,7 +228,7 @@ def cached_productive(path,book,numbers,out_dir):
     # Cache only locally; invalidate when the source file or extraction code changes.
     info=path.stat()
     digest=hashlib.sha256()
-    for name in ('real_exam_productive.py','real_exam_samples.py','real-exam-writing-text.json','real-exam-speaking-text.json.gz'):
+    for name in ('real_exam_productive.py','real_exam_samples.py','real-exam-writing-text.json','real-exam-speaking-text.json.gz','real-exam-sample-text.json.gz'):
         digest.update((BASE/'scripts'/name).read_bytes())
     digest=digest.hexdigest()
     key=f'{info.st_size}-{info.st_mtime_ns}-{digest}'
@@ -199,6 +242,7 @@ def cached_productive(path,book,numbers,out_dir):
     figures=[x['figure'] for t in tests.values() for group in [t['writing']['tasks'],t['speaking']['parts']]
              for x in group if 'figure' in x]
     figures.extend(p for t in tests.values() for task in t['writing']['tasks'] for p in task.get('sampleFigures', []))
+    figures.extend(p for t in tests.values() for task in t['writing']['tasks'] for p in task.get('graphicFigures', []))
     save(cache,{'key':key,'tests':tests,'issues':issues,'figures':figures})
     return tests,issues
 
@@ -229,7 +273,7 @@ def assemble(options, out):
     shelf,sources,scanned=discover(root)
     audio=audio_inventory(root,shelf)
     titles=load(BASE/'scripts/real-exam-titles.json')
-    supplements=extract_supplements(root,sources,out)
+    supplements=extract_supplements(root,sources,out,archive_text)
     save(out/'supplements.json',supplements)
     essays=extract_essays(root)
     save(out/'essays-2015-2020.json',{'essays':essays})
@@ -266,7 +310,9 @@ def assemble(options, out):
                 test['audioscripts']=scripts_by_part
         if book in READ_ONLY:
             original_pages(path,root,book,tests,[i for i in issues if i.get('book')==book],out)
-        check_display(tests.values())
+        if options.reuse_lr_cache:
+            check_display(tests.values())
+        attach_graphics(tests.values(), path, out)
         all_books[book]=list(tests.values())
     # A16 / A18 only have a scan in this collection. The shared skills come
     # from the General book, with the source book/physical PDF retained per skill.

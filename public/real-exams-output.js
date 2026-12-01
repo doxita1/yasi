@@ -2,13 +2,35 @@ import { renderStudyLinks } from "./study-links.js";
 import { esc, icon } from "./icons.js";
 import { getState, getDraft, saveDraft, saveAttempt, putAudio, getAudio, getAccountScope, startAccountRecording } from "./sync.js";
 import { openStudioCoach } from "./studio-tools.js";
-import { back, figures } from "./real-exams.js";
+import { back } from "./real-exams.js";
+import { graphic, nativeText, originScan } from "./real-exams-print.js";
 
 const wordCount = text => (text.match(/\b[A-Za-z0-9]+(?:[’'-][A-Za-z0-9]+)*\b/g) || []).length;
 const source = (path, item) => `<details class="re-origin"><summary>原书出处</summary><code>E:\\yasi\\${esc(path.replaceAll("/","\\"))}</code>
   ${item.sourcePages?.length ? `<p>PDF 第 ${item.sourcePages.map(esc).join("、")} 页</p>` : ""}</details>`;
 const tabs = (items, current, label) => `<div class="re-tabs" role="group" aria-label="${label}">${items.map(item =>
   `<button class="btn" data-output-part="${item.number}" aria-pressed="${current === item.number}">${label} ${item.number}</button>`).join("")}</div>`;
+
+function speakingCopy(part) {
+  const text = part.prompt.trim();
+  if (part.number === 2) {
+    const cue = /\bYou should say\s*:/i.exec(text);
+    if (!cue) return nativeText(text);
+    const topic = nativeText(text.slice(0,cue.index));
+    const notes = text.slice(cue.index + cue[0].length).trim()
+      .replace(/\b(and explain|when and)\s*\n\s*/gi, "$1 ")
+      .split(/\n+/).map(s => s.replace(/^[•●▪]\s*/, "").trim()).filter(Boolean);
+    return `${topic}<p class="re-cue-label">${esc(cue[0])}</p><ul class="re-bullets">${notes.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
+  }
+  return text.split(/\n+/).map(line => {
+    const pair = /^(.{1,48}?)\s+(Example questions:|(?:What|Where|When|How|Who|Why|Which|Did|Do|Is|Are|Have|Would)\b.+\?.*)$/.exec(line);
+    if (pair && !/[?.!]/.test(pair[1]) && !/^(?:What|Where|When|How|Who|Why|Which|Did|Do|Is|Are|Have|Would)\b/i.test(pair[1])) {
+      return `<h3>${esc(pair[1])}</h3><p>${esc(pair[2])}</p>`;
+    }
+    if (/^(?:Discussion topics|Example questions):$/i.test(line)) return `<p class="re-topic-label">${esc(line)}</p>`;
+    return nativeText(line);
+  }).join("");
+}
 export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) {
   let record = getState().attempts[key] || {}, number = record.part || tasks[0].number;
   const active = () => tasks.find(task => task.number === number) || tasks[0];
@@ -21,9 +43,10 @@ export function mountWriting(root, {tasks,title,key,route,category,sourcePath}) 
     const hasSample = task.sample || task.comment || task.sampleFigures?.length;
     root.innerHTML = `${back}<header class="re-head"><h1>${esc(title)}</h1></header>${tabs(tasks,number,"Task")}
       <div class="re-spread re-writing"><section class="panel re-source">
-      <h2>Task ${number}</h2><div class="re-prompt" lang="en">${esc(task.prompt)}</div>${figures(task)}
-      ${hasSample ? `<details class="re-sample"><summary>原书范文与考官评语</summary><div class="re-prompt" lang="en">${esc(task.sample || "")}</div>
-      ${task.comment ? `<h3>考官评语</h3><p class="re-prompt" lang="en">${esc(task.comment)}</p>` : ""}${figures({figures:task.sampleFigures})}</details>` : ""}
+      <h2>Task ${number}</h2><div class="re-copy re-writing-prompt" lang="en">${nativeText(task.prompt)}</div>${graphic(task)}
+      ${originScan(task)}
+      ${hasSample ? `<details class="re-sample"><summary>${task.comment ? "原书范文与考官评语" : "原书范文"}</summary><div class="re-copy re-sample-text" lang="en">${nativeText(task.sample)}</div>
+      ${task.comment ? `<h3>考官评语</h3><div class="re-copy re-comment" lang="en">${nativeText(task.comment)}</div>` : ""}${originScan({figures:task.sampleFigures})}</details>` : ""}
       ${source(sourcePath, task)}</section><section class="panel re-editor">
         <label for="real-essay-draft">我的作文</label><textarea id="real-essay-draft" data-paper-draft lang="en" placeholder="Write your response here…">${esc(text)}</textarea>
         <div class="re-word-count"><span data-paper-words>${wordCount(text)} 词</span><span data-paper-draft-status role="status">${text ? "已保存草稿" : ""}</span></div>
@@ -130,7 +153,7 @@ export function mountSpeaking(root, {parts,title,key,route,sourcePath,sourceNote
     const recordings = record().recordings?.[number] || [];
     root.innerHTML = `${back}<header class="re-head"><h1>${esc(title)}</h1></header>${sourceNote ? `<p class="re-caption">${esc(sourceNote)}</p>` : ""}${tabs(parts,number,"Part")}
       <div class="re-spread re-speaking"><section class="panel re-source"><h2>Part ${number}</h2>
-      <div class="re-prompt" lang="en">${esc(part.prompt)}</div>${figures(part)}${source(sourcePath,part)}</section>
+      <div class="re-copy ${number === 2 ? "re-cue-card" : "re-speaking-prompt"}" lang="en">${speakingCopy(part)}</div>${originScan(part)}${source(sourcePath,part)}</section>
       <section class="panel re-record"><h2>口语练习</h2>
       ${number === 2 ? `<div class="re-prep"><strong data-speaking-clock>${phase ? "" : "准备 1:00 · 作答 2:00"}</strong>
       <div class="re-actions"><button class="btn" data-speaking-start>开始准备</button><button class="btn" data-speaking-talk>开始两分钟作答</button></div></div>` : ""}

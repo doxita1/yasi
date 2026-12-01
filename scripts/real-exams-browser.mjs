@@ -59,6 +59,93 @@ async function verifyMobileThemes(page) {
   }
 }
 
+async function verifyTypesetting(page, base) {
+  const shots = new URL("../.local/wave20-shots/", import.meta.url);
+  await mkdir(shots, {recursive:true});
+  async function openPaper(book, skill, selector) {
+    await page.goto("about:blank");
+    await page.goto(base + "/#/pastpapers/" + book + "/1/" + skill);
+    await page.locator(selector).first().waitFor();
+  }
+  async function layout() {
+    for (const width of [360, 390, 1440]) {
+      await page.setViewportSize({width, height:960});
+      for (const theme of ["paper", "mint", "night"]) {
+        const measured = await page.evaluate(async theme => {
+          (await import("/theme.js")).setAppearance({theme});
+          await new Promise(requestAnimationFrame);
+          const sections = [...document.querySelectorAll(".real-exams, .re-source, .re-questions, .re-listen, .re-writing, .re-speaking")];
+          return {theme:document.documentElement.dataset.theme, width:innerWidth,
+            overflow:Math.max(document.documentElement.scrollWidth - innerWidth,
+              ...sections.map(el => el.scrollWidth - el.clientWidth))};
+        }, theme);
+        assert.deepEqual([measured.theme, measured.width], [theme, width]);
+        assert.equal(measured.overflow, 0, page.url() + " overflows at " + width + "px in " + theme);
+      }
+    }
+  }
+  async function capture(skill, theme) {
+    await page.evaluate(async theme => {
+      (await import("/theme.js")).setAppearance({theme});
+      await document.fonts.ready;
+      window.scrollTo(0, 0);
+    }, theme);
+    assert.equal(await page.locator("html").getAttribute("data-theme"),theme);
+    const png = await page.screenshot({path:fileURLToPath(new URL("pastpaper-" + skill + "-" + theme + ".png", shots)), animations:"disabled"});
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1440,960]);
+  }
+  const visibleImages = () => page.locator(".real-exams img:visible").count();
+  await page.goto(base + "/#/pastpapers/cam14-a/2/reading/q27");
+  await answer(page,27).waitFor();
+  assert.equal(await answer(page,27).locator("option").last().getAttribute("value"),"ix",
+    "Offer the printed heading range in Cambridge 14 Test 2");
+  for (const book of ["cam15-a", "cam10-a", "cam17-a"]) {
+    await openPaper(book, "reading", ".re-group");
+    await page.locator('[data-paper-part="1"]').click();
+    assert.equal(await visibleImages(), 0, book + " first reading passage displays a scan");
+    assert.ok((await page.locator("[data-re-passage-text]").innerText()).length > 500);
+    for (const stem of await page.locator(".re-question-stem").allInnerTexts()) assert.match(stem, /[a-z]{2}/i);
+    assert.ok(await page.locator(".re-instruction:visible").count());
+    if (book === "cam17-a") { await layout(); await capture("reading", "paper"); }
+  }
+  await openPaper("cam17-a", "listening", ".re-group");
+  await page.locator('[data-paper-part="1"]').click();
+  assert.equal(await visibleImages(), 0);
+  assert.equal(await page.locator("[data-open-transcript]").getAttribute("href"), "#/transcript/pastpapers/cam17-a/1/part/1");
+  assert.ok(await page.locator(".re-group-text:visible").count());
+  await layout(); await capture("listening", "night");
+
+  await openPaper("cam11-a", "listening", ".re-group");
+  await page.locator('[data-paper-part="2"]').click();
+  const map = page.locator('.re-group[data-has-graphic="true"] .re-graphic img').first();
+  await map.evaluate(img => img.decode());
+  assert.ok(await map.evaluate(img => img.naturalWidth > 300 && !!img.clientHeight));
+  assert.equal(await page.locator('.re-group[data-has-graphic="false"] img:visible, .re-origin-scan img:visible').count(), 0);
+  await layout();
+  assert.match(await map.evaluate(img => getComputedStyle(img).filter), /brightness\(0\./);
+
+  await openPaper("cam15-a", "writing", "[data-output-part]");
+  await page.locator('[data-output-part="1"]').click();
+  await page.locator(".re-graphic img").first().evaluate(img => img.decode());
+  await layout();
+  await page.locator('[data-output-part="2"]').click();
+  await page.locator(".re-sample > summary").click();
+  assert.equal(await visibleImages(), 0);
+  assert.ok((await page.locator(".re-writing-prompt").innerText()).length > 80);
+  assert.ok((await page.locator(".re-sample-text").innerText()).length > 200);
+  await layout();
+  await openPaper("cam15-g", "writing", "[data-output-part]");
+  await page.locator('[data-output-part="1"]').click();
+  assert.equal(await visibleImages(), 0);
+  await openPaper("cam17-a", "speaking", "[data-output-part]");
+  for (const number of [1, 2, 3]) {
+    await page.locator(`[data-output-part="${number}"]`).click();
+    assert.equal(await visibleImages(), 0);
+    if (number === 2) { await page.locator(".re-cue-card").waitFor(); await layout(); }
+  }
+  await page.evaluate(async () => (await import("/theme.js")).setAppearance({theme:"paper"}));
+}
+
 export async function verifyCatalogSources(page,base) {
   await page.goto(base + "/#/pastpapers");
   const supplements = page.locator("[data-paper-supplements]");
@@ -71,11 +158,14 @@ export async function verifyCatalogSources(page,base) {
   await sheets.first().locator(":scope > summary").click();
   assert.match(await sheets.first().locator("code").innerText(),/^E:\\yasi\\/);
   const sheetReading = sheets.first().locator('[data-supplement-pages="reading"]');
-  await sheetReading.locator("summary").click();
+  await sheetReading.locator(":scope > summary").click();
   assert.match(await sheetReading.locator("h3").first().innerText(),/100/);
   assert.match(await sheets.first().locator('[data-supplement-pages="writing"] h3').first().textContent(),/111/);
   assert.match(await sheets.nth(1).locator('[data-supplement-pages="reading"] h3').nth(1).textContent(),/47.*右页/);
   const pageImage = sheetReading.locator("img").first();
+  assert.ok((await sheetReading.locator(".re-copy").first().innerText()).length > 80);
+  assert.equal(await sheetReading.locator("img:visible").count(),0);
+  await sheetReading.locator(".re-origin-scan summary").first().click();
   await pageImage.scrollIntoViewIfNeeded();
   await pageImage.evaluate(img => img.decode());
   assert.ok(await pageImage.evaluate(img => img.naturalWidth >= 500));
@@ -93,6 +183,9 @@ export async function verifyCatalogSources(page,base) {
   const original = page.locator('[data-paper-readonly="reading"]');
   await original.click();
   assert.equal(await page.locator("[data-paper-answer],[data-paper-submit]").count(),0);
+  assert.ok((await page.locator("section.re-archive .re-copy").first().innerText()).length > 50);
+  assert.equal(await page.locator("section.re-archive img:visible").count(),0);
+  await page.locator("section.re-archive .re-origin-scan summary").first().click();
   const firstPage = page.locator("section.re-archive img").first();
   await firstPage.scrollIntoViewIfNeeded();
   await firstPage.evaluate(img => img.decode());
@@ -116,6 +209,7 @@ export async function verifyRealExams(browser, base) {
     }
     const p = await desktop.newPage(), m = await mobile.newPage();
     p.setDefaultTimeout(12000); m.setDefaultTimeout(12000);
+    await verifyTypesetting(p,base);
     await p.goto(base + "/#/pastpapers");
     await p.locator("[data-paper-quality] > summary").click();
     await p.locator("[data-quality-section]").first().waitFor();

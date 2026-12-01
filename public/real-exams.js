@@ -6,12 +6,10 @@ import { mountObjective } from "./real-exams-workspace.js";
 import { mountExamVocabDrawer } from "./exam-vocab-drawer.js";
 import { mountWriting, mountSpeaking } from "./real-exams-output.js";
 import { assetPath, loadShard, paperKey, paperRoute, paperTitle, skills } from "./real-exams-index.js";
-export { assetPath, paperKey, paperRoute, paperTitle, skills };
+import { figures, nativeText, originScan } from "./real-exams-print.js";
+export { assetPath, figures, paperKey, paperRoute, paperTitle, skills };
 
 const symbols = {reading:"book", listening:"headphones", writing:"pen", speaking:"mic"};
-export const figures = item => (item.figures?.length ? item.figures : item.figure ? [item.figure] : []).map((path, i) =>
-  `<a class="re-figure" href="${esc(assetPath(path))}" target="_blank" rel="noopener">
-    <img src="${esc(assetPath(path))}" loading="lazy" alt="原书题面或插图 ${i + 1}，点击查看大图"></a>`).join("");
 export const back = '<a class="re-back" href="#/pastpapers">← 剑雅真题库</a>';
 const filters = {category:"", number:"", skill:"", search:""};
 function titleBlock(title, sub = "") {
@@ -49,7 +47,7 @@ function bindSupplements(section) {
         <code>${esc(localPath(paper.sourcePath))}</code>
         ${["reading","writing"].filter(skill => paper[skill]?.length).map(skill => `<details data-supplement-pages="${skill}">
           <summary>${skills[skill]}原卷（${paper[skill].length} 页）</summary>
-          ${paper[skill].map(page => `<div class="re-archive"><h3>${esc(pageLabel(page))}</h3>${figures(page)}</div>`).join("")}</details>`).join("")}</details>`).join("");
+          ${paper[skill].map(page => `<div class="re-archive"><h3>${esc(pageLabel(page))}</h3>${page.text ? `<div class="re-copy" lang="en">${nativeText(page.text)}</div>` : ""}${originScan(page)}</div>`).join("")}</details>`).join("")}</details>`).join("");
       section.querySelector("[data-supplement-count]").textContent = papers.length + " 份";
     }).catch(() => { loading = undefined; body.textContent = "附卷目录暂时无法读取，请折叠后重试。"; });
   };
@@ -222,18 +220,18 @@ export function mountRealExams(container, [bookId, number, skill, question]) {
       const route = paperRoute(book, number, skill), title = paperTitle(book, number, skill);
       const reading = skill === "reading";
       const context = { page: skill, paperKey: hasVocab ? route : undefined };
-      const text = reading ? await loadShard("archive-reading-text.json").catch(() => ({})) : {};
+      const text = reading && archive.pages.some(page => !page.text) ? await loadShard("archive-reading-text.json").catch(() => ({})) : {};
       if (disposed) return;
-      context.text = text[archive.pages[0]?.figure] || Object.values(test.audioscripts || {})[0] || "";
+      context.text = archive.pages[0]?.text || text[archive.pages[0]?.figure] || Object.values(test.audioscripts || {})[0] || "";
       root.innerHTML = `${back}${titleBlock(title, "查阅原卷")}
         ${hasVocab ? '<div data-vocab-host></div>' : ""}
         ${reading ? vocabLensToggle() : skill === "listening" ? `<a class="miniAction" href="#/transcript/pastpapers/${esc(bookId)}/${number}/part/1">打开本卷 Audioscript 原文复盘页 →</a>` : ""}
         <section class="panel re-panel"><p>${esc(archive.reason)}</p><code>${esc(localPath(archive.sourcePath || book.sourcePath))}</code></section>
-        ${archive.pages.map(p => `<section class="panel re-panel re-archive"><h2>${esc(pageLabel(p))}</h2>${figures(p)}
-          ${text[p.figure] ? `<details class="archive-text"><summary>本页可查词文字（扫描识别）</summary><p lang="en">${esc(text[p.figure])}</p></details>` : ""}</section>`).join("")}
+        ${archive.pages.map(p => `<section class="panel re-panel re-archive"><h2>${esc(pageLabel(p))}</h2>
+          <div class="archive-text re-copy" lang="en">${nativeText(p.text || text[p.figure])}</div>${originScan(p)}</section>`).join("")}
         ${renderStudyLinks(context)}`;
       const stopDrawer = hasVocab && mountExamVocabDrawer(root.querySelector("[data-vocab-host]"), { paperKey: route, title });
-      const stopLens = reading && mountVocabLens(root, {selector: ".archive-text p", paperKey: route, title});
+      const stopLens = reading && mountVocabLens(root, {selector: ".archive-text", paperKey: route, title});
       cleanup = () => { if (stopDrawer) stopDrawer(); if (stopLens) stopLens(); };
       return;
     }

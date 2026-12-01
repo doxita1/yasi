@@ -88,6 +88,28 @@ test("parenthetical prefixes, suffixes, embedded alternatives and overlapping un
   assert.equal(gradeExam([{number:1,answer:"D F / F D",selectionCount:2}],{1:"D,D"}).score,0);
 });
 
+test("recovered groups include the actual numbered material and the applicable answer limits", () => {
+  const t = read("cam15-a").tests[0];
+  assert.match(t.reading.groups[0].instruction, /ONE WORD ONLY/);
+  assert.match(t.reading.groups[0].text, /The nutmeg tree and fruit/);
+  assert.match(t.reading.questions[1].prompt, /surrounds the fruit and breaks open/);
+  assert.equal(t.reading.groups[0].hasGraphic, false);
+  assert.match(t.listening.questions[8].prompt, /you receive at interview/);
+  assert.match(read("cam15-g").tests[0].reading.questions[18].prompt, /likelihood of injury/);
+  const wheel = read("cam11-a").tests[0].reading;
+  const group = wheel.groups.find(g => g.first === 20);
+  assert.equal(group.graphicKind, "diagram");
+  assert.match(group.text, /Falkirk Wheel/);
+  assert.match(wheel.questions[21].prompt, /Hydraulic motors drive/);
+  const glazing = read("cam3-a").tests[3].listening.groups.find(g => g.first === 39);
+  assert.equal(glazing.graphicFigures.length, 2, "Both the glazing and house-layout options are graphical");
+  assert.match(glazing.text, /Highway/i);
+  const hazards = read("cam18-g").tests[3].reading.groups.find(g => g.first === 22);
+  assert.match(hazards.text, /Overhead obstacles[^\n]*23/);
+  assert.match(hazards.text, /Unsuitable steps[^\n]*24/);
+  assert.match(read("cam9-a").tests[0].listening.questions[0].prompt, /^Type of work/i);
+});
+
 test("candidate scripts and examiner feedback stay attached to the printed writing task",()=>{
   let samples=0;
   for (const {id} of read("index").books) {
@@ -96,7 +118,8 @@ test("candidate scripts and examiner feedback stay attached to the printed writi
     let previous=0;
     for (const task of tasks) {
       assert.ok(task.samplePages.length && task.samplePages[0]>previous,id);
-      if (id==="cam17-a") assert.ok(task.sample.length>200 && task.comment.length>80);
+      assert.ok(task.sample.length > 200, id + " missing native sample");
+      if (id==="cam17-a") assert.ok(task.comment.length>80);
       else assert.deepEqual(task.sampleFigures,task.samplePages.map(n=>`figures/${id}-sample-p${n}.webp`));
       previous=task.samplePages.at(-1);
       samples++;

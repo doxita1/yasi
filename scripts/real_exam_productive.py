@@ -7,7 +7,7 @@ import unicodedata
 from pathlib import Path
 
 import pymupdf
-from PIL import Image
+from PIL import Image, ImageFilter
 from real_exam_samples import collect_samples
 
 # One-based PDF pages, checked against WRITING TASK headings and the adjacent
@@ -51,7 +51,7 @@ def within(lines, bbox):
     return [(r,s) for r,s in lines if bbox.contains(pymupdf.Point((r.x0+r.x1)/2, (r.y0+r.y1)/2))]
 
 
-def figure(page, out_dir, name, bbox):
+def figure(page, out_dir, name, bbox, trim=False):
     base = Path(out_dir) / 'figures'
     base.mkdir(exist_ok=True, parents=True)
     filename = name + '.webp'
@@ -62,7 +62,14 @@ def figure(page, out_dir, name, bbox):
     im = Image.frombytes('RGB', (pix.width, pix.height), pix.samples)
     edges = (int(bbox.x0*zoom), int(bbox.y0*zoom),
              min(pix.width, int(bbox.x1*zoom+.999)), min(pix.height, int(bbox.y1*zoom+.999)))
-    im.crop(edges).save(base / filename, 'WEBP', quality=78, method=3)
+    im = im.crop(edges)
+    if trim:
+        ink=im.convert('L').filter(ImageFilter.MedianFilter(3)).point(lambda value: 255 if value<170 else 0)
+        bounds=ink.getbbox()
+        if bounds:
+            l,t,r,b=bounds
+            im=im.crop((max(0,l-12),max(0,t-12),min(im.width,r+12),min(im.height,b+12)))
+    im.save(base / filename, 'WEBP', quality=88 if trim else 78, method=3)
     return 'figures/' + filename
 
 
@@ -84,6 +91,26 @@ def connected(lines):
     return '\n'.join(out)
 
 
+def chart_crop(page, rows, box, book, test):
+    # The last word-count instruction is above every Academic Task 1 visual,
+    # including the right-hand pages of the Cambridge 2 double spreads.
+    bottom = next((r.y1 for r, s in rows if re.search(r'at least|at leas[tl]', s, re.I)
+                   and .22 < r.y0 / page.rect.height < .48), None)
+    if bottom is None:
+        raise ValueError(f'Missing chart boundary on PDF page {page.number+1}')
+    footers = [r.y0 for r, s in rows if r.y0 > .86 * box.height and
+               (re.fullmatch(r'(?:p\.\s*)?\d{1,3}', s) and
+                (r.x0 < box.x0 + box.width*.18 or r.x1 > box.x1 - box.width*.18))]
+    end = max(footers, default=box.y1*.935)
+    right = box.x1
+    if book == 'cam3-a': end=box.y1*.81
+    if book == 'cam15-a': end=box.y1*.912
+    if book == 'cam10-a' and test == 4:
+        # The salmon size legend and the printed folio share a baseline.
+        end,right=box.y1*.978,box.x1*.85
+    return pymupdf.Rect(box.x0, bottom+1, right, end-1)
+
+
 def writing_task(page, number, book, test, out_dir, bbox, reviewed):
     rows = within(lines_of(page),bbox)
     flat = [(r,s) for r,s in rows if not re.fullmatch(r'(?i)test\s*[1-8]|writing|\d+|p\.\s*\d+',s)]
@@ -103,13 +130,20 @@ def writing_task(page, number, book, test, out_dir, bbox, reviewed):
         if evidence['page'] != page.number + 1:
             raise ValueError(f'{book} Test {test} Writing {number}: source page changed')
         prompt = evidence['prompt']
-    result = {'number':number, 'prompt':prompt, 'sourcePages':[page.number+1]}
+    prompt = re.sub(r'\s+(?=(?:Summarise the information|Write a report for|Give reasons for your answer|(?:You should write|Write) at least)\b)',
+                    '\n\n',prompt)
+    visual = number == 1 and book.endswith('-a')
+    result = {'number':number, 'prompt':prompt, 'sourcePages':[page.number+1], 'hasGraphic':visual}
+    if visual:
+        kind = ('map' if re.search(r'\bmaps?\b|layout|plans below|village of Chorleywood',prompt,re.I) else
+                'diagram' if re.search(r'\bdiagram|life cycle|stages|forecast',prompt,re.I) else 'chart')
+        result.update(graphicKind=kind, graphicFigures=[
+            figure(page,out_dir,f'{book}-t{test}-w1-graphic',chart_crop(page,rows,bbox,book,test),trim=True)])
     # Every figure-dependent task retains the complete original assignment.
     if evidence or (book.endswith('-a') and number==1) or noised(prompt) or book in ('cam1-a','cam2-a'):
         result['figure'] = figure(page,out_dir,f'{book}-t{test}-w{number}',bbox)
     if not evidence and noised(prompt):
-        result['prompt'] = '请根据下方原书题面作答。'
-        result['textMode'] = 'facsimile'
+        raise ValueError(f'{book} Test {test}: check Writing Task {number} on page {page.number+1}')
     return result
 
 
@@ -118,7 +152,16 @@ def speaking_tasks(page, book, test, out_dir, reviewed):
     rows = lines_of(page)
     if book in ('cam1-a','cam2-a'):
         box = pymupdf.Rect(rect.width/2 if book=='cam2-a' else 0, 0, rect.width,rect.height)
-        entry = {'number':1,'prompt':'请按原书的考生任务卡完成对话。','figure':figure(page,out_dir,f'{book}-t{test}-s1',box),
+        text = [s.replace("`", "'").replace('exursion', 'excursion') for r,s in within(rows,box)]
+        # Typeset heading of the candidate's card. Everything after the cue list
+        # belongs to the interviewer and must not appear among the prompts.
+        name = next(i for i,s in enumerate(text) if len(s)>4 and s.isupper() and
+                    not re.search(r'SPEAKING|CUE CARD',s))
+        ask = next(i for i,s in enumerate(text[name:],name) if re.search('Ask the examiner',s,re.I))
+        end = next(i for i,s in enumerate(text[ask:],ask) if re.search(r'interviewer|information for the examiner',s,re.I))
+        cues = '\n'.join('• '+s for s in text[ask+1:end]).replace('\n• (', ' (')
+        prompt = '\n\n'.join([text[name],' '.join(text[name+1:ask]),text[ask]+'\n'+cues])
+        entry = {'number':1,'prompt':prompt,'figure':figure(page,out_dir,f'{book}-t{test}-s1',box), 'hasGraphic':False,
                  'sourcePages':[page.number+1]}
         return {'sourceFormat':'legacy', 'parts':[entry]}
     starts = {}
@@ -155,10 +198,33 @@ def speaking_tasks(page, book, test, out_dir, reviewed):
             if evidence['page']!=page.number+1: raise ValueError(f'{book} Test {test} Speaking {n}: source page changed')
             prompt=evidence['prompt']
         image = evidence or book not in ('cam17-a','cam3-a') or noised(prompt)
-        entry={'number':n,'prompt':prompt,'sourcePages':[page.number+1]}
+        if n == 2:
+            # Use the original task card's line breaks when the source is
+            # typeset. Otherwise use the physical lines in the checked transcript.
+            raw = prompt.splitlines() if evidence else text_rows
+            cue = next((i for i,s in enumerate(raw) if re.match(r'You should say',s,re.I)),None)
+            if cue is not None:
+                bullets = []
+                for s in raw[cue+1:]:
+                    s=s.strip().lstrip('•').strip()
+                    if not s: continue
+                    if not bullets or re.match(r'^(?:who|when|where|what|how|why|which|whether|(?:and )?explain)\b',s,re.I):
+                        bullets.append(s)
+                    else: bullets[-1] += ' ' + s
+                if len(bullets)==1:
+                    body,sep,explain=bullets[0].partition(' and explain ')
+                    bullets=re.split(r'(?<! and)(?<! or)\s+(?=(?:where|when|who|what|how|why|which)\b)',body)
+                    if sep: bullets.append('and explain '+explain)
+                cues=re.sub(r'\b(and explain|and|or)\n',r'\1 ','\n'.join(bullets))
+                prompt = ' '.join(raw[:cue])+'\n\nYou should say:\n'+re.sub(r'([.!?])\s*:$',r'\1',cues)
+        if n == 1:
+            prompt=re.sub(r'^([^?\n]{2,40}?) (?=(?:Do|How|What|Did|Are|Is|Where|When|Who|Which)\b)',r'\1\n',prompt)
+        if n == 3:
+            prompt=prompt.replace(' Example questions:', '\nExample questions:')
+        entry={'number':n,'prompt':prompt,'sourcePages':[page.number+1], 'hasGraphic':False}
         if image: entry['figure']=figure(page,out_dir,f'{book}-t{test}-s{n}',box)
         if not evidence and noised(prompt):
-            entry.update(prompt='请按下方原书题卡练习。',textMode='facsimile')
+            raise ValueError(f'{book} Test {test}: check Speaking Part {n} on page {page.number+1}')
         parts.append(entry)
     return {'parts':parts}
 
@@ -171,21 +237,22 @@ def writing_samples(doc, book):
     by_task={}
     current=None
     for i in range(126,138):
-        lines=[s.strip() for s in doc[i].get_text().splitlines() if s.strip()]
-        lines=[s for s in lines if s not in ('Sample Writing answers','Additional sample Writing answers in Resource Bank') and not s.isdigit()]
-        flat=' '.join(lines)
+        blocks = doc[i].get_text('blocks',sort=True)
+        lines = [clean_line(block[4]) for block in blocks]
+        lines = [s for s in lines if s and s not in ('Sample Writing answers','Additional sample Writing answers in Resource Bank') and not s.isdigit()]
+        flat='\n\n'.join(lines)
         m=re.search(r'TEST ([1-4]), WRITING TASK ([12])',flat)
         if m:
             current=(int(m[1]),int(m[2]))
             by_task[current]={'text':'','samplePages':[]}
             flat=flat[m.end():].strip()
         if current is None: raise ValueError(f'Unexpected writing sample on PDF {i+1}')
-        by_task[current]['text']+=' '+flat
+        by_task[current]['text']+='\n\n'+flat
         by_task[current]['samplePages'].append(i+1)
     for item in by_task.values():
         parts=re.split(r"Here is the examiner[’']s comment:\s*",item.pop('text').strip(),maxsplit=1)
         if len(parts)!=2: raise ValueError('Missing examiner comment')
-        item['sample'],item['comment']=parts
+        item['sample'],item['comment']=[s.strip() for s in parts]
     return by_task
 
 

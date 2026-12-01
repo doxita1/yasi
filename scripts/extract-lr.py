@@ -2,7 +2,7 @@
 
 The physical page boundaries below refer to the local editions, not to the
 printed folios. An entire objective paper is withheld if either its key or
-its question groups fail alignment. No OCR is attempted on image-only books.
+its question groups fail alignment. Display text uses the reviewed transcription of the matching source region.
 """
 import gzip
 import difflib
@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pymupdf as fitz
 from PIL import Image, ImageOps
+from real_exam_display_text import apply_group_text
 
 # Per test: listening start, reading start, writing start. Last entry: first key.
 LAYOUT = {
@@ -274,49 +275,6 @@ def make_part(doc,pages,part,passage_pages,corrections,render_text,out,book,offi
             'figures':figs,'sourcePages':source},body_pages
 
 
-def find_prompt(regs,n,typ,first,last):
-    needle=re.compile(r'(?<![\w-])'+str(n)+r'(?![\w-])')
-    other={str(i) for i in range(first,last+1) if i!=n}
-    blank=re.compile(r'(?:[.·…_ ]{4,})')
-    def contains_other_item(line):
-        return bool(other.intersection(re.findall(r'(?<![\w-])\d{1,2}(?![\w-])',line)))
-    candidates=[]
-    for page,rows in regs.items():
-        merged=flow(rows)
-        for ix,r in enumerate(merged):
-            s=r[4]
-            if heading(s) or re.search(r'^(?:Questions?|Section|Part|Reading|Write|Choose|In box|Example|p\.)\b',s,re.I):continue
-            hit=needle.search(s)
-            if not hit or contains_other_item(s):continue
-            before=s[:hit.start()];after=s[hit.end():]
-            lead_number=not before.strip(' •')
-            gap=bool(blank.search(after[:15]))
-            # Distinguish numbered sentence-completion prompts from numerals
-            # inserted at the answer gap in unnumbered notes and tables.
-            numbered_sentence=lead_number and bool(re.match(r"\s+[A-Za-z]",after)) and bool(blank.search(after))
-            if typ=='fill' and not numbered_sentence:
-                prompt=before+' ____ '+after
-                if ix and hit.start()<8 and not s.startswith('•'):
-                    previous=merged[ix-1]
-                    if -6<=r[1]-previous[3]<6 and len(previous[4])>20 and not re.search(r'[.!?:]$',previous[4]) and not contains_other_item(previous[4]) and not heading(previous[4]):
-                        prompt=previous[4]+' '+prompt
-            elif lead_number:prompt=after.lstrip(' .:•-')
-            else:continue
-            for following in merged[ix+1:ix+4]:
-                if re.search(r'[.!?:]$',prompt) or following[1]-r[3]>=5 or following[1]-r[3]<-6:break
-                line=following[4]
-                if contains_other_item(line) or heading(line) or re.match(r'^(?:[A-J]|[1-9]\d?|•)(?:\s|$)|^(?:Questions?|Section|Part|Options|Write|Choose)\b',line):break
-                prompt+=' '+line
-                r=following
-            prompt=clean(blank.sub(' ____ ',prompt)).strip(' •·‹›')
-            if readable(prompt) and re.search('[A-Za-z]{3}',prompt):
-                score=3 if gap or lead_number else 2 if hit.end()==len(s) else 1
-                candidates.append((score,page,prompt))
-    if not candidates:return None,''
-    _,page,prompt=max(candidates,key=lambda x:x[0])
-    return page,prompt
-
-
 def numbered_leaf(regions,number):
     """Locate the printed item independently of both answer-key columns."""
     token=re.compile(r'(?<![\w.\d+-])'+str(number)+r'(?![\w\d+-])')
@@ -333,6 +291,7 @@ def record_issue(skill,test,reason):
     return {'skill':skill,'test':test,'reason':reason}
 
 def extract_paper(doc,book,kind,begin,end,keys,unordered,key_page,out,repairs,witnesses,passage_ledger,corrections,render_text,titles):
+
     pages,starts,anchors=read_paper(doc,begin,end,kind)
     extra=repairs.get('anchors',[])
     anchors=sorted(set(anchors) | set(map(tuple,extra)))
@@ -398,9 +357,7 @@ def extract_paper(doc,book,kind,begin,end,keys,unordered,key_page,out,repairs,wi
             # Include bottom artwork in large maps/plans even if it lacks text.
             if re.search(r'\b(?:map|diagram|plan|chart|picture)\s+below',text,re.I) and num!=finish[0]:bottom=doc[num-1].rect.height*.94
             figures.append(facsimile(doc[num-1],top,bottom,book,out))
-        instruction=' '.join(r[4] for r in allrows[:5] if r[4])[:430]
-        if not instruction or not readable(instruction):instruction=f'Questions {a}–{b}'
-        groups.append({'id':group_id,'part':part,'instruction':instruction,'text':text if readable(text) else '', 'figures':[v for v in figures if v],'sourcePages':list(regs),'first':a,'last':b})
+        groups.append({'id':group_id,'part':part,'figures':[v for v in figures if v],'sourcePages':list(regs),'first':a,'last':b})
         group_type_name,group_options=typ,opts
         for n in range(a,b+1):
             typ,opts=repairs.get('questionTypes',{}).get(str(n),(group_type_name,group_options))
@@ -428,22 +385,15 @@ def extract_paper(doc,book,kind,begin,end,keys,unordered,key_page,out,repairs,wi
                 if recorded and recorded[0] in regs:
                     page,witness=recorded
             if not page:raise ValueError(f'Q{n}: numbered question not verified on source pages {list(regs)}')
-            _,prompt=find_prompt({page:regs.get(page,[])},n,typ,a,b)
-            if n in unordered:
-                for pos,line in enumerate(allrows):
-                    if re.search(r'\bwhich\s+(?:two|three|four|five)\b',line[4],re.I):
-                        prompt=line[4]
-                        for continuation in allrows[pos+1:pos+4]:
-                            if '?' in prompt or re.match(r'^[A-K](?:\s|$)',continuation[4]):break
-                            prompt+=' '+continuation[4]
-                        break
-            if not prompt or not readable(prompt):
-                prompt=f'请作答上方原题中标为 {n} 的题目。'
-            q={'number':n,'type':typ,'answer':ans,'group':group_id,'part':part,'prompt':prompt,'sourcePage':page,'numberEvidence':witness,'answerPage':key_page}
+            q={'number':n,'type':typ,'answer':ans,'group':group_id,'part':part,'sourcePage':page,'numberEvidence':witness,'answerPage':key_page}
             if selection_count:q['selectionCount']=selection_count
             if opts:q['options']=opts
             if n in unordered:q['unorderedGroup']=str(unordered[n])
             questions.append(q)
+    # Preserve the edition's grading diagnosis for an archived paper. Its
+    # rejected groups have no graded-question transcription in the ledger.
+    for group in groups:
+        apply_group_text(group, questions[group['first']-1:group['last']])
     return {'questions':questions,'groups':groups,'parts':parts,'answerPage':key_page}
 
 def extract_book(pdf_path, book_id, test_numbers, out_dir):

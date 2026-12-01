@@ -1,8 +1,9 @@
 """Verified physical folios for the candidate scripts and examiner comments.
 
-Older editions include handwritten responses. Render the source page, keeping
-the candidate's spelling and the adjacent examiner feedback together.
+Older editions print the candidates' scripts in handwriting. The page-bound
+transcription keeps those scripts separate from the examiner's typed feedback.
 """
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -34,6 +35,10 @@ def collect_samples(doc, book, numbers, out_dir):
         digest = hashlib.file_digest(source, 'sha256').hexdigest()
     if digest != json.loads(ledger.read_text('utf-8'))['sha256']:
         raise ValueError(f'{book}: recheck sample folios for this edition')
+    with gzip.open(Path(__file__).with_name('real-exam-sample-text.json.gz'), 'rt', encoding='utf-8') as stream:
+        transcription = json.load(stream)[book]
+    if transcription['sha256'] != digest:
+        raise ValueError(f'{book}: sample text is from another edition')
     if isinstance(boundaries, int):
         boundaries = list(range(boundaries, boundaries + 9))
     figures = Path(out_dir) / 'figures'
@@ -50,5 +55,10 @@ def collect_samples(doc, book, numbers, out_dir):
             name = f'{book}-sample-p{n}.webp'
             Image.frombytes('L', (pix.width, pix.height), pix.samples).save(figures / name, 'WEBP', quality=80, method=3)
             images.append('figures/' + name)
-        result[key] = {'samplePages': pages, 'sampleFigures': images}
+        record = transcription['tasks'][f'{key[0]}-{key[1]}']
+        if record['pages'] != pages or not record['sample'].strip():
+            raise ValueError(f'{book} {key}: incomplete sample text')
+        result[key] = {'samplePages': pages, 'sampleFigures': images, 'sample': record['sample']}
+        if record.get('comment'):
+            result[key]['comment'] = record['comment']
     return result

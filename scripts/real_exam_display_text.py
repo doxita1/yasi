@@ -1,45 +1,53 @@
-"""Only expose optional objective-question text when its OCR is legible.
+"""Native question copy, keyed by the physical question-region images.
 
-The complete printed question group, including all captions and instructions,
-remains visible in the question workspace. The independently transcribed key
-and the physical question/answer page mapping are never inferred from this
-display text.
+The ledger transcribes question pages only. A source crop can contain several
+numbered fields, a shared stem, or artwork with no numbered text objects.
+The transcription stores instructions, body text and prompts in printed item
+order. It contains no answers. Shared A/G crops reuse the same transcription.
 """
+from functools import lru_cache
+from pathlib import Path
+import gzip
+import json
 import re
 
-# Observed in the locally supplied editions. These are not answer substitutions:
-# ambiguous words or concatenated fragments are not guessed back into English.
-DAMAGED_WORDS = frozenset("""
-abietifo accou ajor appropr areae behavi bodylanguage cauee cltiee cltlee
-conferenc ctivity deeign defin deosions descnptions deveioped diffi durin ects
-essentia eunllght ewit facil frec hanctle ibout idence ider incompiete inspi
-itants ities leamng licen ligh llllia looke musicalinstrument nhab ocalories
-oice opene paeeee particip proj provi publi ragraph rary rbgtuire
-rcent rdance recommen reepondente requi resu rmer rried skil slands specia
-surtace survi tjcience tallvuildinge teiepathy theee therr tigate treee tuency
-umented unusua usto visiitors wate erosicm jetter
-""".split())
-SIGNS = re.compile(r'[{}<>~^\\\uFFFD]|[a-z][0-9][a-z]|[a-z][@_][a-z]|\bo{4,}\b|[a-z][|][a-z]',re.I)
-EMAIL = re.compile(r'\b[\w.%+-]+@[\w.-]+\.[A-Z]{2,}\b',re.I)
-WORD = re.compile(r'[A-Za-z]+')
+INVALID = re.compile(r'[\x00-\x08\x0b-\x1f\x7f\u3400-\u9fff\ufffd]')
+
+SOURCE = Path(__file__).with_name('real-exam-question-text.json.gz')
 
 
-def damaged(value):
-    text=EMAIL.sub('',value)
-    return bool(SIGNS.search(text)) or any(w.lower() in DAMAGED_WORDS for w in WORD.findall(text))
+@lru_cache(maxsize=1)
+def transcriptions():
+    with gzip.open(SOURCE, 'rt', encoding='utf8') as stream:
+        return json.load(stream)
+
+
+def source_key(group):
+    return '+'.join(Path(p).stem for p in group['figures'])
+
+
+def apply_group_text(group, questions):
+    record = transcriptions().get(source_key(group))
+    if record is None:
+        raise ValueError(f"No verified question transcription for {group['figures']}")
+    instruction, text, prompts = record
+    numbers = [q['number'] for q in questions]
+    if numbers != list(range(group['first'], group['last'] + 1)) or len(prompts) != len(numbers):
+        raise ValueError(f"Question count or order differs from the source in {source_key(group)}")
+    if any(not value.strip() or INVALID.search(value) for value in (instruction, text, *prompts)):
+        raise ValueError(f"Unreadable question transcription for {source_key(group)}")
+    group['instruction'] = instruction
+    group['text'] = text
+    for question, prompt in zip(questions, prompts):
+        question['prompt'] = prompt
 
 
 def check_display(tests):
+    # Also upgrades locally cached extracts with the same physical witnesses.
     for test in tests:
-        for skill in ('reading','listening'):
-            paper=test.get(skill)
-            if not paper:continue
-            groups={g['id']:g for g in paper['groups']}
-            for group in groups.values():
-                if not group['figures']:raise ValueError('Missing original printed question group')
-                if damaged(group['instruction']):
-                    group['instruction']=f"Questions {group['first']}–{group['last']}"
-                if damaged(group['text']):group['text']=''
-            for q in paper['questions']:
-                if damaged(q['prompt']):
-                    q['prompt']=f"请作答上方原题中标为 {q['number']} 的题目。"
+        for skill in ('reading', 'listening'):
+            paper = test.get(skill)
+            if not paper:
+                continue
+            for group in paper['groups']:
+                apply_group_text(group, [q for q in paper['questions'] if q['group'] == group['id']])
