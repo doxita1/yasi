@@ -13,13 +13,13 @@ import { speakingBands } from "../public/output-speaking.js";
 import { labKey } from "../public/output-lab.js";
 import { marketMap, harbourMap, mapExample } from "../public/output-map.js";
 
-test("34 independent writing topics retain the original IDs and cover all task types", () => {
+test("38 independent writing topics retain the original IDs and cover all task types", () => {
   const academic = writingBank("academic"),
     general = writingBank("general"),
     all = writingBank("all"),
     byId = new Map(all.map((t) => [t.id, t]));
-  assert.equal(all.length, 34);
-  assert.equal(byId.size, 34);
+  assert.equal(all.length, 38);
+  assert.equal(byId.size, 38);
   assert.equal(academic.filter((t) => t.kind !== "essay").length, 10);
   assert.equal(academic.filter((t) => t.kind === "chart").length, 6);
   assert.equal(academic.filter((t) => t.kind === "process").length, 2);
@@ -27,9 +27,9 @@ test("34 independent writing topics retain the original IDs and cover all task t
   assert.equal(general.filter((t) => t.kind === "letter").length, 8);
   assert.deepEqual(new Set(all.filter((t) => t.kind === "letter").map((t) => t.register)), new Set(["Formal", "Semi-formal", "Informal"]));
   const essays = academic.filter((t) => t.kind === "essay");
-  assert.equal(essays.length, 16);
+  assert.equal(essays.length, 20);
   assert.deepEqual(general.filter((t) => t.kind === "essay"), essays);
-  assert.deepEqual(new Set(essays.map((t) => t.essayType)), new Set(["Agree/Disagree", "Discuss Both Views", "Advantages/Disadvantages", "Problem/Solution", "Two-part Question"]));
+  assert.deepEqual(new Set(essays.map((t) => t.essayType)), new Set(["Agree/Disagree", "Discuss Both Views", "Advantages/Disadvantages", "Advantages Outweigh Disadvantages", "Problem/Solution", "Causes/Solutions", "Two-part Question"]));
   for (const id of ["a-transport-shares", "a-library-visits", "a-training-budgets", "a-clinic-waits", "a-map-market",
     "g-refund", "g-handover", "g-visitor", "g-facility", "e-efficiency", "e-employer-training", "e-commute-pricing",
     "e-short-week", "e-repair", "e-online-teaching"]) assert(byId.has(id), id);
@@ -70,9 +70,9 @@ function checkEssaySupport(item) {
   assert(item.collocations.length >= 4 && item.collocations.length <= 6, item.id);
   assert(item.collocations.every(([en, zh]) => /[a-z]/i.test(en) && /\p{Script=Han}/u.test(zh)));
 }
-test("eight full-length annotated model answers match real tasks and rubric bands have four distinct criteria", () => {
-  assert.equal(writingExamples.length, 8);
-  assert.equal(new Set(writingExamples.map((e) => e.id)).size, 8);
+test("twelve full-length annotated model answers match real tasks and rubric bands have four distinct criteria", () => {
+  assert.equal(writingExamples.length, 12);
+  assert.equal(new Set(writingExamples.map((e) => e.id)).size, 12);
   for (const example of writingExamples) {
     assert(writingBank("all").some((t) => t.id === example.id && t.kind === example.kind));
     assert(example.paras.length >= 3);

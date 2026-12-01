@@ -1,4 +1,6 @@
 import { listeningSets, ieltsListeningCount, tedListeningCount } from "./input-listening.js";
+import { gradeInput, normalizeInputAnswer as norm } from "./input-listening-questions.js";
+export { gradeInput };
 import { lexisModules } from "./input-lexis.js";
 import {
   getState,
@@ -23,24 +25,9 @@ const button = (id, text, primary = false) =>
   '">' +
   esc(text) +
   "</button>";
-const norm = (x) =>
-  String(x ?? "")
-    .normalize("NFKC")
-    .trim()
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
-    .replace(/[–—]/g, "-")
-    .replace(/[.,;:!?]+$/, "")
-    .replace(/\s+/g, " ");
 const stamp = () => new Date().toISOString();
 const duration = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-export function gradeInput(q, submitted) {
-  const answer = norm(submitted);
-  if (!answer) return false;
-  if (q.limit && answer.split(" ").length > q.limit) return false;
-  return [q.answer, ...(q.alternatives || [])].some((v) => norm(v) === answer);
-}
 export function lexicalQuestions(module, offset = 0) {
   return module.terms.map((t, i) => {
     switch ((i + offset) % 3) {
@@ -274,6 +261,14 @@ export function mountInputLab(
       ? packageAt().questions
       : lexicalQuestions(packageAt(), run?.offset || 0);
   }
+  function focusRequestedQuestion() {
+    if (!Number.isInteger(question) || question < 0 || question >= questions.length) return;
+    const item = query('[data-q="' + question + '"]');
+    if (!item) return;
+    item.tabIndex = -1;
+    item.focus({ preventScroll: true });
+    item.scrollIntoView({ block: "center" });
+  }
   function fresh() {
     studying = false;
     stopMedia();
@@ -298,6 +293,7 @@ export function mountInputLab(
     getQuestions();
     persist({});
     draw();
+    if (audioMode) focusRequestedQuestion();
   }
   function open() {
     stopMedia();
@@ -314,19 +310,7 @@ export function mountInputLab(
     // An ongoing blind test still needs an explicit choice before revealing its transcript.
     studying = Boolean(study && packageAt().ted && (!run || run.completed || run.consultedTranscript));
     draw();
-    if (
-      Number.isInteger(question) &&
-      question >= 0 &&
-      question < questions.length &&
-      run?.completed
-    ) {
-      const item = query('[data-q="' + question + '"]');
-      if (item) {
-        item.tabIndex = -1;
-        item.focus({ preventScroll: true });
-        item.scrollIntoView({ block: "center" });
-      }
-    }
+    if (run && (audioMode || run.completed)) focusRequestedQuestion();
   }
   function head(title, kicker, subtitle) {
     return (

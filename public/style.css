@@ -1486,14 +1486,18 @@ summary:focus-visible {
   font: bold 11px/1 var(--letter);
 }
 .themeSwatch {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  overflow: hidden;
   width: 44px;
   height: 10px;
   margin: 2px 0 4px;
   border-radius: 8px;
-  background: linear-gradient(90deg, var(--sw-paper) 48%, var(--sw-green) 48% 79%, var(--sw-accent) 79%);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+  background: var(--sw-green);
 }
+.themeSwatch::before, .themeSwatch::after { content: ""; }
+.themeSwatch::before { width: 48%; background: var(--sw-paper); }
+.themeSwatch::after { width: 21%; background: var(--sw-accent); }
 [data-value="paper"] { --sw-paper: #F2EDE3; --sw-green: #235C41; --sw-accent: #B96A24; }
 [data-value="mint"] { --sw-paper: #E6EFE8; --sw-green: #1C5C41; --sw-accent: #A36C27; }
 [data-value="night"] { --sw-paper: #101714; --sw-green: #67C595; --sw-accent: #E2AE58; }
@@ -1502,9 +1506,6 @@ summary:focus-visible {
 [data-value="midnight"] { --sw-paper: #0E1420; --sw-green: #6FB3FF; --sw-accent: #E6B566; }
 [data-value="miku"] { --sw-paper: #E2F7F4; --sw-green: #39C5BB; --sw-accent: #E64980; }
 [data-value="miku-night"] { --sw-paper: #172540; --sw-green: #52E5D8; --sw-accent: #FF6FA3; }
-:is([data-value="miku"], [data-value="miku-night"]) .themeSwatch {
-  background: linear-gradient(117deg, var(--sw-paper) 26%, var(--sw-green) 26% 60%, var(--sw-paper) 60% 65%, var(--sw-accent) 65% 86%, var(--sw-paper) 86%);
-}
 .appearanceWalls { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); padding-top: 16px; }
 .appearanceWallHeading {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -1523,9 +1524,6 @@ summary:focus-visible {
 .wallChoice strong { padding: 3px 6px 4px; }
 .wallThumb, .appearanceMiniHero {
   background-color: var(--hero-bg);
-  background-image: radial-gradient(ellipse at 82% 16%, var(--hero-rule), transparent 65%), linear-gradient(35deg,var(--hero-bg),var(--green));
-  background-size: cover;
-  background-position: center;
 }
 .wallThumb {
   display: grid;
@@ -1572,9 +1570,9 @@ summary:focus-visible {
 }
 .appearancePreview > div:last-child { padding: 11px 16px 14px; }
 .appearanceMiniHero {
-  background-image: var(--home-wallpaper-url, url(/assets/london.jpg)), radial-gradient(ellipse at 82% 16%, var(--hero-rule), transparent 65%), linear-gradient(35deg,var(--hero-bg),var(--green));
-  background-position: var(--home-wallpaper-position, 73% 15%), center, center;
+  position: relative;
 }
+.appearanceMiniHero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .appearancePreview p { margin: 3px 0 0; font: italic 1.1rem/var(--reading-leading) var(--serif); }
 .appearanceControls { border-top: 1px solid var(--line); padding-top: 16px; }
 .appearanceControls label { display: grid; gap: 4px; font-size: .8rem; font-weight: 600; min-width: 0; }

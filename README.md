@@ -49,7 +49,7 @@
 - `#/accuracy` 先列「四级基础入门」12 单元，再列 28 个雅思进阶单元。点 `#/accuracy/cet4-1` 从五大句型起步，再学名词、冠词、代词、时态、情态与被动、比较、介词、并列、从句和非谓语。每课读正误对照，做 4 道选择与 4 道填空，最后自己造句并与例句对照。96 道新题支持逐题核对、全部批改和只重做错题；错题收入复习本，迁移草稿自动保存。Ctrl+K 可按课名直达。四级作答使用 `accuracy:cet4-1` 至 `accuracy:cet4-12`，与既有进阶记录分开同步。
 - 原有进阶课程继续使用 `#/accuracy/1` 至 `#/accuracy/28`。每单元有 6 道阶梯题与填空、改稿、迁移三项训练。两个阶段共 40 个语法单元、264 道阶梯题。
 - 听力精练共 28 套、280 道题，包括 Part 1–4 各五套和 8 场 TED 精听。交卷后可定位到每题的录音依据。目录中的「去精听盲听」可打开逐句听写，用五档倍速重听、核对拼写，并将漏听词存入复习本。词汇听写还包含课程、学术搭配和高频陷阱，陷阱专项有 4 组共 48 项，可查看重听记录并单练错词。
-- 写作共 112 题。34 道独立题覆盖图表、地图、流程、书信和议论文，78 道周配题来自每周的 A 类数据报告、G 类书信和 A/G 共用议论文。可按题型筛选，对照 8 篇逐段讲评范文和 6 / 7 / 8 分量表修改二稿。市场地图题用 2014、2025 年的平面图和 2028 年的规划练习区分已发生与拟议中的变化。
+- 写作共 116 题。38 道独立题覆盖图表、地图、流程、书信和议论文，78 道周配题来自每周的 A 类数据报告、G 类书信和 A/G 共用议论文。可按题型筛选，对照 12 篇逐段讲评范文和 6 / 7 / 8 分量表修改二稿。新增的原创 Task 2 练习涵盖人工智能课堂、城市公园与住房、青年远程办公和快时尚浪费，每题附双语论证思路、4 组范文词伙及四种颜色的结构拆解。市场地图题用 2014、2025 年的平面图和 2028 年的规划练习区分已发生与拟议中的变化。
 - 口语共 36 个话题，包括 26 道周主题和 10 道独立话题，每题含 Part 1、限时 Part 2、Part 3 追问和带中文释义的口语表达。
 - 延伸教材和商业书籍的原文、私人作文以及旧预测卷由资料持有人在本地参阅。所有必做练习及音频随站提供。官方格式、评分与训练产品参照 [IELTS](https://ielts.org/take-a-test/preparation-resources/sample-test-questions)、[IELTS Ready](https://takeielts.britishcouncil.org/prepare/ielts-ready) 和 [IDP 熟悉考试](https://ielts.idp.com/about/ielts-familiarisation-tests)。
 
@@ -115,6 +115,8 @@ Wave 1 音频已随站打包。维护者可在装有英语 System.Speech 桌面�
 Wave 46 的四套 IELTS 练习使用 Piper VCTK 分角色朗读。安装 Piper、NumPy 和 FFmpeg 后，可用 `python scripts/generate-wave46-audio.py --model path/to/en_GB-vctk-medium.onnx` 重新合成。请将模型配套的 `.onnx.json` 放在同一目录。运行 `node scripts/measure-listening-cues.mjs --verify` 可核对已发布的 IELTS 录音与时间点。运行 `node scripts/wave46-review.mjs` 可在 Chromium 中验收新题、逐句播放和盲听，并把四张桌面截图保存到 `.local/wave46-shots/`。
 
 Wave 47 的四组 Part 1 录音可用 Piper 1.8.0 和同一模型执行 `python scripts/generate-wave47-part1-audio.py --model path/to/en_GB-vctk-medium.onnx` 生成。运行 `npm test` 核对算分、答案、拼写与音频边界。运行 `npm run build` 后，`node scripts/wave47-review.mjs` 可验收八款主题与移动布局，并保存四张截图到 `.local/wave47-shots/`。
+
+Wave 48 在学习报告中按八类听读题型汇总已批改的作答，错题本可直达优先攻克项。顶栏「专注」提供四档时长、雨声、书馆底噪与海浪声。写作工坊新增四篇原创 Task 2 练习及四色拆解范文。构建后运行 `node scripts/wave48-review.mjs` 可复核八款主题的文字对比度，并将四张评审截图保存到 `.local/wave48-shots/`。
 
 TED 训练使用同一 Windows 语音引擎。运行 `node scripts/generate-ted-audio.mjs --missing` 可增量合成缺失的录音，全库共 24 个 48 kbps、22050 Hz 单声道 MP3。听力的段落和逐句起点写入 `public/input-audio/marks.json`。阅读使用 `public/ted-audio/marks.json` 记录段落起点，其中第 13–16 篇还记录每句的起点，可点句播放与单句循环。时间点按各句段调速后的实际 PCM 样本数累计。运行 `node scripts/generate-ted-audio.mjs --verify` 会逐文件完整解码，核对稿件、时间轴和 MP3 指纹，并检查总量不超过 26 MB。校验可跨平台运行，使用 FFmpeg 及同目录的 FFprobe，也可分别设置 `FFMPEG_PATH` 和 `FFPROBE_PATH`。
 

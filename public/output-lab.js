@@ -424,7 +424,8 @@ export function mountOutputLab(
       phraseList(item.idioms) + "</details>";
     if (!item.ideas) return "";
     return '<details class="ol-details" data-ol-support><summary>思路灵感库与高分核心词伙</summary><div class="ol-dual">' +
-      item.ideas.map(([side, idea]) => "<article><h4>" + esc(side) + "</h4><p>" + esc(idea) + "</p></article>").join("") +
+      item.ideas.map(([side, idea, english]) => "<article><h4>" + esc(side) + "</h4><p>" + esc(idea) + "</p>" +
+        (english ? '<p lang="en">' + esc(english) + "</p>" : "") + "</article>").join("") +
       "</div><h4>可用于本题的词伙</h4>" + phraseList(item.collocations) + "</details>";
   }
   function bandChecklist() {

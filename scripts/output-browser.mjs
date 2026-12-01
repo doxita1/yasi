@@ -41,7 +41,7 @@ export async function verifyOutputLabFlow(page, base) {
     topics = page.locator("[data-ol-topic]"),
     support = page.locator("[data-ol-support]"),
     bands = page.locator("[data-ol-bands]");
-  assert.equal(await topics.locator("option").count(), 34);
+  assert.equal(await topics.locator("option").count(), 38);
   await filter.selectOption("map");
   assert.equal(await topics.locator("option").count(), 2);
   await topics.selectOption("a-map-harbour");
@@ -58,7 +58,7 @@ export async function verifyOutputLabFlow(page, base) {
   await filter.selectOption("letter");
   assert.equal(await topics.locator("option").count(), 8);
   await filter.selectOption("essay");
-  assert.equal(await topics.locator("option").count(), 16);
+  assert.equal(await topics.locator("option").count(), 20);
   await topics.selectOption("e-ai-drafting");
   assert.equal(await support.getAttribute("open"), null);
   await support.locator("summary").click();

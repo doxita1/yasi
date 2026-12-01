@@ -1,5 +1,13 @@
 .mistakeNotebook { --mistake-rule: color-mix(in srgb, var(--green) 25%, var(--line)); }
 .mistakeHead { align-items: center; }
+.mistakeDiagnosis {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; margin: 0 0 14px; padding: 10px 14px;
+  border-inline-start: 3px solid var(--green); background: var(--green-soft); color: var(--green);
+  font-size: .83rem; text-decoration: none;
+}
+.mistakeDiagnosis span { margin-inline-start: auto; }
+.mistakeDiagnosis:hover span { text-decoration: underline; }
+@media print { .mistakeDiagnosis { display: none; } }
 .mistakeHead h1, .mistakeListHead h2, .mistakeEmpty h3 { font-family: var(--serif); }
 .mistakeDesk { margin-bottom: 24px; }
 .mistakeDrill, .mistakeSearchRow, .mistakeActions, .mistakeTotals, .mistakeCategories,

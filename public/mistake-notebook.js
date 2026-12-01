@@ -50,6 +50,7 @@ export function mountMistakeNotebook(container) {
       <h1>雅思错题本</h1><p>重看错因与原题，把仍不熟悉的考点再练一遍。</p></div>
       <div class="inlineBtns"><button class="btn mistakePrintBtn" type="button" data-mistake-print>${icon("book", 16)} 打印 / 导出错题精炼卷</button>
       <button class="btn" type="button" data-mistake-export>${icon("download", 16)} 导出 Anki / CSV</button></div></header>
+    <a class="mistakeDiagnosis" href="#/report/question-types">${icon("chart", 19)}<strong>听读题型诊断</strong><span>查看各题型正确率与优先攻克项 →</span></a>
     <div class="mistakePrintHead"><span>拾阶英语 · IELTS Studio</span><h1>错题精炼卷</h1><p data-mistake-print-summary></p></div>
     <div class="panel mistakeDesk" data-mistake-filters>
       <div class="mistakeDrill"><div class="mistakeTotals" data-mistake-totals></div><div class="mistakeActions" data-mistake-actions></div></div>

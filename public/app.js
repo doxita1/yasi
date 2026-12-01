@@ -356,7 +356,9 @@ function report(plannerReportHtml) {
       link("plan/calculator", "打开四科算分与提分路径 " + icon("right", 14), "miniAction"),
     ) +
     plannerReportHtml(buildSmartPlan(state())) +
-    '<div class="dashboard"><div class="column"><section class="panel panelBody"><h2 class="cardTitle">最近七天的计时练习</h2><p class="pageNote">仅汇总练习中记录的时长。有学习记录但没有累计时长的日期标为「未计时」。</p><div class="barGrid">' +
+    '<div class="dashboard"><div class="column">' + labReportHtml() +
+    '<details class="panel panelBody" data-report-foundation><summary>基础补练诊断与作品</summary></details>' +
+    '<section class="panel panelBody"><h2 class="cardTitle">最近七天的计时练习</h2><p class="pageNote">仅汇总练习中记录的时长。有学习记录但没有累计时长的日期标为「未计时」。</p><div class="barGrid">' +
     days
       .map(([d, seconds]) => {
         let label = "无记录";
@@ -773,23 +775,25 @@ async function render({ navigation = false, remote = false } = {}) {
       main.innerHTML = page === "courses" ? courses(a) + resourcePanel() : subject(a, b) + resourcePanel(a);
       void bindHomeLibrary(main, getState);
     } else if (page === "report") {
-      const [{ skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart }] = await Promise.all([
-        import("./progress.js"), loadRouteStyles("/report-analytics.css"),
+      const [{ skillsPanel, bindEvidence, plannerReportHtml, bindActivityChart, mountQuestionTypeMastery }] = await Promise.all([
+        import("./progress.js"),
+        loadRouteStyles("/report-analytics.css"), loadRouteStyles("/question-type-analytics.css"),
       ]);
       if (run !== version) return;
+      const restoreFoundation = remote && main.querySelector("[data-report-foundation][data-ready]");
       main.innerHTML = report(plannerReportHtml);
       void bindHomeLibrary(main, getState);
-      main
-        .querySelector(".column")
-        ?.insertAdjacentHTML(
-          "afterbegin",
-          labReportHtml() +
-            '<details class="panel panelBody"><summary>基础补练诊断与作品</summary>' +
-            skillsPanel(state(), getDay) +
-            "</details>",
-        );
+      const foundation = main.querySelector("[data-report-foundation]");
+      function showFoundation() {
+        foundation.insertAdjacentHTML("beforeend", skillsPanel(state(), getDay));
+        foundation.dataset.ready = "";
+        foundation.ontoggle = null;
+      }
+      if (restoreFoundation) showFoundation();
+      else foundation.ontoggle = () => { if (foundation.open) showFoundation(); };
       const unbindEvidence = bindEvidence(main);
       const unbindChart = bindActivityChart(main, () => buildSmartPlan(state()));
+      mountQuestionTypeMastery(main.querySelector("[data-qtype-slot]"), state(), a === "question-types" && !remote);
       dispose = () => { unbindEvidence(); unbindChart(); };
     } else {
       main.innerHTML = deskHtml();

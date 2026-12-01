@@ -104,11 +104,13 @@ export async function serveBuiltApp(dist, { examDate, account = { id: "perf-admi
         const log = [];
         calls.push({ path: url.pathname, stateHeader: headers.get("x-yasi-include-state"), log });
         db = meteredDB(db, log);
-        await delay(apiLatency);
       }
       const request = new Request(url, { headers, method: req.method,
         ...(["GET", "HEAD"].includes(req.method) ? {} : { body: req, duplex: "half" }) });
       const response = await worker.fetch(request, { ...env, DB: db });
+      // Consume uploads immediately. Hold the response to model the same RTT
+      // even when a navigation closes the client during the simulated latency.
+      if (url.pathname.startsWith("/api/")) await delay(apiLatency);
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) {
@@ -159,6 +161,8 @@ function observeRoutePaint({ route, selector, deepLink }) {
     }
     const begin = () => {
       start = performance.now();
+      window.measuredRouteStart = start;
+      window.measuredFrom = document.querySelector("#main")?.dataset.route;
       requestAnimationFrame(frame);
     };
     if (deepLink) {
@@ -194,6 +198,7 @@ async function benchmark(browser, dist, verify) {
     }
     // Isolate loopback traffic without Playwright routing, which disables the HTTP cache.
     const network = await page.context().newCDPSession(page);
+    await page.addInitScript(() => performance.setResourceTimingBufferSize(8192));
     await network.send("Network.enable");
     await network.send("Network.setBlockedURLs", { urlPatterns: [
       { urlPattern: site.base + "/*", block: false },
@@ -231,6 +236,10 @@ async function benchmark(browser, dist, verify) {
       assert.deepEqual(files.filter(file => file.endsWith(".js")).sort(), [...entries, ...preloads].sort());
       assert.ok(preloads.length <= 1, "Cold navigation should need at most one shared JS chunk");
       const coldScripts = await Promise.all([...entries, ...preloads].map(file => readFile(path.join(site.client, file), "utf8")));
+      assert.ok(!files.includes("/question-type-analytics.css") && coldScripts.every(js =>
+        !js.includes("data-qtype-priority") && !js.includes("data-focus-scene") &&
+        !js.includes("unless newcomers receive regular opportunities to observe")),
+        "Question-type diagnostics, focus soundscapes and new model essays should load on first use");
       assert.ok(!files.some(file => /(?:band-calculator|part1-drill)\.css$/.test(file)) &&
         coldScripts.every(js => !js.includes("data-bc-field") && !js.includes("data-p1-answer") &&
           !js.includes("Number of chairs needed")), "Wave 47 training rooms should load on first visit");
@@ -305,10 +314,12 @@ async function benchmark(browser, dist, verify) {
       ["listening", "[data-open-blind]", i > 0],
       ["transcript/listening/" + canonicalInputUnit("listening", i) + "/blind", "[data-blind-input]"],
     ]) : [];
+    let routeVisits = 0;
+    const budgetMisses = [];
     for (const [route, marker, cached, deepLink] of [
       ...guideRoutes,
       ...(verify || await page.locator('[data-nav="placement"]').count() ? [["placement", "[data-placement-question]"]] : []),
-      ...(verify ? [["report", ".reportOverview:has([data-share-poster=report]) [data-milestone]"],
+      ...(verify ? [["report", ".reportOverview:has([data-share-poster=report]):has([data-milestone]) [data-qtype-priority]"],
         ["plan/calculator", "[data-bc-path]"], ["dictation", 'a[href="#/dictation/part1"]'],
         ["dictation/part1", "[data-p1-answer]"]] : []),
       ["words", ".cw-feature h2"],
@@ -323,7 +334,9 @@ async function benchmark(browser, dist, verify) {
         ["pastpapers/cam14-a/3/reading/word/w-investigate", "[data-re-passage-text]"],
         ["words", ".cw-feature h2", true],
         ["words/errors", ".cw-entry"], ["words/errors/flashcards", "[data-fc-term]"],
-        ["mistakes", 'a[href="#/words/errors/flashcards"]'], ["review", ".ep-library h1"], ["words/due/flashcards", "[data-fc-term]"],
+        ["mistakes", 'a[href="#/report/question-types"]'], ["report/question-types", "[data-qtype-priority]"],
+        ["mistakes", 'a[href="#/review"]', true],
+        ["review", ".ep-library h1"], ["words/due/flashcards", "[data-fc-term]"],
       ] : []),
       ["reading", "[data-reading-cards] .readingCard"],
       ...(verify ? ["ac-17-tidal-silt-harbours", "ac-18-archival-pigments", "gt-05-co-working-membership",
@@ -352,6 +365,8 @@ async function benchmark(browser, dist, verify) {
           verify && route === "synonyms" ? "[data-syn-card]" :
           verify && route === "coach" ? "[data-coach-preset]" : "h1"]),
       ...(verify ? [
+        ...["e-ai-classroom", "e-urban-parks-housing", "e-remote-early-career", "e-fast-fashion-waste"].map(id =>
+          ["writing/0/" + id, '[data-wd-model="' + id + '"] summary', false, true]),
         ["courses", ".weeksGrid .weekCard", true], ["courses/1", ".weeksGrid .weekCard"],
         ["day/1", "[data-plan]"], ["learn/1/vocab", ".ep-card"],
         ["subject/vocab", ".taskList .task", false, true], ["subject/vocab/2", ".taskList .task"],
@@ -386,11 +401,21 @@ async function benchmark(browser, dist, verify) {
       await page.evaluate(observeRoutePaint, { route, selector, deepLink });
       if (!deepLink) await page.locator('a[href="#/' + route + '"]').first().click();
       const ms = await page.evaluate(() => window.measuredPaint);
+      routeVisits++;
       const label = route + (cached ? " (cached)" : "");
       const metric = "Route " + label + " (ms)";
       // Report the slowest paint when a route is revisited between tracks.
       metrics[metric] = Math.max(metrics[metric] ?? 0, Number(ms.toFixed(1)));
-      if (verify) assert.ok(ms < 120, label + " painted in " + ms.toFixed(1) + " ms");
+      if (verify && ms >= 120) {
+        const detail = await page.evaluate(() => ({
+          from: window.measuredFrom,
+          resources: performance.getEntriesByType("resource").filter(entry => entry.responseEnd >= window.measuredRouteStart)
+            .map(entry => [new URL(entry.name).pathname, Number(entry.duration.toFixed(1))]),
+        }));
+        const issue = label + " painted in " + ms.toFixed(1) + " ms " + JSON.stringify(detail);
+        console.error(issue);
+        budgetMisses.push(issue);
+      }
       if (route === "pastpapers/cam17-a/1/writing") {
         await page.goBack();
         await page.locator('[data-paper-open="reading"]').first().waitFor();
@@ -432,7 +457,12 @@ async function benchmark(browser, dist, verify) {
           assert.match(call.sql, /FROM (?:host_users|site_access_settings) WHERE/i, "Unbatched data query in " + endpoint);
       }
     }
+    metrics["Route paints measured"] = routeVisits;
     assert.deepEqual(errors, []);
+    if (budgetMisses.length) {
+      console.table(metrics);
+      assert.fail(budgetMisses.length + " route paints exceeded budget: " + budgetMisses.join(" | "));
+    }
     return metrics;
   } finally {
     await page.close();

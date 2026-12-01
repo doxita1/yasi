@@ -2,7 +2,7 @@ import { icon } from "./icons.js";
 import { getAccountScope, getState, saveFocusSession } from "./sync.js";
 import { cycleTheme, getAppearance, THEME_LABELS } from "./theme.js";
 
-const durations = [15, 25, 45];
+const durations = [15, 25, 45, 60];
 const minute = 60000;
 export function restoreFocus(saved) {
   const duration = durations.includes(saved?.duration) ? saved.duration : 25;
@@ -49,12 +49,13 @@ export function mountStudyToolbar(root) {
         <dt>点词查词</dt><dd>开启词汇高亮后，点选标记的词查看释义。</dd>
         <dt>听读复盘</dt><dd>在精听原文页调节倍速，点选句段并开启循环复读。</dd></dl>
     </section>
-    <section id="study-focus-panel" class="st-focus-panel" aria-label="番茄专注钟" hidden>
+    <section id="study-focus-panel" class="st-focus-panel st-room" aria-label="番茄专注钟" hidden>
       <header><h2>番茄专注钟</h2><button class="st-icon-button" type="button" data-focus-close aria-label="收起番茄钟">${icon("close", 16)}</button></header>
       <div class="st-focus-clock" data-focus-clock role="timer"></div>
       <div class="st-durations" role="group" aria-label="专注时长">${durations.map(n =>
-        `<button type="button" data-focus-duration="${n}">${n} 分钟</button>`).join("")}</div>
+        `<button type="button" data-focus-duration="${n}" aria-label="${n} 分钟">${n}m</button>`).join("")}</div>
       <div class="st-focus-actions"><button type="button" data-focus-toggle></button><button type="button" data-focus-reset>重置</button></div>
+      <div class="st-soundscapes" data-focus-audio></div>
       <p class="st-focus-stats" data-focus-stats></p>
     </section>
     <div class="st-toast" role="status" data-focus-notice></div>`;
@@ -85,6 +86,22 @@ export function mountStudyToolbar(root) {
     return durations.includes(minutes) ? minutes : undefined;
   }
   let state = restoreFocus({ duration: defaultDuration() }), timer, clearNotice;
+  let soundscapes, loadingAudio = false, disposed = false;
+  async function loadSoundscapes() {
+    if (soundscapes || loadingAudio) return;
+    loadingAudio = true;
+    try {
+      const { mountFocusSoundscapes } = await import("./focus-audio.js");
+      if (disposed) return;
+      soundscapes = mountFocusSoundscapes(q("[data-focus-audio]"), key + ":audio", playing => {
+        trigger.dataset.sound = playing ? "on" : "off";
+        draw(Date.now());
+      });
+      soundscapes.setRunning(Boolean(state.endsAt));
+    } catch {
+      if (!disposed) q("[data-focus-audio]").textContent = "环境音暂时无法打开，请重新打开专注钟。";
+    } finally { loadingAudio = false; }
+  }
   let storageAvailable = true;
   function read() {
     if (!storageAvailable) return state;
@@ -109,6 +126,7 @@ export function mountStudyToolbar(root) {
     trigger.setAttribute("aria-expanded", String(open));
     if (open) {
       setHelp(false);
+      void loadSoundscapes();
       const rect = trigger.getBoundingClientRect();
       panel.style.setProperty("--focus-top", Math.max(8, rect.bottom + 9) + "px");
       q("[data-focus-toggle]").focus({ preventScroll: true });
@@ -133,6 +151,7 @@ export function mountStudyToolbar(root) {
     const paused = active && !state.endsAt;
     trigger.dataset.paused = String(paused);
     trigger.title = active ? (paused ? "番茄钟已暂停，剩余 " : "正在专注，剩余 ") + clock : "打开番茄专注钟";
+    if (trigger.dataset.sound === "on") trigger.title += "，环境音播放中";
     trigger.setAttribute("aria-label", trigger.title);
     q("[data-focus-toggle]").textContent = state.endsAt ? "暂停" : (active ? "继续专注" : "开始专注");
     q("[data-focus-stats]").textContent = "累计专注 " + state.totalMinutes + " 分钟";
@@ -146,7 +165,10 @@ export function mountStudyToolbar(root) {
     const lastDisplayed = state;
     const previous = read();
     state = updateFocus(previous, action, now, duration);
+    if (action === "reset" || Boolean(lastDisplayed.endsAt) !== Boolean(state.endsAt))
+      soundscapes?.setRunning(Boolean(state.endsAt));
     if (state.totalMinutes > previous.totalMinutes) {
+      soundscapes?.playCompletionChime();
       saveFocusSession(previous.endsAt, previous.duration);
       window.dispatchEvent(new Event("studyfocuscomplete"));
       if (!state.endsAt && defaultDuration())
@@ -214,6 +236,8 @@ export function mountStudyToolbar(root) {
   renderTheme();
   update();
   return () => {
+    disposed = true;
+    soundscapes?.dispose();
     clearInterval(timer);
     clearTimeout(clearNotice);
     document.removeEventListener("pointerdown", outside);

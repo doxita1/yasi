@@ -4,8 +4,8 @@
 .reportPlacement, .reportTraining { grid-column: 1/-1; }
 /* Let Chromium lay out detailed history as it approaches the viewport. */
 @media screen {
-  #main[data-route="report"] > .dashboard .panel,
-  #main[data-route="report"] > .trainingInventory,
+  #main[data-route^="report"] > .dashboard .panel,
+  #main[data-route^="report"] > .trainingInventory,
   .reportOverview > :is(.reportTraining, .radarPanel, .activityCard) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 280px;
@@ -155,24 +155,24 @@
 }
 @page studio-report { size: A4 portrait; margin: 13mm 14mm; }
 @media print {
-  body:has(#main[data-route="report"]) { page: studio-report; }
-  html:has(#main[data-route="report"]), body:has(#main[data-route="report"]) {
+  body:has(#main[data-route^="report"]) { page: studio-report; }
+  html:has(#main[data-route^="report"]), body:has(#main[data-route^="report"]) {
     background: #fff !important; color: #17291e; print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
-  body:has(#main[data-route="report"]) > :not(#shell),
-  .shell:has(#main[data-route="report"]) :is(.sidebar,.shade,.topbar,.studioFooter),
-  #main[data-route="report"] > :not(.pageHead,.reportOverview),
-  #main[data-route="report"] :is(.reportActions,.reportTraining > :not(.abilityNext),.abilityNext a) { display: none !important; }
-  .shell:has(#main[data-route="report"]), .mainarea:has(#main[data-route="report"]) { display: block; min-height: 0; }
-  #main[data-route="report"] {
+  body:has(#main[data-route^="report"]) > :not(#shell),
+  .shell:has(#main[data-route^="report"]) :is(.sidebar,.shade,.topbar,.studioFooter),
+  #main[data-route^="report"] > :not(.pageHead,.reportOverview),
+  #main[data-route^="report"] :is(.reportActions,.reportTraining > :not(.abilityNext),.abilityNext a) { display: none !important; }
+  .shell:has(#main[data-route^="report"]), .mainarea:has(#main[data-route^="report"]) { display: block; min-height: 0; }
+  #main[data-route^="report"] {
     --ink: #192a20; --muted: #43564a; --green: #245a41; --line: #c7d2c9; --line-strong: #99ab9c;
     --surface: #fff; --surface-2: #eff1ed; --green-soft: #edf3ed; --accent-soft: #f3efe8; --accent-ink: #68502d;
     --hero-bg: #ecf1eb; --hero-text: #1d3a2b; --hero-rule: #9aac9e; --hero-detail: #334e40;
     margin: 0; padding: 0; max-width: none; background: #fff; color: var(--ink);
   }
-  #main[data-route="report"] .pageHead { margin-bottom: 3mm; }
-  #main[data-route="report"] .pageHead h1 { font-size: 20pt; line-height: 1.15; }
-  #main[data-route="report"] .pageHead p { margin: 1mm 0 0; font-size: 9pt; }
+  #main[data-route^="report"] .pageHead { margin-bottom: 3mm; }
+  #main[data-route^="report"] .pageHead h1 { font-size: 20pt; line-height: 1.15; }
+  #main[data-route^="report"] .pageHead p { margin: 1mm 0 0; font-size: 9pt; }
   .reportOverview { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3mm; margin: 0; }
   .reportOverview > section { box-shadow: none; break-inside: avoid; margin: 0; }
   .reportOverview .reportPlacement { display: flex; flex-wrap: nowrap; padding: 3mm 5mm; border: 1px solid var(--line); }

@@ -190,9 +190,9 @@ const anatomyPattern = phrasePattern([...anatomyConnectors, ...lexicalTerms]);
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeText = text => text.replace(/[&<>"']/g, char => entities[char]);
 const tagged = (type, html) => `<span class="wd-${type}" data-anatomy="${type}">${html}</span>`;
-function markPhrases(sentence) {
+function markPhrases(sentence, pattern) {
   let output = "", cursor = 0;
-  for (const match of sentence.matchAll(anatomyPattern)) {
+  for (const match of sentence.matchAll(pattern)) {
     const phrase = canonical(match[0]);
     if (!isDiscourseUse(phrase, sentence, match.index + match[0].length)) continue;
     output += escapeText(sentence.slice(cursor, match.index)) +
@@ -205,6 +205,7 @@ function markPhrases(sentence) {
 export function annotateModelParagraph(example, index) {
   const text = String(example.paras[index]?.[0] ?? "");
   const ranges = sentenceRanges(text);
+  const pattern = example.lexical ? phrasePattern([...anatomyConnectors, ...example.lexical]) : anatomyPattern;
   const report = ["chart", "map", "process"].includes(example.kind);
   const overview = report ? ranges.find(range => /^overall\b/i.test(text.slice(range.start, range.end))) : null;
   const opening = ranges.find(range => !/^dear\b/i.test(text.slice(range.start, range.end)));
@@ -216,7 +217,7 @@ export function annotateModelParagraph(example, index) {
     else if (example.kind === "essay" && index === 0 && range === ranges.at(-1)) type = "thesis";
     else if (example.kind === "letter" && index === 0 && range === opening) type = "thesis";
     else if (index > 0 && !overview && range === ranges[0] && !/^(?:in conclusion|to sum up)\b/i.test(sentence)) type = "topic";
-    const content = markPhrases(sentence);
+    const content = markPhrases(sentence, pattern);
     html += escapeText(text.slice(cursor, range.start)) + (type ? tagged(type, content) : content);
     cursor = range.end;
   }

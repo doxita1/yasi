@@ -32,7 +32,7 @@ export function renderAppearancePicker({ compact = false } = {}) {
       <div class="themeChoices" role="group" aria-label="护眼主题">${themeCards(compact)}</div>
     </div>
     ${compact ? "" : `<div class="appearancePreview">
-      <div class="appearanceMiniHero" aria-hidden="true"></div>
+      <div class="appearanceMiniHero" aria-hidden="true"><img alt="" decoding="async" hidden></div>
       <div><small>版面预览 · <span data-preview-theme></span></small><p lang="en">Each time we return to a familiar passage, we notice something new.</p></div>
     </div>`}
     <section class="appearanceWalls" aria-label="壁纸与全站氛围">
@@ -73,7 +73,16 @@ export function bindAppearancePicker(container) {
     picker.querySelectorAll("[data-wallpaper-mode-choice]").forEach(b => b.setAttribute("aria-pressed",
       String(b.dataset.wallpaperModeChoice === wallpaperMode)));
     const preview = picker.querySelector("[data-preview-theme]");
-    if (preview) preview.textContent = THEME_LABELS[theme];
+    if (preview) {
+      preview.textContent = THEME_LABELS[theme];
+      const image = picker.querySelector(".appearanceMiniHero img");
+      const selected = wallpaper === "custom" && !custom ? "london" : wallpaper;
+      const url = selected === "custom" ? custom : WALLPAPERS[selected].url && "/assets/wallpapers/thumbnails/" + selected + ".webp";
+      image.hidden = !url;
+      if (url && image.getAttribute("src") !== url) image.src = url;
+      if (!url) image.removeAttribute("src");
+      image.style.objectPosition = WALLPAPERS[selected].objectPosition;
+    }
     const thumb = picker.querySelector('[data-wallpaper-choice="custom"] .wallThumb');
     thumb.style.backgroundImage = custom ? `url("${custom}")` : "";
     thumb.firstElementChild.hidden = Boolean(custom);

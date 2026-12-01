@@ -2,6 +2,7 @@ import { esc, icon } from "./icons.js";
 import { getAudio, getState } from "./sync.js";
 import { dateLabel } from "./smart-planner.js";
 import { milestoneShelf, skillRadar, studyHeatmap } from "./report-analytics.js";
+export { mountQuestionTypeMastery } from "./question-type-analytics.js";
 
 const areas = {
   listening: "听力",
@@ -524,6 +525,7 @@ function placementCard(store) {
 
 export function plannerReportHtml(plan, store = getState()) {
   return `<div class="reportOverview">${placementCard(store)}${milestoneShelf(store)}${radarPanel(skillRadar(store))}${activityChart(studyHeatmap(store))}
+    <div data-qtype-slot></div>
     <section class="panel reportCard reportTraining" aria-labelledby="ability-title">
       <header class="reportCardHead"><span class="reportSymbol">${icon("chart", 21)}</span><h2 id="ability-title">专项训练进度</h2></header>
       <div class="abilityLegend"><span title="词汇按独立回忆或听写掌握的词条计，其余按当前训练库中已完成的项目计">训练完成度</span><span>客观题正确率</span><small>— 暂无评分</small></div>
@@ -559,7 +561,9 @@ export function bindActivityChart(root, getPlan) {
     cells[Math.max(0, Math.min(cells.length - 1, next))].focus();
   };
   const refresh = () => {
+    const questionTypes = root.querySelector("[data-qtype-slot]");
     root.querySelector(".reportOverview").outerHTML = plannerReportHtml(getPlan());
+    if (questionTypes) root.querySelector("[data-qtype-slot]").replaceWith(questionTypes);
   };
   const events = ["pointerover", "focusin", "click"];
   events.forEach(name => root.addEventListener(name, show));

@@ -48,7 +48,41 @@ export const essaySupport = {
     ],
     collocations: [["widen access to education", "扩大受教育机会"], ["attend a practical session", "参加实操课"], ["give immediate feedback", "给予即时反馈"], ["replay a demonstration", "重播演示"]],
   },
+  "e-ai-classroom": {
+    essayType: "Agree/Disagree",
+    ideas: [
+      ["分步提示给学生留下判断空间", "分数题做错后，导师可追问两个分母各代表什么，让学生自己画图修正。换一道题后仍能解释算法，才看得出是否掌握。", "A question about the denominators can prompt a pupil to draw the fractions. A fresh example then shows whether the pupil can apply the same reasoning independently."],
+      ["流畅的答案可能掩盖证据缺口", "气候曲线可以支持多种解释。让学生先记下自己的猜测，再指出工具遗漏的证据，有助于训练他们质疑貌似合理的结论。", "A plausible explanation of a climate graph can conceal a gap in the evidence. Pupils can record their own prediction and identify what further evidence the explanation requires."],
+    ],
+    collocations: [["targeted feedback", "针对性反馈"], ["test a prediction", "检验预测"], ["a plausible explanation", "看似合理的解释"], ["weigh competing explanations", "权衡不同的解释"]],
+  },
+  "e-urban-parks-housing": {
+    essayType: "Discuss Both Views",
+    ideas: [
+      ["保住步行可达的绿地", "对无法独自远行的儿童来说，家门口的一小块草地也很难替代。审批时可以实际走一遍通往下一个公园的路线。", "A playing field close to home can be the only one a child can reach alone. Walking the route to the next park would reveal barriers that a map might hide."],
+      ["住房应建在能改善生活的位置", "在公交线旁建平价住宅，可以降低低收入家庭的出行成本。应先核对附近闲置建筑能否为这些家庭提供同样的住房。", "Homes near a bus route can cut travel costs for families on low incomes. A council should check whether nearby vacant buildings could house those families before releasing parkland."],
+    ],
+    collocations: [["within walking distance", "在步行可达范围内"], ["access to open space", "使用开放空间的机会"], ["affordable rented homes", "租金可负担的住宅"], ["binding rent limits", "有约束力的租金上限"]],
+  },
+  "e-remote-early-career": {
+    essayType: "Advantages Outweigh Disadvantages",
+    ideas: [
+      ["先获得入行机会", "毕业生若承担家庭照护责任，搬到大城市的费用可能让他放弃专业岗位。远程入职能让他留在原住地并积累有价值的工作经历。", "A graduate who cares for a relative may be unable to move to a city. A remote post offers relevant experience without the cost of maintaining a second home."],
+      ["观察决策比接收成品更难替代", "新估价员若只看到最终报价，很难知道资深同事为何调整工期。请导师选两版报价逐项讲解，才能通过远程协作补上这层指导。", "A junior estimator who sees only a final quotation misses the reasoning behind it. A mentor can compare two drafts and explain why the allowance for delays changed."],
+    ],
+    collocations: [["barriers to entry", "入行门槛"], ["a wider labour market", "更广阔的劳动力市场"], ["informal supervision", "日常工作中的非正式指导"], ["professional judgement", "专业判断力"]],
+  },
+  "e-fast-fashion-waste": {
+    essayType: "Causes/Solutions",
+    ideas: [
+      ["低价和上新速度共同缩短穿用期", "换拉链的价格若接近买新外套，修补就难以吸引消费者。线上新品接连出现，又让仍合身的衣服看起来过时。", "When replacing a zip costs almost as much as a new jacket, repair has little financial appeal. Frequent releases can also make a perfectly wearable jacket seem dated."],
+      ["让修补和重复穿着都值得", "将消费抵用券用于修补而非购买新品，可降低衣物小修的成本。买前先想好几次具体穿着场合，则能减少只穿一次的购买。", "Repair vouchers can make small alterations affordable. Naming several occasions for wearing an item before buying it can prevent purchases that would serve only once."],
+    ],
+    collocations: [["the cost of replacement", "更换新品的成本"], ["a rapid turnover of styles", "款式的快速更迭"], ["repair vouchers", "衣物修补抵用券"], ["extend the useful life", "延长使用寿命"]],
+  },
 };
+
+const task2Instructions = "\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.";
 
 export const additionalEssays = [
   {
@@ -220,5 +254,53 @@ export const additionalEssays = [
       ["企业支持", "提供带薪短期轮岗，指定导师观察员工处理真实案例，再用反馈安排针对性训练。"],
     ],
     collocations: [["automate routine tasks", "将日常重复工作自动化"], ["make a career transition", "完成职业转型"], ["a paid placement", "带薪实践岗位"], ["demonstrate transferable skills", "展示可迁移技能"]],
+  },
+  {
+    id: "e-ai-classroom",
+    kind: "essay",
+    title: "人工智能辅助课堂教学",
+    prompt: "Some people believe that using artificial intelligence tutors in the classroom weakens students' critical thinking and makes it harder for them to learn independently. To what extent do you agree or disagree?" + task2Instructions,
+    overview: "An artificial intelligence tutor can foster independence when it asks pupils to explain a decision and gives them another opportunity to make it for themselves.",
+    weak: "Students learn more with a tutor because it always gives the right answer.",
+    issue: "把答案可靠性当作前提，又把看到答案等同于学会判断。",
+    strong: "A pupil who can use a diagram to correct an error and then explain a new example without a hint has shown what the tutoring session taught her.",
+    annotation: "把“学会了”落实到两个可观察的动作，最后用一道新题检验能否独立迁移。",
+    revision: "找出学生亲自作出的判断，补上一个能够检验独立学习的后续任务。",
+  },
+  {
+    id: "e-urban-parks-housing",
+    kind: "essay",
+    title: "城市绿地与平价住房权衡",
+    prompt: "Some people believe that cities should preserve all their public parks. Others think that parts of these parks should be used to build affordable housing. Discuss both views and give your own opinion." + task2Instructions,
+    overview: "The loss of a park is hardest to justify where residents have no accessible alternative. A limited exception for housing requires evidence about both the site and the rents.",
+    weak: "Parks are good and housing is good, so cities should have more of both.",
+    issue: "两种需求被并列列出，碰到同一块土地时却没有取舍标准。",
+    strong: "If the nearest alternative playing field lies beyond a busy road that children cannot cross alone, its existence on a map gives the council little reason to build on the field beside their homes.",
+    annotation: "明确指出替代绿地对谁不可达，并解释这个细节如何改变用地决策。",
+    revision: "从一户家庭出发，写清住房改善的收益和绿地损失的代价，再交代允许转用的条件。",
+  },
+  {
+    id: "e-remote-early-career",
+    kind: "essay",
+    title: "青年职场远程办公利弊",
+    prompt: "Many young people now work remotely when they begin their careers. Do the advantages of working remotely at this stage of a career outweigh the disadvantages?" + task2Instructions,
+    overview: "Remote work can open a profession to someone unable to relocate. Once entry is possible, access to experienced colleagues matters more than the convenience of working at home.",
+    weak: "Working from home saves time, but some people get lonely, so it depends.",
+    issue: "列出两种感受却没有说明，为什么对刚开始工作的人而言其中一种影响更重。",
+    strong: "An hour saved on travel is valuable, but a trainee who repeatedly applies an unrealistic estimate may carry that error into several years of paid work.",
+    annotation: "用当周节约的时间与可能持续数年的判断偏差比较，给出了利弊轻重的理由。",
+    revision: "给一种收益和一种损失各写一个持续时间，再回到新人能否获得指导这个条件。",
+  },
+  {
+    id: "e-fast-fashion-waste",
+    kind: "essay",
+    title: "快时尚与纺织品浪费",
+    prompt: "In many countries, people throw away clothes after wearing them only a few times. Why does this happen? What measures could governments and consumers take to reduce this waste?" + task2Instructions,
+    overview: "Cheap replacements and a constant stream of new styles make early disposal tempting. Repair support and more selective purchasing can address different points in that process.",
+    weak: "People throw clothes away because they like shopping, and everyone should care more.",
+    issue: "原因仅仅复述购物行为，建议也没有指出家庭或政府可以改变哪个决定。",
+    strong: "A repair voucher could bring the price of replacing a broken zip below the price of a new skirt, giving the owner an immediate reason to keep a garment that still fits.",
+    annotation: "以同一条裙子的两个价格解释抵用券如何发挥作用，使对策直接回应原因。",
+    revision: "把每项措施对应到一次具体选择，并检查政府和消费者是否都有可执行的行动。",
   },
 ];

@@ -1,3 +1,5 @@
+import { cleanAnswer } from "./mock-format.js";
+
 // Source texts, questions, translations and examples are original teaching materials.
 const secondsPerQuestion = {
   "Sentence completion": 38,
@@ -146,3 +148,38 @@ export const selectOne = (rows) => ({
     ],
   ),
 });
+
+function maxWords(group) {
+  if (group.maxWords) return group.maxWords;
+  const label = group.instruction.toUpperCase();
+  return /ONE WORD/.test(label)
+    ? 1
+    : /TWO WORDS/.test(label)
+      ? 2
+      : /THREE WORDS/.test(label)
+        ? 3
+        : Infinity;
+}
+function exceedsWordLimit(group, value) {
+  const tokens = String(value).normalize("NFKC").trim().replace(/\s*-\s*/g, "-").split(/\s+/);
+  if (!group.allowNumber) return tokens.length > maxWords(group);
+  const numbers = tokens.filter(token => /^\d+(?:[,.]\d+)*[.!?]?$/.test(token)).length;
+  return numbers > 1 || tokens.length - numbers > maxWords(group);
+}
+export function evaluateReading(question, value) {
+  const learner = cleanAnswer(value);
+  if (!learner) return { correct: false, reason: "未作答" };
+  if (question.group.type === "text" && exceedsWordLimit(question.group, value))
+    return { correct: false, reason: "超过题目限定词数" };
+  const correct = [question.answer, ...(question.alternatives || [])].some(
+    (v) => cleanAnswer(v) === learner,
+  );
+  return {
+    correct,
+    reason: correct
+      ? "答对"
+      : question.group.type === "text"
+        ? "选词或拼写需要复查"
+        : "判断与原文证据不一致",
+  };
+}
